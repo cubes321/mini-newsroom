@@ -122,6 +122,7 @@ _TWO_WAY = [(re.compile(p, re.I), sense) for p, sense in [
      r"\s+(?P<w>live)\b", "live"),                                                       # watch it live, kept live
     (r"\b(?P<w>live)(?=\s+(?:from\b|on\s+(?:the\s+chamber|channel|air|tv|television|the\s+radio|stage)\b))", "live"),
     (r"\b(?:a|an|the)\s+(?P<w>live)\b", "live"),                                           # a live broadcast
+    (r"(?:^|[.!?]\s+)(?P<w>live)(?=[.!?])", "live"),      # a sentence of its own: "...forty minutes. Live." (2026-11-28)
     (r"(?:^|[,;:(—–-]\s*|[.!?]\s+)(?P<w>live)\s+(?:on|from|at)\b", "live"),     # ..., live on The Chamber
     (r"\b(?P<w>live)(?=\s+(?:broadcast|broadcasts|coverage|music|band|feed|link|pictures|report|reports|audience"
      r"|show|event|performance|television|tv|radio|stream|draw|final|bait|wire|crabs?|lobsters?)\b|-(?:stream|action))",

@@ -170,6 +170,8 @@ def test_a_two_way_word_is_said_the_way_its_context_means(monkeypatch, tmp_path)
         "Yesterday's parade wound from the Town Hall to the war memorial.": f"parade {say['wownd']} from",
         "Ivy Marchetti, who is singing bass, says it's nothing like as bad.": f"singing {say['base']},",
         "Tam Buchanan is in the bow of the launch.": f"the {say['bough']} of",
+        "I explained the occluded front for forty minutes. Live. Nobody stopped me.":
+            f"minutes. {say['live'].capitalize()}. Nobody",
     }
     for line, part in cases.items():
         assert part in tts.spoken(line), (line, tts.spoken(line))

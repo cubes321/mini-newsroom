@@ -28,10 +28,26 @@ bands top and bottom: chequers, lights or none).
 
 `short` makes a YouTube Short of some lines of one section with tools/shorts.py (vertical, big
 captions), from the voiced lines, so it needs `voice` first and no recording.
+
+A documentary (`format = "documentary"` in special.toml) airs each section in the documentary look instead of
+on the interview set: letterboxed, a PART card for each numbered section, archive passages in black and white.
+Its script carries staging marks between the spoken lines (only a documentary reads them):
+
+    @ harbour            where the presenter is from here on (a locations.py id), in daylight
+    @ harbour (night)    ... at a time of day of its own (day, golden, dusk, night)
+    [archive: caption]   the lines after it are archive footage, captioned; an @ inside says where it was shot
+    [now]                back from the archive
+    [title]              the programme's title card goes up on the next line (after a cold open)
+
+A cast member with `set = "<id>"` is interviewed there whatever the @ says: on a studio set (one with marks,
+locations.MARKS) a close shot of them alone, or the two of them if two speak in a row; anywhere else standing
+on the place, with a microphone. `caption` is their lower third, once, on their first line that isn't archive.
+Each archive passage is captioned once, as it starts. `bumper = false` leaves off the borrowed show's bumper.
 """
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
 import json
 import os
@@ -130,6 +146,81 @@ def parse(folder: Path) -> tuple[dict, list[tuple[str, list[tuple[str, str, str 
     return spec, sections
 
 
+PLACE = re.compile(r"^@\s+([a-z][a-z_0-9]*)(?:\s*\((day|golden|dusk|night)\))?\s*$")
+ARCHIVE = re.compile(r"^\[archive:\s*(.+?)\s*\]$")
+# Sets a documentary interviews on that have no marks of their own (locations.MARKS): Gordon at the weather wall's
+# right end, where the weather has him, turned to the screen; the news desk, where Dana reads, and a second seat.
+DOC_MARKS = {"weather_wall": {"host": (270, 152, 2, -1)},
+             "studio_wide": {"host": (110, 134, 2, 1), "guest": (204, 134, 2, -1)}}
+
+
+def is_documentary(spec: dict) -> bool:
+    return spec.get("format") == "documentary"
+
+
+def staging(folder: Path, spec: dict) -> list[list[dict]]:
+    """A documentary's staging, line for line beside parse(): for each spoken line, who (the cast key), the place
+    it is shot (a locations id) at what time of day, the archive caption ("" now), and whether the title card goes
+    up on it. `people` (who is in a set's shot) is filled in by shots()."""
+    sections: list[list[dict]] = []
+    here: tuple[str, str] | None = None           # where the presenter is
+    shot: tuple[str, str] | None = None           # where the archive passage was shot
+    caption, title = "", False
+    for raw in (folder / "script.md").read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line == "---":
+            break
+        if HEADING.match(line):
+            sections.append([])
+        elif m := PLACE.match(line):
+            if caption:
+                shot = (m.group(1), m.group(2) or "day")
+            else:
+                here = (m.group(1), m.group(2) or "day")
+        elif m := ARCHIVE.match(line):
+            caption, shot = m.group(1), None
+        elif line == "[now]":
+            caption, shot = "", None
+        elif line == "[title]":
+            title = True
+        elif (m := SPOKEN.match(line)) and sections:
+            who = spec["cast"][m.group(1)]
+            place = shot if caption and shot else (who["set"], "day") if who.get("set") else here
+            if place is None:
+                sys.exit(f"script.md: no `@ <place>` before {m.group(1)}'s line {m.group(3)[:40]!r}")
+            sections[-1].append({"who": m.group(1), "speaker": who["speaker"], "place": place[0], "tod": place[1],
+                                 "archive": caption, "title": title})
+            title = False
+    return [s for s in sections if s]
+
+
+def shots(sections: list[list[dict]], marks: dict, cast: list[str] | None = None) -> None:
+    """Who is in each line's shot. On a set with marks, everyone who speaks in a run of lines on that set (the same
+    passage of archive, or none): the two who say most there, seated in the cast's order (special.toml's), so a
+    pair keep their chairs from one section to the next: the first at the set's host mark, the second at its guest
+    mark. Anyone else in the run is shot alone, as is anyone anywhere without marks."""
+    rank = {k: i for i, k in enumerate(cast or [])}
+    for sec in sections:
+        i = 0
+        while i < len(sec):
+            j = i
+            while j < len(sec) and (sec[j]["place"], sec[j]["archive"]) == (sec[i]["place"], sec[i]["archive"]):
+                j += 1
+            run = sec[i:j] if sec[i]["place"] in marks else sec[i:i + 1]
+            lines = [e["who"] for e in run]           # the two who say most share the shot (Pat and Dana, not Clive)
+            two = sorted(dict.fromkeys(lines), key=lambda k: (-lines.count(k), lines.index(k)))[:2]
+            who = sorted(two, key=lambda k: rank.get(k, len(rank)))
+            people = [next(e["speaker"] for e in run if e["who"] == k) for k in who]
+            for e in run:
+                e["people"] = people if e["speaker"] in people else [e["speaker"]]
+            i += len(run)
+
+
+def line_key(speaker: str, text: str) -> str:
+    """How a documentary finds a line's staging: by who says it and what, so a Short's cut of the lines still does."""
+    return f"{speaker}|{text}"
+
+
 def line_hash(who: dict, text: str) -> str:
     key = f"{who['speaker']}|{who.get('name', '')}|{text}"
     if who.get("voice"):
@@ -205,7 +296,9 @@ def segments(folder: Path, spec: dict):
     if data["script"] != _script_hash(folder):
         sys.exit("script.md or special.toml changed since it was voiced: run `voice` again first")
     show, title = spec["show"], spec["headline"]
-    segs = [bumper_segment(Segment(slot_id=0, type=SegmentType.bumper, show=show))]
+    segs = [bumper_segment(Segment(slot_id=0, type=SegmentType.bumper, show=show))] if spec.get("bumper", True) else []
+    if is_documentary(spec):
+        return segs + doc_segments(folder, spec, data, len(segs))
     n = len(data["sections"])
     for i, s in enumerate(data["sections"]):
         lines = [Line.model_validate(d) for d in s["lines"]]
@@ -223,6 +316,148 @@ def segments(folder: Path, spec: dict):
         segs.append(Segment(slot_id=i + 1, type=SegmentType.interview, show=show, state=SegmentState.ready,
                             headline=headline, lines=lines, cues=cues, part=heading))
     return segs
+
+
+LOWER_THIRD_S = 6.0      # how long a documentary's caption stays up, unless the next one comes sooner
+
+
+def doc_segments(folder: Path, spec: dict, data: dict, first_slot: int):
+    """A documentary's sections, each a segment in the documentary look: its lines with their archive captions, its staging in
+    `work` (read by register_documentary's view hook), and its cues: the title card, a PART card on each numbered
+    section, and the lower thirds (each cast member's caption once, each archive passage's as it starts)."""
+    from newsroom import locations, world as world_mod
+    from newsroom.models import Line, Segment, SegmentState, SegmentType, VisualCue
+
+    stage = staging(folder, spec)
+    if [len(s) for s in stage] != [len(s["lines"]) for s in data["sections"]]:
+        sys.exit("script.md's staging and its voiced lines don't line up: run `voice` again")
+    known = set(locations.BY_ID) | set(locations.MARKS) | set(DOC_MARKS)
+    for e in (e for sec in stage for e in sec):
+        if e["place"] not in known:
+            sys.exit(f"script.md: no place called {e['place']!r} (a locations.py id)")
+    shots(stage, {**locations.MARKS, **DOC_MARKS}, list(spec["cast"]))
+    world = world_mod.load()
+    shown: set[str] = set()
+    n, segs = len(data["sections"]), []
+    for i, (s, sec) in enumerate(zip(data["sections"], stage)):
+        lines = [Line.model_validate(d) for d in s["lines"]]
+        cues, captions, at = [], [], 0.0
+        if 0 < i < n - 1:                         # the Intro and the Outro have no PART card
+            cues.append(VisualCue(at_s=0.0, kind="chapter",
+                                  payload={"number": i, "total": n - 2, "heading": s["heading"], "card": False}))
+        for j, (line, e) in enumerate(zip(lines, sec)):
+            line.archive = e["archive"] or None
+            if e["title"]:
+                cues.append(VisualCue(at_s=at, kind="chapter", payload={
+                    "card": True, "number": 0, "kicker": spec.get("kicker", "A WEXLEY TELEVISION DOCUMENTARY"),
+                    "title": spec["programme"], "standfirst": spec.get("standfirst", "")}))
+            who = spec["cast"][e["who"]]
+            if e["archive"] and (j == 0 or sec[j - 1]["archive"] != e["archive"]):
+                captions.append((at, {"title": e["archive"], "subtitle": "Archive"}))
+            elif not e["archive"] and e["who"] not in shown and who.get("caption"):
+                shown.add(e["who"])
+                c = world.character(who["speaker"])
+                captions.append((at, {"title": who.get("name") or (c.name if c else e["who"].title()),
+                                      "subtitle": who["caption"]}))
+            at += line.duration_s or 0.0
+        for k, (t, lt) in enumerate(captions):
+            cues.append(VisualCue(at_s=t, kind="lower_third", payload=lt))
+            off = t + LOWER_THIRD_S
+            if k + 1 == len(captions) or captions[k + 1][0] > off:
+                cues.append(VisualCue(at_s=off, kind="lower_third", payload={}))
+        cues.sort(key=lambda c: c.at_s)
+        segs.append(Segment(
+            # an interview to the player, so it airs in slot order (a documentary-type segment waits for the
+            # nightly documentary's slot); the view hook gives it the documentary's look
+            slot_id=first_slot + i, type=SegmentType.interview, show=spec["show"], state=SegmentState.ready,
+            headline=spec["headline"] if i in (0, n - 1) else f"{spec['headline']}: {s['heading']}",
+            lines=lines, cues=cues, part=s["heading"],
+            work={"strand": spec.get("strand", "DOCUMENTARY"),
+                  "doc": {line_key(l.speaker, l.text): e for l, e in zip(lines, sec)}}))
+    return segs
+
+
+def register_documentary(spec: dict) -> None:
+    """For this run only: the sets' extra marks, a view hook on the borrowed show that puts each line of a
+    documentary segment where its staging says, and the shot that draws it (scenes.SPECIAL_SHOTS)."""
+    if not is_documentary(spec):
+        return
+    from newsroom import locations, player, scenes
+
+    for sid, marks in DOC_MARKS.items():
+        locations.MARKS.setdefault(sid, marks)
+    show, base = spec["show"], player.VIEW_HOOKS.get(spec["show"])
+
+    def hook(seg, v, idx):
+        doc = seg.work.get("doc")
+        if not doc:
+            return base(seg, v, idx) if base else None
+        line = seg.lines[min(idx, len(seg.lines) - 1)]
+        e = doc.get(line_key(line.speaker, line.text)) or next(iter(doc.values()))
+        v.mode, v.scene, v.backdrop, v.tod = "special", e, e["place"], e["tod"]
+        v.weather, v.archive = None, e["archive"] or ""
+        v.strand = seg.work.get("strand", "")
+
+    player.VIEW_HOOKS[show] = hook
+    scenes.SPECIAL_SHOTS[show] = draw_doc_shot
+
+
+_close_buf = None
+
+
+def draw_doc_shot(canvas, v, t: float) -> None:
+    """A documentary line's picture, under scenes.documentary_frame: on a set with marks, the people in the shot at
+    their marks (one alone in a close shot, as the interview set crops round its speaker); anywhere else the speaker
+    standing on the place with a microphone. The place under a dark wash, as the documentary look has it."""
+    import pygame
+
+    from newsroom import backdrops, locations, scenes
+
+    global _close_buf
+    e = v.scene or {}
+    place = e.get("place") or v.backdrop
+    marks = locations.MARKS.get(place)
+    talking = lambda who: who == v.speaker            # noqa: E731
+    if marks:
+        people = e.get("people") or [v.speaker]
+        alone = len(people) == 1 and "host" in marks
+        if alone:
+            _close_buf = _close_buf or pygame.Surface(scenes.CANVAS)
+        buf = _close_buf if alone else canvas
+        backdrops.draw(buf, place, "day", None, t)
+        _wash(buf)
+        light = scenes.LATE_LIGHT if place == "studio_late" else None
+        here = None
+        for who, key in zip(people, ("host", "guest")):
+            if key not in marks:
+                continue
+            x, y, scale, facing = marks[key]
+            scenes.draw_character(buf, x, y, who, v.mouth if talking(who) else 0.0, t, scale=scale, facing=facing,
+                                  look=scenes._guest(v, v.guest_name) if who == "guest" else None, light=light,
+                                  mood=scenes._mood(v, talking(who)))
+            here = (x, y) if talking(who) or here is None else here
+        if alone and here:
+            crop = pygame.Rect(0, 0, 160, 90)
+            crop.midbottom = (here[0], here[1] + 6)
+            crop.clamp_ip(buf.get_rect())
+            pygame.transform.scale(buf.subsurface(crop), scenes.CANVAS, canvas)
+    else:
+        backdrops.draw(canvas, place, v.tod, None, t)
+        _wash(canvas)
+        light = backdrops.person_light(place, v.tod, None)
+        who = v.speaker or "historian"
+        scenes.draw_character(canvas, 90, 152, who, v.mouth, t, scale=2, light=light, mood=scenes._mood(v, True),
+                              look=scenes._guest(v, v.guest_name) if who == "guest" else None)
+        scenes.draw_mic(canvas, 105, 110)
+
+
+def _wash(surface) -> None:
+    """The documentary look's moodier grade over the place, under the people (scenes._special_shot's)."""
+    import pygame
+
+    wash = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
+    wash.fill((10, 10, 30, 70))
+    surface.blit(wash, (0, 0))
 
 
 def air(folder: Path, args) -> None:
@@ -252,6 +487,7 @@ def air(folder: Path, args) -> None:
     world = world_mod.load()                    # the programme's copy, never saved from here
     register_set(spec)
     register_looks(spec)
+    register_documentary(spec)
     buffer = Buffer()
     segs = segments(folder, spec)
     for s in segs:
@@ -313,7 +549,7 @@ def air(folder: Path, args) -> None:
             if args.preview:
                 cur = player.current
                 key = (cur.slot_id, player.line_idx) if cur else (-1, -1)
-                if key not in seen and now - player.line_start > 1.5:
+                if cur and key not in seen and now - player.line_start > 1.5:   # nothing on: no frame
                     seen.add(key)            # a frame per line, once its shot has settled
                     pygame.image.save(screen, str(snaps / f"{cur.slot_id:02d}_{player.line_idx:02d}.png"))
                 sim += step
@@ -474,6 +710,16 @@ def short(folder: Path, args) -> None:
 
     def _render(path, a, tmp):                  # inside the sandbox: a hand-dressed guest's look, then draw
         register_looks(spec)
+        if is_documentary(spec):                # the section as the documentary airs it, staged, in its look
+            i = data["sections"].index(sec)
+            doc = doc_segments(folder, spec, data, 1)[i]
+            doc.slot_id = 1
+            doc.cues = [c for c in doc.cues if c.kind != "chapter"]     # no PART card or title card in a clip
+            path.write_text(doc.model_dump_json(), encoding="utf-8")
+            register_documentary(spec)
+            header = shorts._header                # the programme's name over the picture, not the borrowed show's
+            shorts._header = lambda show, title, face: header(
+                dataclasses.replace(show, title=spec["programme"].upper()), title, face)
         return render(path, a, tmp)
 
     shorts._render = _render
@@ -481,6 +727,8 @@ def short(folder: Path, args) -> None:
             "--title", args.title or spec["programme"]]
     if args.to is not None:
         argv += ["--to", str(args.to)]
+    if args.out:
+        argv += ["--out", str(args.out)]
     shorts.main(argv)
 
 
@@ -496,6 +744,7 @@ def main() -> int:
     ap.add_argument("--from", dest="first", type=int, default=0, help="short: its first line, from 0")
     ap.add_argument("--to", type=int, help="short: its last line, included (default: the section's last)")
     ap.add_argument("--title", help="short: the title over the picture (default: the programme)")
+    ap.add_argument("--out", type=Path, help="short: the folder for the mp4 (default: tools/shorts.py's)")
     a = ap.parse_args()
     folder = a.folder.resolve()
     if a.what == "voice":

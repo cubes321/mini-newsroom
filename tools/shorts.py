@@ -440,7 +440,8 @@ def _header(show, title: str, face):
     pygame.draw.rect(h, show.colour, pygame.Rect(0, 0, W, 14))
     y = 150
     y += _shadowed(h, face(38), "CHANNEL 7  ·  PORT WEXLEY", (235, 228, 210), W // 2, y) + 18
-    y += _shadowed(h, face(104), show.title, show.colour, W // 2, y, shadow=5) + 30
+    big = next((face(px) for px in (104, 88, 74, 62) if face(px).size(show.title)[0] <= W - 60), face(54))
+    y += _shadowed(h, big, show.title, show.colour, W // 2, y, shadow=5) + 30     # a long title a size down
     tf = face(56)
     rows = wrap(title, W - 160, lambda s: tf.size(s)[0])[:4]
     for r in rows:

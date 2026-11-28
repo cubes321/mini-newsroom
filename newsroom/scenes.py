@@ -719,12 +719,25 @@ def _verdict_card(canvas: pygame.Surface, r: dict) -> None:
 
 
 def _title_card(v: View) -> bool:
-    """A special's opening title card is up: the first chapter's first seconds."""
-    return bool(v.chapter) and v.chapter.get("number") == 1 and v.chapter_age_s < 7.0
+    """A special's opening title card is up: the first chapter's first seconds, or a chapter that says it is
+    one ("card", a one-off's title after its cold open)."""
+    return bool(v.chapter) and v.chapter.get("card", v.chapter.get("number") == 1) and v.chapter_age_s < 7.0
+
+
+# A show's own shot in the documentary look: (canvas, view, t) -> None, drawn instead of the presenter on location;
+# the letterbox, the archive grade and the chapter cards go over it as over any special. tools/one_off.py registers
+# one for a hand-written documentary, for its own run only.
+SPECIAL_SHOTS: dict = {}
 
 
 def draw_special(canvas: pygame.Surface, v: View, t: float) -> None:
     """Documentary look: letterboxed location, presenter or guest, chapter cards."""
+    (SPECIAL_SHOTS.get(v.show) or _special_shot)(canvas, v, t)
+    documentary_frame(canvas, v)
+
+
+def _special_shot(canvas: pygame.Surface, v: View, t: float) -> None:
+    """The documentary's own picture: Miles or Hugh on location, or a guest with the presenter beyond."""
     w, h = canvas.get_size()
     backdrops.draw(canvas, v.backdrop, v.tod, v.weather, t)
     # Slightly desaturated, moodier grade: a translucent dark wash.
@@ -744,6 +757,11 @@ def draw_special(canvas: pygame.Surface, v: View, t: float) -> None:
         draw_character(canvas, 90, 152, who, v.mouth if v.speaker == who else 0.0, t, scale=2, light=light,
                        mood=_mood(v, v.speaker == who))
         draw_mic(canvas, 105, 110)
+
+
+def documentary_frame(canvas: pygame.Surface, v: View) -> None:
+    """Over a documentary's picture: the archive grade, the letterbox, the strand label and the chapter cards."""
+    w, h = canvas.get_size()
     if v.archive:                                    # archive footage: black and white with a warm cast
         canvas.blit(pygame.transform.grayscale(canvas), (0, 0))
         tint = pygame.Surface((w, h), pygame.SRCALPHA)
@@ -752,13 +770,13 @@ def draw_special(canvas: pygame.Surface, v: View, t: float) -> None:
     # Letterbox bars
     pygame.draw.rect(canvas, (0, 0, 0), (0, 0, w, 14))
     pygame.draw.rect(canvas, (0, 0, 0), (0, h - 28, w, 14))
-    if v.archive:
-        pygame.draw.rect(canvas, (230, 230, 230), (w - 52, 3, 44, 9))
-        text(canvas, "ARCHIVE", w - 30, 7, 8, (20, 20, 20), center=True)
     label = v.strand or "SPECIAL REPORT"
     lw = max(70, len(label) * 5 + 10)                 # the strand name can be longer than "SPECIAL REPORT"
     pygame.draw.rect(canvas, (200, 170, 60), (8, 3, lw, 9))
     text(canvas, label, 8 + lw // 2, 7, 8, (20, 20, 20), center=True)
+    if v.archive:                                    # beside the label: at the top right the clock covered it
+        pygame.draw.rect(canvas, (230, 230, 230), (8 + lw + 4, 3, 44, 9))
+        text(canvas, "ARCHIVE", 8 + lw + 26, 7, 8, (20, 20, 20), center=True)
 
     ch = v.chapter
     if ch:
@@ -768,7 +786,7 @@ def draw_special(canvas: pygame.Surface, v: View, t: float) -> None:
             card.fill((5, 5, 15, 225))
             canvas.blit(card, (0, 0))
             _layer.clear()                          # the card covers the strand label's words as well
-            text(canvas, "A PORT WEXLEY NEWS SPECIAL", w // 2, 46, 8, (200, 170, 60), center=True)
+            text(canvas, ch.get("kicker", "A PORT WEXLEY NEWS SPECIAL"), w // 2, 46, 8, (200, 170, 60), center=True)
             y = 66
             for ln in wrap(ch.get("title", ""), 14, w - 24, 2):
                 text(canvas, ln, w // 2, y, 14, center=True)
