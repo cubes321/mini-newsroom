@@ -1,5 +1,44 @@
 # Handover
 
+## The History of Wexley TV (2026-11-28): a hand-written documentary, and one_off.py's documentary format
+
+- **The programme:** `data/one_off/wexley-tv-history/`, about 11 minutes, Hugh presenting. The user approved the
+  treatment and the script.
+  - **The story:** in 2009 a made-up Ohio station lets Dana and Clive go. Vincent brings them home, and they take over
+    Wexley Sound radio, where Jonah was the DJ. Hugh lends them the school camera. Channel 7 goes on air on 13 October
+    2009, and the town comes round in the January 2010 storm. Pat joins over a complaint, and Miles comes from Ohio in
+    2019.
+  - **Why:** it explains why the anchors sound American.
+  - **Status:** out of canon for now. It is a launch-shelf upload, public by 20 December. Once it is recorded, a
+    station-history fact goes into the briefing, as its own change for the user to approve.
+- **Built:** `format = "documentary"` in a one-off's special.toml (the `tools/one_off.py` docstring has it all).
+  - **Staging from marks in the script:** `@ place (tod)`, `[archive: caption]` ... `[now]`, `[title]`.
+  - **Per cast member:** a `set` and a `caption`.
+  - **The look:** a view hook gives each line the documentary look (letterbox, PART cards, title card, black-and-white
+    archive) through `scenes.SPECIAL_SHOTS`.
+  - **Shots:** one person is a close shot on their set. The two who say most in a run share a two-shot, seated in the
+    cast's order. Elsewhere it is the speaker standing on the place.
+  - **Slot order:** the sections air as interview segments. A documentary-type segment waits for the 21:00 slot and
+    never aired in the first preview. `test_one_off_documentary.py` guards this.
+  - **Shorts:** `short` stages the section, drops the cards, names the programme in the header and takes `--out`.
+- **Station-wide, small:**
+  - `scenes.draw_special` is split into `_special_shot` and `documentary_frame`.
+  - The title card takes a "card" flag and a "kicker".
+  - **The ARCHIVE tag** moved beside the strand label. At the top right the clock had always covered it, on the nightly
+    documentaries too.
+  - **Shorts:** a long show title steps down a size to fit.
+  - **Pocket:** "Live." as a sentence of its own is said to rhyme with drive (`tts._TWO_WAY`).
+- **Checked:**
+  - Voiced (74 lines, 10.4 min of speech).
+  - Every line was transcribed with faster-whisper small.en (the music harness's venv): no dropped words.
+  - Real preview: `preview_sheet.png`.
+  - Three Shorts in `E:/recordings/shorts`: about -27 dB, no gaps. They are listed in script.md.
+- **Open:**
+  - The user is to hear two lines on `listen/index.html` ("been a door", heard as "adored"; Clive's "ferry").
+  - Then `air --obs` (check OBS and CABLE Input first), `cards`, and the upload.
+  - Captions are timed by summed line lengths, so watch for a name appearing early on the first real air.
+  - The script's open questions: the archive look and Channel 8's line.
+
 ## The 11-28 afternoon (12:50-17:10): Quayside's first, repeats fixed
 
 Channel 7 on the real town (`station-2026-11-28-1250.log`, `--obs`, no pictures). Checked from the log and the

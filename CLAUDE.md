@@ -31,6 +31,8 @@ of the world, so the town never hears of them. The script is approved by the use
 `voice` → `preview` (silent frames) → `air --obs` → `cards --video <recording>` → `short` for a YouTube Short.
 See the module docstring for the formats: `NAME (mood): text` lines, `[set]` for a set of its own (registered
 at runtime only, never in locations.py), `[cast.X.look]` to dress a guest by hand, `[cards] strips`.
+`format = "documentary"` gives the documentary look, staged by `@ place`, `[archive: ...]`/`[now]` and `[title]` marks
+and each cast member's `set`. Before voicing, `tools/one_off_standin.py` makes silent lines in a scratch copy for a preview.
 
 ## Characters (newsroom/sprites.py)
 
