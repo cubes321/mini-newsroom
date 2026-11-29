@@ -194,6 +194,15 @@ class Thread:
     covered_ts: float = 0.0         # when a piece on it was last written, on the broadcast clock (desk._held)
 
 
+def named_in(people, text: str) -> list[str]:
+    """The ids of the people a script names in full. Until 2026-11-29 a first name and a surname anywhere in it
+    would do, and 181 of the 11-28 replay's 402 names were no one's: "Maud Carrick" in a script that said "Ruth"
+    was Ruth Carrick too, so the day counted nine Ruths for four (first_names_today), and the wrong people joined
+    the stories' threads."""
+    return [p.id for p in people if p.name and p.name in text
+            and re.search(rf"(?<!\w){re.escape(p.name)}(?!\w)", text)]
+
+
 def _locked(method):
     """Run a World method under the world's lock (an RLock: methods call each other)."""
     @functools.wraps(method)
@@ -735,7 +744,7 @@ class World:
         reader that doesn't filter by show (the documentary's search, the annals) takes a soap scene for news."""
         if fiction:
             text, guest = "", ""
-        named = [p.id for p in self.people if p.name.split()[-1] in text and p.name.split()[0] in text]
+        named = named_in(self.people, text)
         if aired:
             self._count_appearances(named)
         t = self.thread(thread_id)

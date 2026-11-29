@@ -103,7 +103,7 @@ recordings' sound; no frames sampled.
       - **Golden hour.** A fourth light step, "golden", runs the hour before the dusk grade
         (`locations.GOLDEN_BEFORE`). It is the daylight art through a gentle colour ramp (`backdrops._golden_grade`,
         dusk's method): warm-blue overhead, gold low down, the sea still blue, the people warmer. No lamps or
-        lighthouse beam. Today it starts at 15:19, so Out and About turns golden partway through. Contact sheet:
+        lighthouse beam. Today it starts at 15:24 (sunset 16:24), so Out and About turns golden partway through. Contact sheet:
         `data/contact-sheets/2026-11-28-golden-hour.png`.
       - **A job clash that survives the re-ask** is asked a third time for someone new. If that clashes too, the
         caption keeps to the record, as the close-ups already did (`writers._keep_to_record`). The town still
@@ -111,6 +111,32 @@ recordings' sound; no frames sampled.
       - **`test_townlock`'s kill-then-claim tests** wait up to 10 s for Windows to let a killed holder's lock go. Six
         copies at once passed every time.
   - **Nothing from this afternoon is left open.** The golden grade was approved from the contact sheet (11-28).
+- **Replayed that night** to test the fixes (`data/afternoon_replay_1128.cmd`: `--scratch` on the 12:50 backup,
+  `--clock "2026-11-28 12:50"`, `--obs`; the copy, log and call log are in `data/replays/newsroom-scratch-jt0uj2db/`;
+  frames are in `data/contact-sheets/2026-11-28-replay/`).
+  - **Clean:** 318 segments, 0 s filler, five recordings with sound, no gap over 2.5 s.
+  - **The fixes held on air:**
+    - The Rock Pool re-check caught a retry twice in one slot.
+    - Reviews gave 4, 2, 4 and 3 stars, and turned away all three places reviewed the day before. All were reviewed
+      indoors (tea room, church hall, pub).
+    - The Tides were "away at Polgrey", with "no score until full time", and nothing was "still playing" after it.
+    - Golden from 15:24.
+    - Job clashes went to someone new 7 times, and fell back to the record once.
+  - **Fixed after it (2026-11-29):**
+    - **Names pieced together from two people's.** `World.record_aired` named anyone whose first name and surname
+      were both somewhere in the script. "Maud Carrick" in a script that said "Ruth" made Ruth Carrick, and 181 of
+      the day's 402 names were no one's. That inflated the Ruth count (nine on the day for four said in full), and
+      added the wrong people to stories' threads. Now only a name said in full counts (`world.named_in`). Threads
+      in the real town keep whoever was wrongly added before.
+    - **A two-story headline is read story by story** for the sport check (`writers.headline_parts`). "Tides Away
+      at Polgrey, Darts Top the Table" had the Tides top of the table, and the bulletin was asked for again 4
+      times.
+    - **A street named for its studios is outdoors.** "Harrow Street studio row" no longer reads as inside a studio
+      (`writers._INDOORS`).
+    - Tests: `tests/test_replay_2026_11_28.py`.
+  - **Left as they are** (the model's own, once each): "Port Wexley RFC are playing the Wreckers" (the same
+    club), Miles at the Tides' home ground for their away game, and the rugby side's opponents called "Saltby
+    Rovers".
 
 ## The 11-27 night reviewed (2026-11-28): stale Christmas lights, unnamed guests
 

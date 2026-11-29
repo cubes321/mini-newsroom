@@ -2011,8 +2011,9 @@ def _job_stems(role: str) -> set[str]:
 
 
 # A room no outdoor set can show, and the words before it that put the piece outside it ("outside the gallery").
-_INDOORS = re.compile(r"\b(studio|gallery|workshop|museum|library|kitchen|bakehouse|classroom|surgery|exhibition)\b",
-                      re.I)
+# Not when a street is named for it: "Harrow Street studio row" (the 2026-11-28 replay) is outdoors.
+_INDOORS = re.compile(r"\b(studio|gallery|workshop|museum|library|kitchen|bakehouse|classroom|surgery|exhibition)\b"
+                      r"(?!s?\s+(?:row|street|lane|road|yard|hill|quay|square|terrace|walk|way|close)\b)", re.I)
 _OUTSIDE_OF = re.compile(r"\b(?:outside|by|near|beside|behind|above|below|opposite|along|across|over|past|from|"
                          r"in front of)\b", re.I)
 _AWAY_FROM_THE_SHOP = re.compile(r"\b(?:market|stall|shed|fair|show)\b", re.I)
@@ -2073,6 +2074,12 @@ def _keep_to_record(script, drift: tuple[str, str, str], interview: bool) -> Non
     cap = getattr(script, "lower_third", "") or ""
     if (theirs and theirs.lower() in cap.lower()) or (interview and name.split()[-1].lower() not in cap.lower()):
         script.lower_third = f"{name}, {record}" if len(name) + len(record) + 2 <= 60 else name[:60]
+
+
+def headline_parts(headline: str) -> list[str]:
+    """A headline cut into its stories, each read as a sentence of its own: in the 2026-11-28 replay "Tides Away at
+    Polgrey, Darts Top the Table" was read as the Tides top of the table, and the bulletin asked for again 4 times."""
+    return [p for p in re.split(r"\s*[,;:]\s*|\s+[-–—]\s+", headline) if p.strip()]
 
 
 def worn_names(script, world: World, booked: Collection[str] = ()) -> list[tuple[str, str]]:
@@ -2381,7 +2388,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
         # (sport.slips). One more ask naming them; the one with fewer stands.
         if not getattr(script, "fiction", False) and show.id not in FICTION_SHOWS:
             when = datetime.fromtimestamp(seg.nominal_start_ts or schedule.now())
-            said = lambda sc: [getattr(sc, "headline", "") or "", *(getattr(l, "text", "") for l in getattr(sc, "lines", []))]  # noqa: E731
+            said = lambda sc: [*headline_parts(getattr(sc, "headline", "") or ""),  # noqa: E731
+                               *(getattr(l, "text", "") for l in getattr(sc, "lines", []))]
             wrong = sport.slips(said(script), when)       # the headline too: "Tides Still Playing" over the 4-0
             if wrong:
                 log.info("%s slot %d: sport slips (%s); asking again", seg.type.value, seg.slot_id,
