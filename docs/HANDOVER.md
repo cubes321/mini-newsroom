@@ -1,5 +1,159 @@
 # Handover
 
+## The 11-29 evening reviewed (2026-12-01): a frost loop in the 23:00 news
+
+Channel 7 on the real town, 20:57 to 00:03 (`station-2026-11-29-2057.log`, `--obs`, no pictures). This was the first
+night on air with the 11-28/29 fixes. The user closed it by hand at 00:03, two minutes into the third special.
+Sampled, not watched: frames in `data/contact-sheets/2026-11-29-channel7/` (`make_sheets.py` there). Prompts and
+replies are from `data/llm_calls/2026-11-29.jsonl`; the 181 aired scripts are from the cache, by the archive's hashes.
+
+- **Clean:**
+  - 250 segments, 0 s filler, no errors, 0 failed calls of 315. The worst frame p99 was 12.6 ms.
+  - The five recordings have sound: about -27 dB, with no gap over 2.5 s.
+  - OBS records by programme, so only the Panel's tail, the three specials and The Last Ferry (22:00-22:59) are on
+    file. The news hours have no recording: the frost finding below rests on the log, the prompts and the scripts.
+  - Three specials aired: The Name Over the Door (resumed from an earlier run), The Promise and the Paper (wall
+    money) and The Crazed Apron (slipway). The editor passed twice, with reasons.
+- **The fixes held on air:**
+  - Two Ruths aired, both residents booked for their own stories (Ruth Gull and Ruth Penhaley). No new Ruths.
+  - Eight job clashes were re-asked: two went to someone new, and one fell back to the record (below).
+  - One tide/ferry slip and one sport slip were caught.
+- **The frost loop (fixed below, not yet on air).** Frost led 9 of the 21:00 hour's 29 bulletins and 3 of its 17 field reports. In the
+  23:00 hour it led 26 of 30 bulletins and 11 of 17 field reports: "Frost Settles On The Harbour", "... On Port
+  Wexley Harbour", "... Again", "Frost Back On The Seafront Tonight", "Frost Returns To The Harbour Slip" and more.
+  - **Threads split.** A news item whose headline matches no open thread opens a new one (`writers.py`, `opens` and
+    `world.same_story`). Frost headlines share only "frost", so each opened its own (t856, t859, t863, t864, t866
+    tonight; t830, t832, t833, t836 on 11-28, one of them a forecast: "Clear Tonight, Frost By Dawn, Cloud And Nine
+    Tomorrow"). The story desk folded them together at 21:33, 23:03, 23:33 and 00:03, and more followed each time.
+  - **The guards are by thread id, so split threads get past them.** A field report at 23:31 was told not to follow
+    Miles's last three reports (t856, t848, t860, all frost) and offered four quiet stories (the sail, the wall
+    money, the cannery photograph, the wader tally). It wrote a new frost story, "Frost Grips The Harbour Front
+    Tonight". The "in news's last 4 items" check is by thread too.
+  - **Items on other stories led on frost as well:** bulletins filed under the sail (t839), the Lugger's oche
+    (t845), the darts cup (t855), the stools (t862) and the lifeboat (t852) all had frost headlines. t855's first
+    beat is "Frost Tonight, Sunshine Tomorrow". So it is the framing too, with a frosty forecast and frost threads
+    at the top of the open list, not only the new threads.
+- **Over-exposure (partly the same cause):** Dev Ramachandran was named in full in 34 of the 181 aired items and Ivy
+  Marchetti in 32 (the bread-sells-out-in-the-frost story, and the harbourmaster quoted in every harbour frost
+  report). Every prompt listed both under "ON A LOT LATELY (give someone else a turn)". Ruth Gull, in 16, is the
+  senior editor's new thread at 21:03 (her wader tally), not frost.
+- **From the 181 aired scripts** (read by a subagent; each line quoted here was checked in the cache text):
+  - **A guest's part two copied part one.** Eileen Dray's two Last Ferry parts are 96% the same text; both open "You
+    were with us a week ago talking about the lamp". Part two was a fresh call (slot 130), not a cache hit. No other
+    pair tonight was over 30%.
+  - **A day-old special.** The Name Over the Door was commissioned in the 11-28 afternoon run (17:06) and aired at
+    21:00 on 11-29, still opening "It is just after five past five."
+  - **Presenter and guest slips:** the host said "This is a links piece, so here's the sea and the sky"; the anchor
+    read a headline out ("Tides Win Away And Frost Returns Tonight, and that frost is the story"); Mabel gave the
+    host's thanks to Gwen Pascoe; the host asked "Eileen, is that brave or daft?" and Kit Varley answered.
+  - **Monday called Sunday:** "tomorrow turns sunny ... so Sunday is a fine day for a roast", and similar.
+  - **Against the record or itself:** "the Crown took the Wexley Wits Cup off the Railway" (the Anchor and Bell took
+    it, t855); Ruth Penhaley's walk with Thorne to see the cod became Ruth Gull's at 23:20; the Gannet launched "this
+    morning" at 21:00 and "goes back down the slip on the morning tide" later; the sail is finished, then "nearly
+    finished", then up; the bread sold out at five different times; "the last ferry has been and gone" at about
+    23:02, before the 23:15.
+  - **The Last Ferry ran thin:** three night-ferry workers (Gareth Pollard, Harriet Tolley, Owen Penrose) with fog,
+    horn and bell stories; two guests introduced as someone's cousin; the two vox pops gave the same answers.
+  - **The 23:00 frost hour:** about 12 items had nothing beyond the forecast ("Anyone walking their dog along the
+    front should wear the good boots"); earlier an anchor said "Frost on Sunday is hardly news on this coast".
+- **Smaller, open:**
+  - **A doubtful job clash.** Eileen Marlow was given as "regular walker of the coast road wall", her record "Quay
+    Lane resident": a description more than another job. Two re-asks kept it, the third tried Margaret Oakes (record:
+    community tea room volunteer, given as a walker) and was turned away too, so the caption fell back to the record
+    and her memory wasn't kept. On air she was introduced correctly, as forty years on Quay Lane.
+  - **The Bay Window advert at 22:55 showed the tea room in daylight**, blue sea in the bay window. Interiors are lit
+    as they are (`backdrops.py`), and the tea room is the one with a window on the sea. It needs a night tea room
+    (art, for approval).
+  - **A vox pop's caption and set disagreed:** "Vox pop: Quay Lane, by the chip shop" on the fish quay set, whose
+    card said "The fish quay".
+  - **"Good evening" mid-programme** was written into 113 scripts though the prompt forbids it; the code took it off
+    every time, so nothing reached air.
+- **Looked at and left:** the special's closing studio has six flat blue screens: `studio_wide.png` as approved on
+  10-25, not a regression. A Last Ferry guest has two parts either side of a break by design (`schedule.py`); the
+  guest before stays in the sofa shot.
+- **Fixed after it (2026-12-01), not yet on air** (tests: `tests/test_review_2026_11_29.py`; all 1,410 pass with the
+  model stubbed; how Haiku takes it is in the replay below):
+  - **The weather is one subject on the news** (`writers.weather_led`, `WEATHER_WORDS`). On news, breakfast and
+    overnight, once 2 of the last 10 story items led on the weather, the next prompt says "NOT THE WEATHER" before
+    the first ask, and a reply that still leads on it is asked once more. This is judged on the script the other
+    re-asks left (`_weather_had_its_turn`). While a story has broken in the last two hours, its own items, and while
+    the weather or a storm has broken (`STORM_WORDS`: storms, gales, floods, which are never rested), every item,
+    may lead on it. Miles sent to a breaking scene is never told.
+  - **A weather headline opens no story.** Like the auction, it still follows a thread up by its words ("Frost Opens
+    Wider Gaps In Coast Road Wall" goes to the wall), but a bare "Frost Back On The Seafront Tonight" files under
+    nothing. It is not filed under a running frost story either, which would write a forecast into the slipway
+    repair's status.
+  - The words were checked over the 10,603 headlines in the call logs and the town's names: cold tea, a cold swim, a
+    rain gauge, "before the sun", ice cream, chilli, a rainbow, a raincoat and a snowdrop are not weather. The early-November "Ice keeps the Saltby ferry in harbour" run (about twenty times)
+    would have been rested too.
+  - **Cost:** replayed over 11-29's aired news, the rule would have re-asked 39 items in the 23:00 hour and 7 in the
+    21:00 hour, if the model ignored the up-front note. That is the most extra Haiku calls it could add (about
+    7,000 tokens in, 580 out each). In the replay it added 1.
+  - **Part two that is part one again** (`copied_lines`): 3 or more of part one's lines in part two get one more ask.
+    Over the night's interviews it counts 11 for Eileen Dray's and at most 1 for any other pair.
+  - **Working words said aloud** (`production_words`): "links piece", "Lower third ..." to open a sentence, "for/in
+    this item", "this item is", get one more ask. It finds 7 lines in the whole cache (3,870 scripts), all real.
+  - **A special says no time of day** (`schedule.clock_line(say_time=False)` in `special.airs_at`). It is still told
+    the hour, for what is done and what is to come. The cause is confirmed: The Name Over the Door's outline prompt
+    said 'if anyone gives the time, they say "just after five past five"'.
+- **Replayed (2026-12-01, 18:12-21:18 real time)** on a scratch copy of `data/backups/world-2026-11-29-2057-start.json`,
+  clock 20:57 Sun 29 Nov, Haiku live, OBS recording (`data/evening_replay_1129.cmd`; the copy is
+  `data/replays/newsroom-scratch-svn_f38a`). 260 segments, 0 s filler, worst p99 12.2 ms, no `audio: no output called`.
+  One run only. The 21:00 hour, which the cap barely touched, came out close to the night's, so the replay is a fair
+  copy of it. Each aired news item, by broadcast hour, then the night's figure in brackets (`WEATHER_WORDS` over the
+  headline, the opening line, and anywhere in the script from the cache):
+
+  | hour, kind | items | headline | opening line | anywhere |
+  |---|---|---|---|---|
+  | 21:00 bulletins | 32 (29) | 7 (9) | 8 (7) | 13 (17) |
+  | 21:00 field reports | 18 (17) | 3 (3) | 3 (1) | 6 (8) |
+  | **23:00 bulletins** | 27 (30) | **7 (27)** | **9 (27)** | **12 (30)** |
+  | **23:00 field reports** | 16 (16) | **1 (11)** | **2 (8)** | 8 (12) |
+
+  - **The frost left the scripts, not just the headlines.** At 23:00 every bulletin on the night mentioned the
+    weather, against 12 of 27 in the replay. In 7 of the replay's field reports the weather is in the script but not
+    the headline. Mostly it is one scene-setting clause ("where the frost has come down after them"). One, "Torn
+    Canvas Stays Up Tonight", is frost in all 3 lines of a real story (the ferry canopy).
+  - **Haiku obeys the up-front note.** 117 prompts carried "NOT THE WEATHER", and 3 replies still led on it. One was
+    a field report, asked again and fixed ("Coast Road Wall Rocks In The Frost" became "Station Officer Makes Her
+    Case"). The other two were news interviews whose guest checks then asked again anyway. The weather-led items that
+    aired came when the cap had room. They come in pairs (174/177, 194/197, 215/221), at about the 2-in-10 it
+    allows. Tightening that is a choice, not a bug.
+  - **No frost story opened a thread** (three "is the weather; it opens no story"). The night opened at least five
+    (t856, t859, t863, t864, t866). Of the replay's 16 new threads, one has frost in the title, t848 "Torn Ferry
+    Canopy Stays Down as the Frost Comes", a real story.
+  - **Cost: the new checks added 1 Haiku call all evening** (280 Haiku calls in all).
+  - **Part two and working words, checked by hand, since those checks log only on a hit.** Two part twos aired, Mayor
+    Strand's and Eileen Dray's (the night's offender). Their prompts carried part one, and `copied_lines` counts 0
+    for each. `production_words` over all 309 replies finds nothing.
+  - **Specials:** the 12 special prompts all said "nobody says the time of day", and no reply gave a clock time. They
+    still say "tonight" and "this morning", which is the day-old-special question below.
+  - **Seen in the replay, and on the night as well:** the news's interviews take a retry each on average. The model
+    picks the guest who was just on, or a fourth Ruth, and the guest checks ask again: 47 retries for 45 interviews in
+    the replay, 50 for 44 on 11-29 (slots 72 and 238 took five calls each). That comes before today's fixes, and
+    costs more than they do.
+- **Still open:**
+  - **Fresh scripts with the same headline word for word, within the rules.** In the replay's 23:00 hour, "Harbour
+    Wall Money Nearly Settled, MP Says" was written new 4 times and "Second Engine Bid Awaits Costings" (or "Waits
+    On") 4 times. Two of them, both "Frost Settles Over Port Wexley Tonight", were written 28 s apart, one straight
+    after the other. The archive is written when an item is scripted (`_apply_to_world`), not when it airs, so the
+    checks do see them. The weather cap allows 2 in 10 and `_same_story_again` 2 in the last 4. The same-story
+    check did fire on the harbour wall money once (slot 217 became the darts), so the rest passed within the rules.
+    A rolling hour restating its stories is expected; the same headline word for word is not. Not looked at further.
+  - An item filed under another story with a weather headline still writes a weather beat and status onto that
+    story's thread, until the cap stops it (t855, the darts cup, got "Frost Tonight, Sunshine Tomorrow"). It happened
+    again in the replay: slot 78 "Tides Four Past Polgrey As Frost Settles In" continued t844, and there were slots
+    197 "Frost Coming, Treacle Cob Ready Tomorrow" and 244 "Frost Settles In As Halyard Story Builds".
+  - Repeats (`workers.repeat_segment`) pick from the cache at random and skip the writers, so the cap doesn't touch
+    them: after a frosty evening the overnight repeats would be frosty too. Unchecked.
+- **Left for the user:**
+  - Whether an older special should still air the next day: "today" and "this evening" in it go stale. The 48-hour
+    keep is deliberate (`workers.REPEAT_WINDOW_S`).
+  - The night tea room (art).
+  - **Seen once, no check built:** a guest giving the host's sign-off (1 real case in the cache), and Monday called
+    Sunday (one clear slip in 181 items).
+  - **Model facts with no clean check:** the darts cup and the two Ruths' walk.
+
 ## The History of Wexley TV (2026-11-28): a hand-written documentary, and one_off.py's documentary format
 
 - **The programme:** `data/one_off/wexley-tv-history/`, about 11 minutes, Hugh presenting. The user approved the

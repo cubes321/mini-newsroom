@@ -248,7 +248,7 @@ def airs_at(seg: Segment) -> str:
     if (_is_doc(seg) and schedule.show_at(now).id != "overnight"
             and (slot := documentary._today_at(CONFIG.documentary.airs_at, now)) > now):
         when = slot
-    return "WHEN IT AIRS: " + schedule.clock_line(when)
+    return "WHEN IT AIRS: " + schedule.clock_line(when, say_time=False)
 
 
 EARLIER = 5                        # earlier documentaries and specials a new one is shown

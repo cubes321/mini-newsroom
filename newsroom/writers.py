@@ -20,6 +20,7 @@ import time
 from collections import deque
 from collections.abc import Collection
 from datetime import date, datetime, timedelta
+from difflib import SequenceMatcher
 from typing import Callable
 
 from . import (breaking, calendar, channel, chamber, council, forecast, inquiry, llm, outabout, panel, phonein, quay,
@@ -2268,6 +2269,10 @@ def script_segment(seg: Segment, world: World) -> Segment:
     schema = script_schema(seg.type, show.cast_for(seg.type), couch=bool(couch), panel=debate, chatter=chatter,
                            max_lines=line_cap(show.id, seg.type))
     system += _keys_hint(schema)
+    airs_ts = seg.nominal_start_ts or schedule.now()
+    if (seg.type in NEWS_STORY_TYPES and not seg.work.get("scene")     # Miles sent to a breaking scene goes
+            and (wet := _weather_had_its_turn(world, show, airs_ts))):
+        user += _weather_rested(*wet)          # said before the first ask, and kept for every re-ask below
     try:
         script = llm.complete_json(seg.type.value, schema, system, user)
         for _ in range(REPEAT_ASKS if seg.part != "close" else 0):   # asked not to, models do; asked again, they
@@ -2319,6 +2324,36 @@ def script_segment(seg: Segment, world: World) -> Segment:
             if _reported_already(script, world, show):
                 log.warning("field_report slot %d: %r again after the second ask; it stands", seg.slot_id,
                             getattr(script, "headline", ""))
+        # Judged on the script the asks above left: one moved a frost item to the sail's thread and kept "Frost
+        # Grips..." as its headline (2026-11-29, 23:08).
+        headline = getattr(script, "headline", "") or ""
+        if (seg.type in NEWS_STORY_TYPES and weather_led(headline) and not seg.work.get("scene")
+                and (wet := _weather_had_its_turn(world, show, airs_ts, _story_of(script, world)))):
+            log.info("%s slot %d: %r leads on the weather, %d of the last %d did; asking for another story",
+                     seg.type.value, seg.slot_id, headline, wet[0], WEATHER_WINDOW)
+            if "NOT THE WEATHER" not in user:
+                user += _weather_rested(*wet)
+            user += f"\n\nNOT \"{headline}\": that is the weather again. Another story, as above."
+            script = llm.complete_json(seg.type.value, schema, system, user)
+            if weather_led(getattr(script, "headline", "")):
+                log.warning("%s slot %d: %r on the weather after the second ask; it stands", seg.type.value,
+                            seg.slot_id, getattr(script, "headline", ""))
+        if cont and (copied := copied_lines(script, _last_interview.get(show.id, {}).get("asked", ""))) >= COPIED_LINES:
+            log.info("interview slot %d: part two has %d of part one's lines again; asking again", seg.slot_id, copied)
+            user += ("\n\nNOT PART ONE AGAIN: that script says " f"{copied} of part one's lines over again (above, "
+                     "\"Part one, for continuity\"). Write PART TWO: one line welcoming viewers back, then questions "
+                     "part one did not ask, and answers it did not give.")
+            script = llm.complete_json(seg.type.value, schema, system, user)
+            if (copied := copied_lines(script, _last_interview[show.id]["asked"])) >= COPIED_LINES:
+                log.warning("interview slot %d: part two still has %d of part one's lines; it stands", seg.slot_id,
+                            copied)
+        if show.id != chamber.SHOW and (said := production_words(script)):   # "on this item" is a council's own
+            log.info("%s slot %d: production words said aloud (%s); asking again", seg.type.value, seg.slot_id,
+                     "; ".join(f"\"{s}\"" for s in said))
+            user += ("\n\nSAID ALOUD BY MISTAKE: " + "; ".join(f"\"{s}\"" for s in said) + ". Those are the "
+                     "programme's own working words (a links piece, a lower third, this item), never said on air. "
+                     "Write it again with every line as it is said to the viewers.")
+            script = llm.complete_json(seg.type.value, schema, system, user)
         if asked := asked_with_no_voice(script, world):
             log.info("field_report slot %d: a question to %s, who has no voice; asking again", seg.slot_id,
                      ", ".join(asked))
@@ -2815,6 +2850,87 @@ SAME_STORY_MAX = 2              # a story with this many gets no next one
 # bulletin told it again at 06:27, nearly word for word, and the lifeboat at 06:30 and 06:33.
 SAME_STORY_SHOWS = {"news": (SAME_STORY_WINDOW, SAME_STORY_MAX), "breakfast": (8, 1)}
 
+# The weather as news. On the 2026-11-29 night frost led 26 of the 23:00 news's 30 bulletins and 11 of its 17 reports
+# ("Frost Settles On Port Wexley Harbour", "... Again", "Frost Back On The Seafront Tonight"), and in early November
+# "Ice keeps the Saltby ferry in harbour" ran about twenty times. Frost headlines share only "frost", so the same-
+# story check saw each as new, each opened its own thread, and the checks by thread let them all through. Items
+# filed under other stories (the sail, the darts cup) led on the frost too. The weather is now one subject: a few of
+# the news's last items may lead on it, then it rests. The words are the weather's own: cold tea, a cold swim, a
+# rain gauge or the sun on a rope are not (checked over 6,287 headlines in the call logs, 2026-12-01).
+WEATHER_WORDS = re.compile(
+    r"\b(?:frost(?:s|y|ed|ier|iest|ing|bitten)?|frozen|freez(?:e|es|ing)|ice(?!\s+creams?\b)|icy|thaw(?:s|ed|ing)?"
+    r"|snow(?:s|y|ed|ing|fall)?|sleet|hail|fog|foggy|mist|misty|drizzle|showers?|rain(?:s|y|ing|fall)?(?!\s+gauge)"
+    r"|sunny|sunshine|chill(?:s|y)?|forecasts?|clear(?:s|ing)?\s+skies|skies\s+clear\w*"
+    r"|cold\s+(?:snap|spell|front|nights?|settles|holds|lingers|returns)|(?:as|in|through)\s+the\s+cold)\b", re.I)
+# Storms, gales and floods are news, not the weather's turn, and never rested; when one has broken, the weather may lead.
+STORM_WORDS = re.compile(r"\b(?:storms?|gales?|gusts?|flood(?:s|ed|ing)?|high\s+winds?)\b", re.I)
+WEATHER_SHOWS = ("news", "breakfast", "overnight")
+WEATHER_WINDOW = 10             # of the news's last this many story items,
+WEATHER_MAX = 2                 # this many on the weather rest it
+
+
+def weather_led(headline: str | None) -> bool:
+    """Does a headline lead on the weather, in any of its stories (frost, ice, fog, a forecast, a cold snap)?"""
+    return bool(WEATHER_WORDS.search(headline or ""))
+
+
+def _weather_had_its_turn(world: World, show: schedule.Show, now: float,
+                          thread_id: str | None = None) -> tuple[int, str] | None:
+    """How many of the news's last WEATHER_WINDOW story items today led on the weather, and the latest's headline,
+    once that is WEATHER_MAX or more; else None. A story that broke within BREAKING_LEAD_S leads as long as it likes:
+    the item's own (a boat aground in the fog), and while weather itself has broken (a storm), any item, as the prompt
+    is told before there is a thread to go by."""
+    if show.id not in WEATHER_SHOWS:
+        return None
+    with world.lock:
+        broke = [t for t in world.threads if t.breaking_ts and 0 <= now - t.breaking_ts < BREAKING_LEAD_S]
+    if any(t.id == thread_id or weather_led(t.title) or STORM_WORDS.search(t.title) for t in broke):
+        return None
+    kinds = {k.value for k in NEWS_STORY_TYPES}
+    with world.lock:
+        last = [e.get("headline") or "" for e in world.archive
+                if e["date"] == world.last_date and e.get("show") == show.id and e["type"] in kinds][-WEATHER_WINDOW:]
+    wet = [h for h in last if weather_led(h)]
+    return (len(wet), wet[-1]) if len(wet) >= WEATHER_MAX else None
+
+
+# A guest's part two that was part one again: Eileen Dray's second Last Ferry part (2026-11-29, 22:34) said 11 of
+# part one's 12 lines over, though its prompt gave part one "for continuity" and said not to ask them again.
+# `asked` keeps each of part one's lines to 220 characters, so the lines are compared at that length.
+COPIED_LINES = 3                # part one's lines in part two before it is asked for again
+COPIED_LIKENESS = 0.85
+
+
+def copied_lines(script, asked: str) -> int:
+    """How many of a script's lines are lines of part one (`asked`, "  speaker: text" a line) all but word for word."""
+    old = [l.split(": ", 1)[1] for l in asked.splitlines() if ": " in l]
+    if not old:
+        return 0
+    n = 0
+    for line in getattr(script, "lines", []):
+        text = (getattr(line, "text", "") or "")[:220]
+        if len(text) >= 20 and any(SequenceMatcher(None, text, o).ratio() >= COPIED_LIKENESS for o in old):
+            n += 1
+    return n
+
+
+# The programme's working words said on air: "This is a links piece, so here's the sea and the sky" (The Last Ferry,
+# 2026-11-29), "Lower third to follow", "that's your lot for this item". About one script in 600 in the cache.
+PRODUCTION_WORDS = re.compile(r"\blinks? piece\b|(?:^|[.!?]\s+)lower third\b|\b(?:for|in) this item\b|"
+                              r"\bthis item is\b|\bthis segment\b|\bword budget\b|\bthread_id\b", re.I)
+
+
+def production_words(script) -> list[str]:
+    """The lines of a script that say the programme's working words aloud, each cut to its first 80 characters."""
+    return [t[:80] for l in getattr(script, "lines", []) if PRODUCTION_WORDS.search(t := getattr(l, "text", "") or "")]
+
+
+def _weather_rested(n: int, last: str) -> str:
+    return (f"\n\nNOT THE WEATHER: the news has led on it in {n} of its last {WEATHER_WINDOW} items already, the "
+            f"latest \"{last}\", and the forecast has its own slot. Lead on another open story from the briefing, "
+            "with no frost, ice, fog, cold or forecast in the headline, and none in the item: not a weather item "
+            "under a new headline, either.")
+
 
 def _story_of(script, world: World) -> str | None:
     """The thread an item will file under: its own thread_id, or else the open story its headline
@@ -3071,6 +3187,14 @@ def _apply_to_world(seg: Segment, script, world: World, *, template: bool = Fals
                 tid = same[0].id
                 log.info("%s slot %d: %r continues thread %s (shared %s)", seg.type.value, seg.slot_id,
                          script.headline[:60], tid, ", ".join(sorted(same[1])))
+            elif weather_led(script.headline):
+                # The weather follows a story up but never opens one, like the auction: on 2026-11-29 every frost
+                # headline opened its own thread (t856, t859, t863, t864, t866), and each came back to the news as
+                # a fresh story. Not filed under any weather story either: that would write a forecast into the
+                # slipway repair's or the wall's status. A real frost story is the desk's to seed.
+                opens = False
+                log.info("%s slot %d: %r is the weather; it opens no story", seg.type.value, seg.slot_id,
+                         script.headline[:60])
         if seg.show in UNFILED_SHOWS:
             tid, opens = None, False          # a quiz's news round names stories; it never moves one
         if tid in known and (t := world.thread(tid)) and tells_next_as_done(status, t, seg.nominal_start_ts or None):

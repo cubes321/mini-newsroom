@@ -1089,10 +1089,13 @@ def spoken_time(ts: float) -> str:
     return said if off == 0 else f"just after {said}" if off <= 2 else f"coming up to {said}"
 
 
-def clock_line(ts: float) -> str:
+def clock_line(ts: float, say_time: bool = True) -> str:
     """The time on the broadcast clock, and what it means for today's dated plans. On 2026-11-05 the
     news still said "bonfire gates open at six" at eleven at night: the prompts gave the date and
-    "it is the evening", never the time, so the six o'clock start in the calendar read as to come."""
+    "it is the evening", never the time, so the six o'clock start in the calendar read as to come.
+    `say_time` False for a piece that may air a good while after it is written (a special): the hour still
+    sets what is done and what is to come, but nobody says it. "The Name Over the Door", written at 17:05 on
+    2026-11-28, opened "It is just after five past five" when it aired at 21:00 the next day."""
     lt = time.localtime(ts)
     # The overnight documentaries of 2026-11-22, written at 02:15 and 03:17 with the date and no time, told that
     # Sunday's morning as done: "By ten past eight the slip was empty" (the spinnaker trial, due at first light),
@@ -1106,8 +1109,10 @@ def clock_line(ts: float) -> str:
                  f"has happened, and nobody has been out and about in it; \"last night\" and \"yesterday\" are "
                  f"{before}. The town is asleep: anyone a piece hears from was spoken to on {before}, not at this "
                  "hour.")
-    return (f"It is {time.strftime('%H:%M', lt)} on the broadcast clock: if anyone gives "
-            f"the time, they say \"{spoken_time(ts)}\". Anything timed earlier today has already happened: "
+    said = (f"if anyone gives the time, they say \"{spoken_time(ts)}\"" if say_time else
+            "nobody says the time of day (no \"it is just after five\"): the piece may go out a while after this")
+    return (f"It is {time.strftime('%H:%M', lt)} on the broadcast clock: {said}. "
+            "Anything timed earlier today has already happened: "
             "tell it as done or under way, never as still to come; anything timed later today has not happened "
             f"yet: never tell it as done.{small}{day_note(ts)}")
 
