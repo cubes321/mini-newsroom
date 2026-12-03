@@ -332,6 +332,30 @@ def clock_slips(lines: list[str], now: datetime, map_state: str | None = None) -
     return list(dict.fromkeys(slips))
 
 
+def passed_since(lines: list[str], then: datetime, now: datetime) -> list[str]:
+    """The clock times said of the tide or the ferry (in a sentence about them, as `clock_slips` reads them) that
+    came and went after `then` and by `now`: the words, as said. For a piece written at `then` and aired again at
+    `now`, they were to come and are gone: the overnight repeats of 2026-12-02 had "The last ferry leaves at quarter
+    past eleven, so there's still a bit of time" at 05:27. Either twelve-hour reading counts, on either day."""
+    found = []
+    for line in lines:
+        after_water = False
+        for sentence in re.split(r"(?<=[.!?])\s+", line or ""):
+            about = bool(_WATER.search(sentence) or _WATER_LOWER.search(sentence))
+            if not (about or (after_water and _CARRIES_ON.match(sentence))):
+                continue
+            after_water = about
+            for words, minutes, _ in clock_times(sentence):
+                if minutes < 0:
+                    continue
+                for day in (then.date(), then.date() + timedelta(days=1)):
+                    start = datetime.combine(day, datetime.min.time())
+                    if any(then < start + timedelta(minutes=m) <= now for m in (minutes, minutes + 720)):
+                        found.append(words)
+                        break
+    return list(dict.fromkeys(found))
+
+
 _PAST = re.compile(r"\b(was|were|came|went|reached|peaked|turned|left|made|ran|sailed|had|has been|have been|"
                    r"earlier|already|gone)\b", re.I)
 _TO_COME = re.compile(r"\b(will|'ll|is due|are due|due|comes|coming|is at|are at|next|later|expected|leaves|sails|"

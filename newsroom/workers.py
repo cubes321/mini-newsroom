@@ -183,6 +183,30 @@ def before_event_began(c: Segment, written: float, now: float) -> bool:
             or bool(calendar.tense_slips(said, at, day)))
 
 
+# Words for a day that turn over at midnight: written before it and aired after, they mean another day. On 2026-12-03
+# "Tomorrow is sunny with a high of eleven" went out three times from 00:49, Thursday being today by then.
+_DAY_TURNS = re.compile(r"\b(?:tomorrow|yesterday|this evening|earlier this evening|later this evening)\b", re.I)
+
+
+def stale_by_now(c: Segment, written: float, now: float) -> str | None:
+    """Why a piece written at `written` is wrong to air again at `now` (both on the broadcast clock), or None:
+    - the tide or the ferry told against the clock as it now is (tides' own checks, as a writer is asked again over
+      them): "high water at ten to two tomorrow morning" went out at 02:00 and 04:45 on 2026-12-03;
+    - a tide or ferry time that was to come and has gone since it was written (tides.passed_since): "the last ferry
+      leaves at quarter past eleven, so there's still a bit of time" at 05:27;
+    - "tomorrow", "yesterday" or "this evening" once midnight has come between."""
+    from . import tides
+
+    then, at = datetime.fromtimestamp(written), datetime.fromtimestamp(now)
+    said = [writers.clock_read_out(l.text) for l in c.lines]
+    if slips := (tides.clock_slips(said, at) + tides.tense_slips(said, at) + tides.state_slips(said, at)
+                 + [f'"{w}" has come and gone' for w in tides.passed_since(said, then, at)]):
+        return slips[0]
+    if at.date() > then.date() and (m := _DAY_TURNS.search(" ".join([c.headline or "", *said]))):
+        return f'"{m.group(0)}", said before midnight'
+    return None
+
+
 def repeat_segment(seg: Segment) -> Segment:
     """Overnight: fill the slot with an earlier segment from the cache, aired again.
 
@@ -205,6 +229,7 @@ def repeat_segment(seg: Segment) -> Segment:
             continue
         if (repeatable(c) and c.lines and not before_council_sat(c, written + shift, now)
                 and not before_event_began(c, written + shift, now) and not of_its_hour(c)
+                and not stale_by_now(c, written + shift, now)
                 and all(l.wav_path and Path(l.wav_path).exists() for l in c.lines)):
             candidates.append((meta.stem, c))
     if not candidates:

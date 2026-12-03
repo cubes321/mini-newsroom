@@ -1,5 +1,40 @@
 # Handover
 
+## The 12-02 night reviewed (2026-12-03): stale repeats and a story re-ask undone
+
+Channel 7 on the real town, 19:00 to 07:00 (`station-2026-12-02-1900.log`, `--obs`, no pictures: the GPU was busy,
+`data/night_channel7_nopictures.cmd`, which now starts OBS too). Reviewed from the log, the cached scripts and
+silencedetect; no frames sampled.
+
+- **Clean:** 651 segments, 0 s filler, no errors or template fallbacks, 7 validation failures all right on the second
+  attempt, worst p99 13 ms. All 16 recordings have sound (about -27 dB, no gap over 2.5 s). Nine fresh specials and
+  the documentary's repeat; the editor passed once (04:23).
+- **The 12-01 fixes held on their first full night.** The 23:00 news led on the weather in 5 of 30 bulletins (11-29:
+  27 of 30); "NOT THE WEATHER" went into 52 prompts and no reply needed a second ask; 8 weather headlines opened no
+  story. No special gave a clock time, no part two copied part one, no working words were said.
+- **Fixed (tests: `tests/test_review_2026_12_02.py`; all 1,418 pass):**
+  - **Overnight repeats with yesterday evening's times** (`workers.stale_by_now`, `tides.passed_since`). 61 of 168
+    repeat airings had one: high water "at ten to two tomorrow morning" at 04:45; "the last ferry leaves at quarter
+    past eleven, so there's still a bit of time" at 05:27; "Tomorrow is sunny" three times from 00:49. A repeat is now
+    left out if tides' own checks fault it at the hour it airs, if a tide or ferry time it gives came and went since it
+    was written, or if it says "tomorrow", "yesterday" or "this evening" and midnight has come between. Replayed on the
+    night's cache: 123 candidates become about 88; two dropped are innocent ("leave your coats on the flood").
+  - **A later re-ask undid the story check** (`writers.script_segment`, `back_on`). At 06:46 slot 646 was told NOT
+    the pool petition, then asked again over a ferry slip, and the reply was the petition again: two bulletins
+    running on Morning Tide. The asks that choose between two replies (tide, town event, sport, presenter's name,
+    first names, job, set) no longer take one that goes back to a story just covered; any other ask that does it is
+    logged ("is still a story just covered; it stands").
+- **Open, not fixed:**
+  - **Darts split across threads, as frost was.** "Lantern 6-3, Dawn Sleeman's 124" is in about 23 scripts over t869,
+    t884 and t871, plus the 03:23 special. The senior editor merged three other splits that night, not these.
+  - **Guests over-used:** Winifred Cobb on The Inquiry, The Panel, the news and The Last Ferry within three hours, as
+    three different jobs; Ivy Marchetti named in 50 of 330 scripts.
+  - The Pool Papers special said the petition "passed a thousand names"; breakfast and the thread say "nears". Slot
+    232's guest was never named aloud (the caption was patched to Dolores Finch). Breakfast's sofa had six topics twice
+    in the hour. Five Ruths were named. Overnight special recordings run on into the repeats (the 00:01 file is 461 s
+    for a 293 s special). "Halfway Up the Pole" (05:56) was made and not aired: the day-old-special question.
+  - About 2 Haiku calls an interview from the guest checks, as before; 107 "good evening"s taken off by the code.
+
 ## The 11-29 evening reviewed (2026-12-01): a frost loop in the 23:00 news
 
 Channel 7 on the real town, 20:57 to 00:03 (`station-2026-11-29-2057.log`, `--obs`, no pictures). This was the first

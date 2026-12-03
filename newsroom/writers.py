@@ -2306,8 +2306,20 @@ def script_segment(seg: Segment, world: World) -> Segment:
                      "story from the briefing instead.")
             script = llm.complete_json(seg.type.value, schema, system, user)
         headline = getattr(script, "headline", "") or ""
+
+        def back_on(new, old) -> bool:
+            """Would `new` put back a story the programme has only just covered, where `old` kept off it? A later ask
+            for something else (a tide time, a guest's job) must not undo the ask below: on 2026-12-03 at 06:46 the
+            ferry's re-ask brought the pool petition back, told NOT it, two bulletins running on Morning Tide."""
+            def again_(sc) -> bool:
+                return bool(_same_story_again(_story_of(sc, world), world, show, seg.type,
+                                              seg.nominal_start_ts or schedule.now(), getattr(sc, "headline", "") or ""))
+            return again_(new) and not again_(old)
+
+        turned = None                     # the story asked away from just below, if it was
         if again := _same_story_again(_story_of(script, world), world, show, seg.type,
                                       seg.nominal_start_ts or schedule.now(), headline):
+            turned = again
             said = f"[{again}]" if world.thread(again) else f"\"{again}\""
             log.info("%s slot %d: %s is in %s's last %d items already; asking for another story",
                      seg.type.value, seg.slot_id, said, show.id, SAME_STORY_SHOWS[show.id][0])
@@ -2395,7 +2407,11 @@ def script_segment(seg: Segment, world: World) -> Segment:
                          + tides.state_slips(said2, airs))
                 # The one with fewer stands: on 2026-11-22 the second ask moved the tide into a sentence of its own,
                 # kept "twenty-five to five this afternoon", and was kept because it was the second.
-                if len(still) <= len(slips) + len(tense) + len(state):
+                if back_on(again, script):
+                    log.info("%s slot %d: asked again over the tide or ferry, it went back to %r, just covered; "
+                             "keeping the script before", seg.type.value, seg.slot_id, getattr(again, "headline", ""))
+                    still = [*slips, *tense, *state]
+                elif len(still) <= len(slips) + len(tense) + len(state):
                     script = again
                 else:
                     still = [*slips, *tense, *state]
@@ -2414,7 +2430,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 again = llm.complete_json(seg.type.value, schema, system, user + (
                     f"\n\nALREADY BEGUN (it is {airs:%H:%M} as this airs):\n" + "\n".join(f"  - {n}" for n in late)
                     + "\nWrite it again with the event told as happening now or as done, headline included."))
-                if len(calendar.tense_slips(said(again), airs)) < len(late):
+                if len(calendar.tense_slips(said(again), airs)) < len(late) and not back_on(again, script):
                     script = again
                 else:
                     log.warning("%s slot %d: town event still to come after the second ask; it stands",
@@ -2432,7 +2448,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 again = llm.complete_json(seg.type.value, schema, system, user + (
                     "\n\nSPORT WRONG (the Sport line in the briefing has the facts):\n"
                     + "\n".join(f"  - {w}" for w in wrong) + "\nWrite it again with these put right."))
-                if len(sport.slips(said(again), when)) < len(wrong):
+                if len(sport.slips(said(again), when)) < len(wrong) and not back_on(again, script):
                     script = again
         # A weather off the station's forecast (forecast.py): one more ask; whichever is nearer stands.
         if seg.type is SegmentType.weather and (want := forecast.drift(
@@ -2556,7 +2572,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 "viewers would take one for the other. The guest needs a first name no presenter has."))
             if not any(presenter_named(n, world) for n in [getattr(again, "guest_name", None),
                                                           *(getattr(l, "guest_name", None) for l in again.lines)] if n) \
-                    and not (taken and same_person(getattr(again, "guest_name", None), taken)):
+                    and not (taken and same_person(getattr(again, "guest_name", None), taken)) \
+                    and not back_on(again, script):
                 script = again
         # Someone with a first name worn by several today, or new with one half the town has: one more ask; the one
         # with fewer stands. The prompt said "Ruth (5)", then "Ruth (6)", and The Last Ferry booked Ruth Adair
@@ -2569,7 +2586,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 + ". Anyone in this item who isn't booked for it needs a first name nobody on air has had today, "
                 "and nobody new is given a first name half the town has."))
             if len(worn_names(again, world, mine)) < len(worn) and not (
-                    taken and same_person(getattr(again, "guest_name", None), taken)):
+                    taken and same_person(getattr(again, "guest_name", None), taken)) and not back_on(again, script):
                 script = again
         # Someone the town knows given another job: one more ask; kept as it was if the next does it too (and then
         # the town doesn't keep what they said: _apply_to_world).
@@ -2580,7 +2597,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 f"\n\nNOT A {drift[1].upper()}: {drift[0]} is {drift[2]} here, on the town's record. Keep to that job "
                 "(guest_role and everything they say about their work; what this item is about may be added to it, "
                 "as in \"lifeboat coxswain and knitter\"), or book someone else."))
-            if not role_drift(again, world) and not (taken and same_person(getattr(again, "guest_name", None), taken)):
+            if (not role_drift(again, world) and not (taken and same_person(getattr(again, "guest_name", None), taken))
+                    and not back_on(again, script)):
                 script = again
             elif still := role_drift(script, world):
                 # Asked twice, the job still isn't theirs: someone new, then. On 2026-11-28 Ruth Caddick, a former council
@@ -2592,7 +2610,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
                     f"\n\nNOT {still[0]}: they are {still[2]} on the town's record, never {still[1]}. Book someone NEW "
                     f"for this item, with a name of their own (not {still[0]}), who is {still[1]}."))
                 if not role_drift(other, world) and not same_person(getattr(other, "guest_name", None), still[0]) \
-                        and not (taken and same_person(getattr(other, "guest_name", None), taken)):
+                        and not (taken and same_person(getattr(other, "guest_name", None), taken)) \
+                        and not back_on(other, script):
                     script = other
                 else:
                     _keep_to_record(script, still, seg.type is SegmentType.interview)
@@ -2607,8 +2626,15 @@ def script_segment(seg: Segment, world: World) -> Segment:
             again = llm.complete_json(seg.type.value, schema, system, user + (
                 f"\n\nTHE PLACE AND THE SET DISAGREE: {odd}."))
             if not set_mismatch(again, world, seg.type, show.id) and not (
-                    taken and same_person(getattr(again, "guest_name", None), taken)):
+                    taken and same_person(getattr(again, "guest_name", None), taken)) and not back_on(again, script):
                 script = again
+        # Asked away from a story above and on one just covered still: the second ask didn't take, or an ask after it
+        # that just takes its reply (a guest's, the weather's) brought one back. Said in the log, so it can be counted;
+        # the asks that choose between two replies keep off it (back_on).
+        if turned and _same_story_again(_story_of(script, world), world, show, seg.type,
+                                        seg.nominal_start_ts or schedule.now(), getattr(script, "headline", "") or ""):
+            log.warning("%s slot %d: %r is still a story just covered; it stands",
+                        seg.type.value, seg.slot_id, getattr(script, "headline", ""))
         if bad := safety.check(safety.strings(script)):   # a word that can't go out: ask once more, then the template
             log.warning("%s slot %d: %r in the script; asking again", seg.type.value, seg.slot_id, bad)
             user += ("\n\nKeep every word suitable for daytime television: no swearing, no slurs. Channel 7 "
