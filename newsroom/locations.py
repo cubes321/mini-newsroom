@@ -99,7 +99,7 @@ LOCATIONS: tuple[Location, ...] = (
              "laid for supper", "town", (120, 90, 60), (110, 100, 90), interior=True),
     # The harbour church (approved 2026-11-15, seed 101), where the Christmas Morning Service comes from. From
     # Christmas Eve to Twelfth Night its picture is the dressed one, church_christmas.png (backdrops.DRESSED).
-    Location("church", "the harbour church", "inside the harbour church: the chancel arch and its coloured window, "
+    Location("church", "St Brannoc's, the harbour church", "inside St Brannoc's, the harbour church: the chancel arch and its coloured window, "
              "the organ, a model ship hung from the roof, oak pews", "town", (204, 194, 172), (158, 150, 136),
              interior=True),
     # ---- country

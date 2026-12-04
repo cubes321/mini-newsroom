@@ -33,6 +33,9 @@ FERRY_FIRST, FERRY_EVERY_MIN, FERRY_HALF_HOURLY_UNTIL = (7, 0), 30, (22, 30)
 LAST_FERRY = (23, 15)
 LOW_GAP_MIN = 50
 NO_FERRY_WEATHER = ("storm", "fog")
+# No crossings at all on Christmas Day, like the fish quay (quay.NO_MARKET): the user, 2026-12-04, after the scratch
+# Christmas morning told viewers to plan their sandwiches round its half-hourly boats.
+NO_FERRY_DAYS = {(12, 25): "Christmas Day"}
 
 
 def _spring(t: datetime) -> float:
@@ -75,6 +78,8 @@ def ferry(day: date, map_state: str | None = None) -> dict:
     """The day's sailings: every one that runs, the gaps for low water, or why it's off."""
     if map_state in NO_FERRY_WEATHER:
         return {"suspended": f"no crossings today ({map_state})", "sailings": [], "gaps": []}
+    if holiday := NO_FERRY_DAYS.get((day.month, day.day)):
+        return {"suspended": f"no crossings on {holiday}", "sailings": [], "gaps": []}
     lows = [t for t, kind, _ in tides(day) if kind == "low"]
     t = datetime.combine(day, datetime.min.time()).replace(hour=FERRY_FIRST[0], minute=FERRY_FIRST[1])
     until = t.replace(hour=FERRY_HALF_HOURLY_UNTIL[0], minute=FERRY_HALF_HOURLY_UNTIL[1])

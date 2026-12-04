@@ -61,6 +61,9 @@ def test_the_last_ferry_always_sails_after_the_last_ferry_starts():
     for i in range(400):
         day = date(2026, 1, 1) + timedelta(days=i)
         s = tides.ferry(day)["sailings"]
+        if (day.month, day.day) in tides.NO_FERRY_DAYS:               # Christmas Day: no ferry at all (2026-12-04)
+            assert not s
+            continue
         assert s[-1].date() == day and s[-1].hour >= 22 and s[-1] - s[-2] >= timedelta(minutes=30), day
 
 
