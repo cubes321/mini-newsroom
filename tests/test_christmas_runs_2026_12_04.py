@@ -80,6 +80,11 @@ def test_every_christmas_programme_with_a_loop_remembers_its_day(by_calendar):
         assert bool(writers.remembers(show)) is not show.once, show.id
     days = [v for _, versions in christmas.DAYS.values() for v in versions.values()]
     assert all(writers.remembers(v) for v in days if v.id not in ("sport",)), [v.id for v in days if not writers.remembers(v)]
+    # Full Time's two Boxing Day editions share the day's memory, so it has none (its 18:45 has the afternoon's
+    # results); it goes round about fourteen times in its hour at two, so each item rotates five or six briefs
+    full_time = christmas.DAYS[christmas.BOXING][1]["sport"]
+    loop = full_time.pattern[full_time.loop_from:]
+    assert all(len(schedule.as_item(i).brief) >= 5 for i in loop)
     # Christmas morning remembers; every other morning is as it was
     assert writers.remembers(schedule.get("breakfast", _at(DAY, 7, 30))) and not writers.remembers(schedule.SHOWS["breakfast"])
 

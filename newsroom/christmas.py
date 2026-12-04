@@ -105,9 +105,10 @@ MIDNIGHT = Show(
                           "midnight the wait, after it the first people heading home",
                           "Dana reads out a viewer's Christmas message to someone away from home this year",
                           "Dana: the town's Christmas wishes, read out, and the time")),
+        # "for Christmas dinner", not "tomorrow": the hour runs past midnight, when tomorrow is Boxing Day
         I(T.vox_pop, brief=("Miles: one question: the best Christmas you remember",
                             "Miles: one question: who are you thinking of tonight",
-                            "Miles: one question: what is on the table tomorrow",
+                            "Miles: one question: what is on the table for Christmas dinner",
                             "Miles: one question: who did you come down with tonight",
                             "Miles: one question: what would you wish the town for next year")),
         I(T.interview, brief=("someone on the quay with a story of a Christmas at sea",
@@ -595,19 +596,33 @@ _SPORT_BOXING = replace(
                                  "Tamsin at Tidewater Stadium: before kick-off the turnstiles, the programme sellers "
                                  "and the tea hut; after the final whistle the crowd going home",
                                  "Tamsin at Tidewater Stadium: before kick-off the visiting fans arriving; after the "
-                                 "final whistle what the result means in the table")),
+                                 "final whistle what the result means in the table",
+                                 "Tamsin at Tidewater Stadium: before kick-off the stewards and the first-aid room; "
+                                 "after the final whistle the manager's word on the game",
+                                 "Tamsin at Tidewater Stadium: before kick-off the mascots and the half-time draw; "
+                                 "after the final whistle the player of the match")),
         I(T.vox_pop, brief=("Tamsin among the Boxing Day crowd: one question: your Boxing Day tradition",
                             "Tamsin among the crowd: one question: your prediction",
                             "Tamsin among the crowd: one question: who did you bring",
-                            "Tamsin among the crowd: one question: what did you get for Christmas")),
+                            "Tamsin among the crowd: one question: what did you get for Christmas",
+                            "Tamsin among the crowd: one question: the best Boxing Day game you have seen",
+                            "Tamsin among the crowd: one question: what got you out of the house today")),
         I(T.sport, brief=("the Wreckers at the Quarry Field: before kick-off the build-up; after it, the result",
                           "the league tables as they stand, and what Boxing Day could change",
-                          "Boxing Days past: the town's two clubs at home at Christmas")),
+                          "Boxing Days past: the town's two clubs at home at Christmas",
+                          "the Wreckers' team news: who is fit, who is away for Christmas, and the side they face",
+                          "the Tides' form since November, and what their Boxing Day visitors bring to Tidewater")),
         I(T.interview, brief=("a guest from the Tides or the Wreckers on playing at home on Boxing Day",
                               "a club volunteer who gave up Boxing Day for the ground",
-                              "a supporter who has not missed a Boxing Day game in years")),
+                              "a supporter who has not missed a Boxing Day game in years",
+                              "a former Tides player on the Boxing Day games of their day",
+                              "someone who runs the tea hut or the programme stall at the ground")),
     ),
     loop_from=2,
+    # A lap every four minutes at half targets: about fourteen laps in the hour at two, so five or six briefs an item
+    # (on the 2026-12-04 scratch run, one brief an item, each came round fourteen times). No Show.remembers: the
+    # archive has the day, not the hour, so the 18:45 edition would be told the afternoon's Tides game was done,
+    # and its result is what it is for. The repeat check (writers.LOOP_NET) still catches a headline said again.
     closing=(I(T.sport, "close", brief="the Boxing Day results, as they stand, and back to the studio"),),
     station="Full Time on Boxing Day, the sport from Port Wexley on channel 7",
     location="stadium",

@@ -55,7 +55,10 @@ Input, a frame every 10 s: `data/christmas_scratch.cmd <label> "<YYYY-MM-DD HH:M
   Two things the current code still has: **Full Time: Boxing Day** went round its loop about fourteen times in the
   hour (a lap every four minutes at half targets); its loop now rotates 4/4/3/3 briefs, but each still comes back
   three to five times, and unlike the other Christmas versions it has no `remembers`. And Midnight on the Quay's
-  "what is on the table tomorrow" can be asked after midnight, when tomorrow is Boxing Day. (Also seen, not
+  "what is on the table tomorrow" can be asked after midnight, when tomorrow is Boxing Day. **Fixed:** Full Time's
+  loop now rotates 6/6/5/5 briefs (each about twice an hour); still no `remembers`, as the archive keeps the day and
+  not the hour, so the 18:45 results edition would be told the afternoon's Tides game was done. Miles asks "what is
+  on the table for Christmas dinner". (Also seen, not
   Christmas: a month-old desk thread had the Harrow Street flower stall "sold out for the day" on Christmas night,
   because a scratch copy of today's town is dated three weeks on.)
 
