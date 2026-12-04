@@ -1,5 +1,48 @@
 # Handover
 
+## Channel 8's evening of 2026-12-04 on the real town: clean, Quorum whole, High Water's steps wrong on air
+
+The first real Channel 8 night since 2026-11-24. `data/night_channel8.cmd` (clock 17:50, 300 min, `--obs`), started
+18:53, exit 23:53. Backup `data/world.backup-2026-12-04-1853-pre-channel8.json`, log
+`data/logs/station-2026-12-04-1853.log`. The broadcast clock ran 1 h 03 min 52 s behind the log's times.
+
+- **The running:** 183 segments, 64 adverts, 0 s filler, one `gap:` line (at start-up); worst p99 7.6 ms. Audio into
+  CABLE Input all night. OBS saved every programme to its own file in `E:\recordings` (`2026-12-04 18-53 Goodnight`
+  to `23-33 Goodnight`, nine files); `silencedetect` (-50 dB, 3 s) finds no silence in any of them.
+- **On time (broadcast clock):** High Water 18:00:19, The Slipway 18:28:53, The Kettle's On 18:59:15, Wits 19:59:02,
+  Marina Row 20:18:04, Tideline 20:38:38, Quorum 20:59:26, the closedown 22:29:55.
+- **Quorum, first time on air:** ident, titles (21.8 s), all 38 scenes (40 written, 2.5 and 3.6 cut for length on
+  11-23), breaks after scenes 10, 20 and 30 of 95, 80 and 94 s (11-24's were 182-187), credits 43.6 s at 22:26:43,
+  three short breaks, the closedown. The Late News didn't run (a long film), so it still hasn't aired on a real night.
+- **Model calls:** Haiku 125 (2 failed), DeepSeek Flash 17 (1 failed), Sonnet 5, other Anthropic 10. 105 items by
+  the model, **no templates**. Each failure came good on the second ask: Tideline's booking (Flash hit max_tokens,
+  15,913 reasoning), a Kettle call (validation), a Marina Row scene (1 line of the 4 wanted). The Slipway's links
+  slot 37 had an August fixture caught as a sport slip and asked again. Marina Row's plan and its rewrite after the
+  creative editor's notes took 194 s and 174 s on Sonnet at about 25,600 tokens out each (11-24's was 30,035).
+- **The meeting:** the senior editor caught that Dev Ramachandran (tonight's Kettle cook) is in three Channel 7
+  stories; the creative editor agreed: the Kettle aired as booked, Dev off Channel 8 for this week and next.
+
+### What went wrong
+
+1. **High Water slot 14 (round 3): the steps on air were wrong.** The first reply skipped Sybil Marr's first
+   question (Hokusai), so it was asked again; the re-ask asked every question but put Sylvie's first turn ahead of
+   Sybil's and started Sybil on step 4, not 5, then ran one step low all round ("you slip down to step three", "you're
+   on step three", "up to step five", then "washed off step five"). `check` asked once more (`steps_asked`) and the
+   still-wrong steps stood, as designed (logged at 19:13:16). The re-ask only named the missing question, not the
+   steps, and the out-of-order turns weren't flagged. The creative editor also marked the tide narration as losing
+   track of steps and prizes "as they did last time". To decide: correct the stated step in the flagged sentences in
+   code once the re-ask fails, and tell the re-ask the steps as well as the questions.
+2. **Loops past the plan, as in the Christmas runs before `remembers`:** the creative editor's verdicts point at
+   unplanned items repeating. Tideline (weak) "swelled to fifteen items", the heron fishing the lip five times, the
+   booked December sequence never aired; The Slipway's "unplanned filler" invented town facts and brought back the
+   paper boat and the sourdough; Marina Row's unplanned filler brought back banned subjects. Wits (weak): the plan
+   ignored last week's notes a second time.
+3. **Not tested tonight:** The Coast Road's check (`61b428b`) and Lorna's route (Tideline's week), the Late News.
+
+**Still to do:** decide on 1; look at 2 (no Channel 8 show sets `Show.remembers`; they have only the "SO FAR
+TONIGHT" titles in the prompt, which High Water's round had); watch the recordings (High
+Water's round 3 at about 19:13 in the log, 9 min into its file; Quorum).
+
 ## Items pinned to the clock (2026-12-04): the bells on the stroke of midnight
 
 The first piece of docs/NEW_YEAR.md, built: a show's `pinned` items go on air on their second (docs/ENGINE.md, "Items
