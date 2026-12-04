@@ -233,6 +233,27 @@ def test_the_first_half_takes_no_vote_and_the_second_carries_on_from_it(monkeypa
     assert "NOT to say" in second and "do NOT say them here" in second
 
 
+def test_each_half_of_a_debate_has_its_own_speakers(monkeypatch):
+    """4 Dec scratch: told only that 'the first speakers reply', the first half heard all six councillors and the
+    mover's reply, and the second half said their speeches again. Code now names who speaks in each half."""
+    w, ids = _booked_town(monkeypatch, ayes=(3, 3, 4, 2))        # NAMES[0] moves; the first three vote for
+    m = chamber.tonight(w)["motions"][0]
+    first, rest = chamber.speakers(m)
+    assert first == [NAMES[0], NAMES[1], NAMES[3]]                    # mover, a seconder for, the first against
+    assert rest == [NAMES[2], NAMES[4], NAMES[5]] and not set(first) & set(rest)
+    opening = chamber.brief_for(w, "the FIRST motion, {m1a}")
+    assert f"ONLY THESE COUNCILLORS SPEAK IN THIS HALF: {', '.join(first)}" in opening
+    assert f"{NAMES[1]} seconds it" in opening and "right of reply" in opening
+    chamber.keep_first_half(w, 0, [writers.Line(speaker="guest", guest_name=NAMES[0], text="I move it.")])
+    second = chamber.brief_for(w, "the FIRST motion, {m1}")
+    assert f"{', '.join(rest)}, who haven't spoken yet" in second and f"{NAMES[0]}'s right of reply" in second
+    every = {**m, "votes": [{**v, "vote": "for"} for v in m["votes"]]}      # nobody against: the next for replies
+    assert chamber.speakers(every)[0] == [NAMES[0], NAMES[1], NAMES[2]]
+    split = {**m, "votes": [{**v, "vote": ("for", "for", "abstain", "for", "against", "for")[k]}
+                            for k, v in enumerate(m["votes"])]}            # an opponent answers before an abstainer
+    assert chamber.speakers(split)[0] == [NAMES[0], NAMES[1], NAMES[4]]
+
+
 def test_the_recorded_vote_is_read_by_the_chair_with_no_model(monkeypatch):
     w, ids = _booked_town(monkeypatch)
     monkeypatch.setattr(llm, "complete_json", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no model")))

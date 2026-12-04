@@ -279,10 +279,17 @@ def brief_for(world: World, brief: str) -> str:
         i = int(mt.group(1)) - 1
         if i >= len(motions):
             return "any other business (no vote is taken)"
-        return (f"{stands(motions[i])}. THIS IS THE FIRST HALF OF ITS DEBATE: Helen Strand calls the item, the motion "
-                "is read and moved, the mover makes the case, it is seconded, and the first speakers reply for and "
-                "against. NO vote is taken in this half and nobody says how it will go: it breaks off with the debate "
-                "still running, as the second half carries on from it")
+        m = motions[i]
+        first, rest = speakers(m)
+        mover, seconder, reply = (first + first[-1:] * 2)[:3]
+        return (f"{stands(m)}. THIS IS THE FIRST HALF OF ITS DEBATE: Helen Strand calls the item, the motion is read "
+                f"and moved, {mover} makes the case, {seconder} seconds it, and {reply} replies"
+                + (", and the member of the public is heard" if m.get("public") else "")
+                + f". ONLY THESE COUNCILLORS SPEAK IN THIS HALF: {', '.join(first)}. "
+                + (f"{', '.join(rest)} wait for the second half, and so does the mover's right of reply. " if rest else
+                   "The mover's right of reply waits for the second half. ")
+                + "NO vote is taken in this half and nobody says how it will go: Helen Strand breaks off with the "
+                "debate still running, saying nothing of halves or breaks")
 
     def motion(mt: re.Match) -> str:
         i = int(mt.group(1)) - 1
@@ -296,11 +303,14 @@ def brief_for(world: World, brief: str) -> str:
                    f"result: {_result(a)}. Then the motion{' as amended' if a['carried'] else ''} is debated to its "
                    "end. " if a else "")
         return (f"{stands(m)}. {amended}"
-                + ("THIS IS THE SECOND HALF OF ITS DEBATE, carrying on from the first, which aired just before: the "
-                   "councillors who haven't spoken, replies to what was said, the mover's right of reply, and Helen "
-                   "Strand puts the motion and calls a recorded vote, her line the last. The roll and the result are "
-                   "read in the next item: do NOT say them here. THE FIRST HALF, AS IT AIRED (carry on from it; "
-                   f"nobody repeats a speech):\n{first}\n" if first else
+                + ("THIS IS THE SECOND HALF OF ITS DEBATE, carrying on from the first, which aired just before: "
+                   + (f"{', '.join(speakers(m)[1])}, who haven't spoken yet, make their cases; " if speakers(m)[1]
+                      else "")
+                   + "anyone may answer a point made in the first half with something new, but nobody says again "
+                   f"what they said there; then {m['mover']}'s right of reply, and Helen Strand puts the motion and "
+                   "calls a recorded vote, her line the last. The roll and the result are read in the next item: do "
+                   "NOT say them here. THE FIRST HALF, AS IT AIRED (carry on from it; nobody repeats a speech):\n"
+                   f"{first}\n" if first else
                    "Helen Strand puts the motion and calls a recorded vote, her line the last; the roll and the "
                    "result are read in the next item: do NOT say them here. ")
                 + f"THE RESULT, for you to write towards and NOT to say: {_result(m)}. What follows: "
@@ -320,6 +330,21 @@ def brief_for(world: World, brief: str) -> str:
     if opens_in(brief) is not None:
         return _OPENS.sub(opening, brief)
     return _in_turn(world, brief, motions) if motion_in(brief) is None else _SLOT.sub(motion, brief)
+
+
+def speakers(m: dict) -> tuple[list[str], list[str]]:
+    """Who speaks in each half of a motion's debate: the mover, a seconder from their side and the first voice
+    against (or abstaining) open it, and the others wait for the second half. Named here because, left to the
+    model, a first half heard every councillor and the mover's reply, and its second half had only repeats left."""
+    names = [v["councillor"] for v in m["votes"] if v["councillor"] != m["mover"]]
+    way = {v["councillor"]: v["vote"] for v in m["votes"]}
+    side = way.get(m["mover"], "for")
+    seconder = next((n for n in names if way[n] == side), names[0] if names else m["mover"])
+    other = "against" if side == "for" else "for"
+    reply = (next((n for n in names if way[n] == other), None) or next((n for n in names if way[n] != side), None)
+             or next((n for n in names if n != seconder), seconder))
+    first = list(dict.fromkeys([m["mover"], seconder, reply]))
+    return first, [n for n in names if n not in first]
 
 
 def corridor_for(m: dict, i: int) -> tuple[str, str]:

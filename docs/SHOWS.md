@@ -221,8 +221,9 @@ reach an end instead of waiting at the council door.
   carried motion starts it resolving. On the council chamber backdrop: the mayor small in her chair at the
   back, three councillors at the horseshoe. Running order (since 2026-12-04, when the 12-03 hour had its four
   debates done by 20:13 and a loop for the other 43 minutes): Dana's open, the mayor's announcements, a
-  question from the public, then each motion in two halves (`{m1a}`: moved, seconded and the first replies,
-  no vote and no story filed, kept for the second; `{m1}`: the rest of the debate, written after the first
+  question from the public, then each motion in two halves (`{m1a}`: moved, seconded and one reply against, the
+  three named by `chamber.speakers`, no vote and no story filed, kept for the second; `{m1}`: the other three councillors,
+  answers and the mover's reply, written after the first
   (`schedule.Item.after`), ending as Helen calls a recorded vote), the recorded vote read by Helen in code
   (`{d1}`, `chamber.division_script`, no model), and Miles in the corridor with the mover or someone who
   lost (`{l1}`); Dana's recap after the second, ad breaks after the first and third. One or two motions
