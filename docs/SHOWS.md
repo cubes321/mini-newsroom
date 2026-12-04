@@ -219,9 +219,15 @@ reach an end instead of waiting at the council door.
   written towards its booked vote: Helen calls it, the mover and two or three others speak, Helen reads the
   result; when it is filed, the story takes the vote as its status and what follows as its NEXT, and a
   carried motion starts it resolving. On the council chamber backdrop: the mayor small in her chair at the
-  back, three councillors at the horseshoe. Running order: Dana's open, the four motions with Miles in the
-  public gallery and Dana's recap between them, then a loop of public question time, councillors'
-  questions, reports to note, petitions, Miles in the gallery and Dana's notes, and Dana's close. Dana's
+  back, three councillors at the horseshoe. Running order (since 2026-12-04, when the 12-03 hour had its four
+  debates done by 20:13 and a loop for the other 43 minutes): Dana's open, the mayor's announcements, a
+  question from the public, then each motion in two halves (`{m1a}`: moved, seconded and the first replies,
+  no vote and no story filed, kept for the second; `{m1}`: the rest of the debate, written after the first
+  (`schedule.Item.after`), ending as Helen calls a recorded vote), the recorded vote read by Helen in code
+  (`{d1}`, `chamber.division_script`, no model), and Miles in the corridor with the mover or someone who
+  lost (`{l1}`); Dana's recap after the second, ad breaks after the first and third. All of it airs before
+  the close (`whole_order`). Then a loop of public question time, councillors' questions, reports to note,
+  petitions, Miles in the gallery and Dana's notes, and Dana's close. Dana's
   links, and her handover to Miles, come from the press seats (`chamber_press`), a press bench at the
   side of the chamber. A failed booking gets a stand-in agenda (reports
   noted). For a test run on any night: `NEWSROOM_COUNCIL_NIGHT=1`.

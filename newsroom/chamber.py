@@ -31,7 +31,10 @@ MOTIONS = 4
 CANDIDATES = 8
 SO_FAR_CHARS = 220
 _DUE = re.compile(r"council|committee|councillor|vote|mayor|planning|budget|tender|consultation|by-?law", re.I)
-_SLOT = re.compile(r"\{m(\d)\}")
+_SLOT = re.compile(r"\{m(\d)\}")       # a motion's debate, its second half: the one with the vote
+_OPENS = re.compile(r"\{m(\d)a\}")     # its first half: moved, seconded, the first replies, no vote
+_DIVISION = re.compile(r"\{d(\d)\}")   # its recorded vote, read by the chair: written here, no model
+_LOBBY = re.compile(r"\{l(\d)\}")      # a word in the corridor after it with one councillor
 
 _SYSTEM = """\
 You book THE CHAMBER: full council, live, on a small-town TV station in the FICTIONAL town in the
@@ -199,9 +202,34 @@ def _booked(world: World) -> dict:
 
 
 def motion_in(brief: str) -> int | None:
-    """Which motion an item's brief is about: "{m2}" is the second (its index, from 0)."""
+    """Which motion an item's brief puts to the vote: "{m2}" is the second (its index, from 0)."""
     m = _SLOT.search(brief or "")
     return int(m.group(1)) - 1 if m else None
+
+
+def _mark(rx: re.Pattern, brief: str) -> int | None:
+    m = rx.search(brief or "")
+    return int(m.group(1)) - 1 if m else None
+
+
+def opens_in(brief: str) -> int | None:
+    """The motion whose debate an item's brief opens ("{m2a}"): no vote in it, and no story filed."""
+    return _mark(_OPENS, brief)
+
+
+def division_in(brief: str) -> int | None:
+    """The motion whose recorded vote an item is ("{d2}")."""
+    return _mark(_DIVISION, brief)
+
+
+def lobby_in(brief: str) -> int | None:
+    """The motion a word in the corridor follows ("{l2}")."""
+    return _mark(_LOBBY, brief)
+
+
+def fixed(brief: str) -> bool:
+    """An item of the agenda's own, not the loop after it: a debate's half, a recorded vote, a word in the corridor."""
+    return any(rx.search(brief or "") for rx in (_SLOT, _OPENS, _DIVISION, _LOBBY))
 
 
 def _result(m: dict) -> str:
@@ -214,21 +242,124 @@ def _result(m: dict) -> str:
 
 
 def brief_for(world: World, brief: str) -> str:
-    """An item's brief with its motion in full: "{m2}" becomes the second motion, who moves it, how every
-    councillor votes and why, the result Helen Strand reads out, and the member of the public."""
+    """An item's brief with its motion in full. "{m2a}" is the first half of the second motion's debate: the
+    motion, who moves it, where every councillor stands and why, and the member of the public, with no vote.
+    "{m2}" is its second half: the same, the first half as it aired, and the result, which the recorded vote
+    ("{d2}", written here) reads out after it. "{l2}" is the councillor Miles catches in the corridor after it."""
     motions = _booked(world)["motions"]
+
+    def stands(m: dict) -> str:
+        whys = "; ".join(f"{v['councillor']}: {v['vote']}, {v['why']}" for v in m["votes"])
+        return (f"\"{m['motion']}\" on [{m['thread_id']}] {m['title']}, moved by {m['mover']}. WHERE THEY STAND: {whys}"
+                + (f". From the public: {m['public'].rstrip('.')}" if m.get("public") else ""))
+
+    def opening(mt: re.Match) -> str:
+        i = int(mt.group(1)) - 1
+        if i >= len(motions):
+            return "any other business (no vote is taken)"
+        return (f"{stands(motions[i])}. THIS IS THE FIRST HALF OF ITS DEBATE: Helen Strand calls the item, the motion "
+                "is read and moved, the mover makes the case, it is seconded, and the first speakers reply for and "
+                "against. NO vote is taken in this half and nobody says how it will go: it breaks off with the debate "
+                "still running, as the second half carries on from it")
 
     def motion(mt: re.Match) -> str:
         i = int(mt.group(1)) - 1
         if i >= len(motions):
             return "any other business (no vote is taken)"
         m = motions[i]
-        whys = "; ".join(f"{v['councillor']}: {v['vote']}, {v['why']}" for v in m["votes"])
-        return (f"\"{m['motion']}\" on [{m['thread_id']}] {m['title']}, moved by {m['mover']}. HOW THEY VOTE: {whys}. "
-                f"THE RESULT, which Helen Strand reads out exactly: {_result(m)}. What follows: "
-                f"{(m['if_carried'] if m['carried'] else m['if_lost']).rstrip('.')}"
-                + (f". From the public: {m['public'].rstrip('.')}" if m.get("public") else ""))
+        first = m.get("first_half")
+        return (f"{stands(m)}. "
+                + ("THIS IS THE SECOND HALF OF ITS DEBATE, carrying on from the first, which aired just before: the "
+                   "councillors who haven't spoken, replies to what was said, the mover's right of reply, and Helen "
+                   "Strand puts the motion and calls a recorded vote, her line the last. The roll and the result are "
+                   "read in the next item: do NOT say them here. THE FIRST HALF, AS IT AIRED (carry on from it; "
+                   f"nobody repeats a speech):\n{first}\n" if first else
+                   "Helen Strand puts the motion and calls a recorded vote, her line the last; the roll and the "
+                   "result are read in the next item: do NOT say them here. ")
+                + f"THE RESULT, for you to write towards and NOT to say: {_result(m)}. What follows: "
+                + (m['if_carried'] if m['carried'] else m['if_lost']).rstrip('.'))
+
+    def lobby(mt: re.Match) -> str:
+        i = int(mt.group(1)) - 1
+        if i >= len(motions):
+            return "one councillor on the night so far"
+        m, (name, did) = motions[i], corridor_for(motions[i], i)
+        return (f"the vote on [{m['thread_id']}] {m['title']}, {'carried' if m['carried'] else 'lost'} "
+                f"{m['for']}-{m['against']}. Miles catches {name}, who {did}, for a quick word: how it went and what "
+                "happens next. That councillor and Miles only (Dana is not in it), a few short lines")
+
+    if lobby_in(brief) is not None:
+        return _LOBBY.sub(lobby, brief)
+    if opens_in(brief) is not None:
+        return _OPENS.sub(opening, brief)
     return _in_turn(world, brief, motions) if motion_in(brief) is None else _SLOT.sub(motion, brief)
+
+
+def corridor_for(m: dict, i: int) -> tuple[str, str]:
+    """Who Miles catches after a vote, and what they did: the mover after the first and third, someone on the
+    losing side after the others (the mover where nobody lost)."""
+    lost = "for" if not m["carried"] else "against"
+    losers = [v["councillor"] for v in m["votes"] if v["vote"] == lost and v["councillor"] != m["mover"]]
+    if i % 2 == 0 or not losers:
+        return m["mover"], f"moved it ({'carried' if m['carried'] else 'lost'})"
+    return losers[0], f"voted {lost} and lost"
+
+
+_NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven")
+
+
+def _roll(names: list[str]) -> str:
+    said = [f"Councillor {n}" for n in names]
+    return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
+
+
+def division_lines(m: dict) -> list[tuple[str, str]]:
+    """The recorded vote as the chair reads it: (speaker's name, line). Helen Strand alone: the chamber's set
+    seats her and three councillors, and a roll answered by all six would put three of them off it."""
+    names = {k: [v["councillor"] for v in m["votes"] if v["vote"] == k] for k in ("for", "against", "abstain")}
+    n = {k: _NUMBERS[min(len(v), len(_NUMBERS) - 1)] for k, v in names.items()}
+    against = f"Against: {_roll(names['against'])}." if names["against"] else "Against: none."
+    abstain = (f" Abstaining: {_roll(names['abstain'])}." if names["abstain"] else " No abstentions.")
+    if m["casting"]:
+        result = (f"That is {n['for']} for and {n['against']} against. As chair I have the casting vote, and by "
+                  "convention I cast it against. The motion falls.")
+    else:
+        result = (f"That is {n['for']} for and {n['against']} against. The motion is "
+                  f"{'carried' if m['carried'] else 'lost'}.")
+    return [(council.CHAIR, "A recorded vote, then. The clerk has the names, and I'll read them."),
+            (council.CHAIR, f"Those voting for: {_roll(names['for'])}." if names["for"] else "Voting for: none."),
+            (council.CHAIR, against + abstain),
+            (council.CHAIR, result)]
+
+
+def division_script(world: World, brief: str, schema):
+    """The recorded vote's script, written here (no model), or None if the brief isn't one: `schema` is the
+    debate's, so it goes on air as any other item of the show."""
+    i = division_in(brief)
+    motions = _booked(world)["motions"]
+    if i is None or i >= len(motions):
+        return None
+    m = motions[i]
+    tally = f"{'carried' if m['carried'] else 'lost'} {m['for']}-{m['against']}"
+    chair = world.person_by_name(council.CHAIR)
+    return schema.model_validate({
+        "lines": [{"speaker": "guest", "guest_name": who, "text": text} for who, text in division_lines(m)],
+        "headline": f"Recorded Vote On The {_ORDINALS[i].title()} Motion: {tally.title()}",
+        "lower_third": f"Recorded vote: {tally}",
+        "guest_name": council.CHAIR, "guest_role": chair.role if chair else "Mayor of Port Wexley",
+        "thread_id": None})
+
+
+def keep_first_half(world: World, i: int, lines: list) -> None:
+    """The first half of motion `i`'s debate as it will air, for the second half to carry on from."""
+    c = tonight(world)
+    if c and i < len(c["motions"]):
+        with world.lock:
+            c["motions"][i]["first_half"] = "\n".join(
+                f"  {l.guest_name or l.speaker}: {l.text}" for l in lines)[:FIRST_HALF_CHARS]
+
+
+FIRST_HALF_CHARS = 4000
 
 
 # The officers' reports the council receives without a vote, one each time "{report}" comes round.
@@ -325,7 +456,8 @@ def for_prompt(world: World) -> str:
     # "Don't repeat it" wasn't enough: on 2026-11-01 the loop came round three times with the same
     # Gull's Rest debate, the same Christmas-lights petition and the same three vox pops.
     done = ("\nSO FAR TONIGHT (do NOT do any of these again, even when this kind of item comes round: no motion "
-            "debated twice, and a different question, petition, report, speaker and subject; a callback is fine):\n"
+            "debated twice (its two halves are one debate, the second carrying on from the first), and a different "
+            "question, petition, report, speaker and subject; a callback is fine):\n"
             + "\n".join(
         f"  - {e['type'].replace('_', ' ')}: {e['headline']}: {e['text'][:SO_FAR_CHARS]}" for e in aired)) if aired else ""
     return (f"FULL COUNCIL IN SESSION, live from the council chamber.\nTHE COUNCIL (speak as speaker \"guest\" with "

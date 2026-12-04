@@ -60,6 +60,7 @@ class Producer:
         self._closed = False               # the current show has planned its closing
         self._briefs_given: dict = {}      # per type: how many of the show's briefs were handed out
         self._first_part = -1              # the last slot a "cont" part would carry on from
+        self._keyed: dict[str, int] = {}   # this show's items by their key (schedule.Item.key): slot ids
 
     def _show_now(self) -> schedule.Show:
         """The show to plan for. The producer stays with its show until that show's own end, and
@@ -138,7 +139,7 @@ class Producer:
             if not (self._on and show.id == self._on.then):     # a handover keeps the first show's end: the
                 self._ends = schedule.show_end(max(self.cursor_ts, self._ends))    # schedule never names the second
             self._show, self._on, self._pos, self._closing, self._closed = show.id, show, 0, [], False
-            self._briefs_given = {}
+            self._briefs_given, self._keyed = {}, {}
         item = self._next_item(show)
         seg = Segment(
             slot_id=self.next_slot,
@@ -160,6 +161,10 @@ class Producer:
                 seg.work["tod"] = show.tod
             if show.bonfire:
                 seg.work["bonfire"] = True
+        if item.key:
+            self._keyed[item.key] = seg.slot_id
+        if item.after and (first := self._keyed.get(item.after)) is not None:
+            seg.work["after"] = first                     # written first (workers._first_part_pending)
         if item.part == "cont":
             seg.work["first_part"] = self._first_part     # the guest's first part, before any break
             if not self._closing and show.item(self._pos).part == "couch":

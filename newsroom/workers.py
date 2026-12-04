@@ -447,6 +447,8 @@ class WorkerPool:
         first part is still unwritten; so does the late couch, for the guest who stays on. A
         failed or forgotten first part doesn't hold it up."""
         first = seg.work.get("first_part")
+        if (after := seg.work.get("after")) is not None and self.buffer.state_of(after) is SegmentState.planned:
+            return True                       # an item written after another of the show's (schedule.Item.after)
         return (seg.part in ("cont", "couch") and first is not None
                 and self.buffer.state_of(first) is SegmentState.planned)
 

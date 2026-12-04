@@ -225,11 +225,25 @@ def test_the_hour_fills_and_keeps_finding_new_business(monkeypatch):
     monkeypatch.setenv("NEWSROOM_COUNCIL_NIGHT", "1")
     slots = _half_hour("chamber", 20, 0)
     assert slots[-1].part == "close" and len(slots) >= 36, len(slots)
-    debates = [s.brief for s in slots if s.type is T.interview and "{m" in s.brief]
-    assert [chamber.motion_in(b) for b in debates] == [0, 1, 2, 3]
+    briefs = [s.brief for s in slots]
+    for marked in (chamber.opens_in, chamber.motion_in, chamber.division_in):
+        assert [n for b in briefs if (n := marked(b)) is not None] == [0, 1, 2, 3]
+    firsts = {chamber.opens_in(s.brief): s.slot_id for s in slots if chamber.opens_in(s.brief) is not None}
+    for s in slots:
+        if (n := chamber.motion_in(s.brief)) is not None:
+            assert s.work["after"] == firsts[n]          # written after its first half
     items = [(s.type, s.brief) for s in slots if s.type not in (T.bumper, T.ad_break)]
     assert all(a != b for a, b in zip(items, items[1:]))
     assert max(Counter(items).values()) <= 3, Counter(items).most_common(2)
+
+
+def test_every_vote_is_put_before_the_closing_however_long_the_debates_run(monkeypatch):
+    """On 2026-12-03 the producer closed by the clock; with each motion in two halves the agenda is longer, and a
+    motion never reached is a vote never taken (whole_order)."""
+    monkeypatch.setenv("NEWSROOM_COUNCIL_NIGHT", "1")
+    slots = _half_hour("chamber", 20, 0, run_s=200.0)
+    close = next(i for i, s in enumerate(slots) if s.part == "close")
+    assert [chamber.division_in(s.brief) for s in slots[:close] if chamber.division_in(s.brief) is not None] ==         [0, 1, 2, 3]
 
 
 def _on_air(seg, idx):

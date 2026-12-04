@@ -191,3 +191,97 @@ def test_the_briefing_after_the_sitting_gives_a_vote_its_id():
                                  {"motions": [{"thread_id": "t847", "motion": MOTIONS["wall"], "carried": True,
                                                "for": 4, "against": 1, "applied": True}]})
     assert "its thread_id is the id in brackets" in line
+
+
+# ------------------------------------------------------------------ The Chamber's hour: halves, votes, the corridor
+
+import sys  # noqa: E402
+
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
+from test_chamber import NAMES, _motion, _stub, _town  # noqa: E402
+
+from newsroom.models import ChamberAgenda, PanelScript  # noqa: E402
+
+
+def _booked_town(monkeypatch, ayes=(5, 3, 4, 2)):
+    w = _town()
+    pool = chamber.candidates(w)[:4]
+    _stub(monkeypatch, ChamberAgenda(motions=[_motion(t.id, n) for t, n in zip(pool, ayes)]))
+    chamber.commission(w)
+    return w, [t.id for t in pool]
+
+
+def _debate(*said):
+    return PanelScript.model_validate({"headline": "The Wall Tender Is Moved", "lower_third": "Full council",
+                                       "thread_id": None, "lines": [{"speaker": "guest", "guest_name": who, "text": t}
+                                                                    for who, t in said]})
+
+
+def test_the_first_half_takes_no_vote_and_the_second_carries_on_from_it(monkeypatch):
+    w, ids = _booked_town(monkeypatch)
+    first = chamber.brief_for(w, "the FIRST motion, {m1a}")
+    assert "NO vote is taken" in first and "CARRIED" not in first and "WHERE THEY STAND" in first
+    seg = Segment(slot_id=4, type=T.interview, show="chamber", target_s=180, brief="the FIRST motion, {m1a}")
+    script = _debate(("Helen Strand", "Item one."), (NAMES[0], "I move the tender."),
+                     (NAMES[1], "I second it."), (NAMES[5], "It costs too much."))
+    seg.lines = [writers.Line(speaker="guest", guest_name=l.guest_name, text=l.text) for l in script.lines]
+    writers._apply_to_world(seg, script, w)
+    assert seg.thread_id is None                                      # the vote moves the story, not the first half
+    assert not chamber.tonight(w)["motions"][0]["applied"]
+    second = chamber.brief_for(w, "the FIRST motion, {m1}")
+    assert "THE FIRST HALF, AS IT AIRED" in second and "I move the tender." in second
+    assert "NOT to say" in second and "do NOT say them here" in second
+
+
+def test_the_recorded_vote_is_read_by_the_chair_with_no_model(monkeypatch):
+    w, ids = _booked_town(monkeypatch)
+    monkeypatch.setattr(llm, "complete_json", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no model")))
+    seg = Segment(slot_id=6, type=T.interview, show="chamber", target_s=40,
+                  brief="the recorded vote on the FIRST motion, {d1}")
+    writers.script_segment(seg, w)
+    said = " ".join(l.text for l in seg.lines)
+    assert {l.guest_name for l in seg.lines} == {"Helen Strand"} and len(seg.lines) == 4
+    assert f"Councillor {NAMES[0]}" in said and "five for and one against. The motion is carried." in said
+    assert seg.headline == "Recorded Vote On The First Motion: Carried 5-1" and seg.thread_id is None
+    assert any(e.get("brief") == seg.brief for e in w.archive)        # on tonight's record, for SO FAR
+
+
+def test_a_tie_falls_on_the_chairs_casting_vote():
+    m = {"votes": [{"councillor": n, "vote": "for" if i < 3 else "against"} for i, n in enumerate(NAMES)],
+         **chamber.count([{"vote": "for"}] * 3 + [{"vote": "against"}] * 3)}
+    assert "casting vote" in chamber.division_lines(m)[-1][1] and "falls" in chamber.division_lines(m)[-1][1]
+
+
+def test_miles_catches_the_mover_then_someone_who_lost(monkeypatch):
+    w, _ = _booked_town(monkeypatch)
+    first, second = chamber.brief_for(w, "{l1}"), chamber.brief_for(w, "{l2}")
+    assert f"Miles catches {NAMES[0]}, who moved it (carried)" in first
+    # The second is 3-3, lost on the chair's casting vote: the losing side voted for it (the mover aside).
+    assert f"Miles catches {NAMES[1]}, who voted for and lost" in second
+
+
+def test_the_agendas_own_items_are_not_sent_back_as_loop_repeats(monkeypatch):
+    w, _ = _booked_town(monkeypatch)
+    w.record_aired("interview", "Wall Tender Carried Five To One", None, ".", show="chamber",
+                   brief="the FIRST motion, {m1}")
+    chamber_show = schedule.SHOWS["chamber"]
+    assert not writers._repeated("Wall Tender Carried, Says Its Mover", w, chamber_show, T.vox_pop,
+                                 "Miles in the corridor outside the chamber, just after the FIRST vote: {l1}")
+    assert writers._repeated("Wall Tender Carried Five To One Again", w, chamber_show, T.interview,
+                             "any other business")
+
+
+def test_a_second_half_waits_while_its_first_half_is_unwritten():
+    from newsroom.buffer import Buffer
+    from newsroom.models import SegmentState
+    from newsroom.workers import WorkerPool
+    buf = Buffer()
+    first = Segment(slot_id=4, type=T.interview, show="chamber", target_s=180, brief="{m1a}")
+    second = Segment(slot_id=5, type=T.interview, show="chamber", target_s=180, brief="{m1}")
+    second.work["after"] = 4
+    buf.submit(first)
+    buf.submit(second)
+    pool = WorkerPool(buf, world_mod.seed(), n=2)
+    assert pool._first_part_pending(second)
+    buf.mark(first, SegmentState.scripted)
+    assert not pool._first_part_pending(second)

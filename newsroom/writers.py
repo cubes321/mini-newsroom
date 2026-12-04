@@ -2275,7 +2275,11 @@ def script_segment(seg: Segment, world: World) -> Segment:
         user += _weather_rested(*wet)          # said before the first ask, and kept for every re-ask below
     if resting := _resting_stories(world, show, seg.type, airs_ts):   # the same, for the stories just covered
         user += _stories_resting(resting, show.title)
+    # The Chamber's recorded vote is the booked votes read out: written in code, it skips the model and its checks.
+    made = chamber.division_script(world, seg.brief, schema) if debate and show.id == chamber.SHOW else None
     try:
+        if made:
+            raise _Made(made)
         script = llm.complete_json(seg.type.value, schema, system, user)
         for _ in range(REPEAT_ASKS if seg.part != "close" else 0):   # asked not to, models do; asked again, they
             head = getattr(script, "headline", "")                    # may do it again, so the retry is checked too
@@ -2664,6 +2668,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
         used = getattr(script, "tip_used", None)
         if tips and isinstance(used, int) and 1 <= used <= len(tips):
             tipline.consume(tips[used - 1])
+    except _Made as m:
+        script, source = m.script, "code"
     except llm.LLMError as e:
         log.warning("%s slot %d: using template (%s)", seg.type.value, seg.slot_id, e)
         hook = TEMPLATE_HOOKS.get(show.id)
@@ -2743,6 +2749,13 @@ def script_segment(seg: Segment, world: World) -> Segment:
     return seg
 
 
+class _Made(Exception):
+    """A script written in code (The Chamber's recorded vote): it skips the model's asks and checks."""
+    def __init__(self, script):
+        super().__init__("written in code")
+        self.script = script
+
+
 def _keys_hint(schema) -> str:
     """The output's keys in words. Some servers don't enforce the JSON schema, and a model
     left to guess invents its own shape ("segments" for lines), so spell it out."""
@@ -2777,7 +2790,7 @@ def _repeated(headline: str, world: World, show: schedule.Show, seg_type: Segmen
     # accounts twice each; Dana's link "Who Won and Lost Tonight" twice). Not its motions, which are booked, nor
     # a question on one of them ("{vote}"), which shares its headline's words and takes its turn in code: asked
     # for "a different subject", it left the fire engine vote for the Cannery plaque again (the 2026-11-21 replay).
-    council_loop = show.id == chamber.SHOW and chamber.motion_in(brief) is None and "{vote}" not in brief
+    council_loop = show.id == chamber.SHOW and not chamber.fixed(brief) and "{vote}" not in brief
     # The Last Ferry and Full Time too: the letter five times, a second half that was its first half again.
     # And Morning Tide's sofa against its own chats: it lists them (_sofa_so_far), and still on 2026-12-04 it had
     # "Port Wexley Founded In 1871" at 06:14 and 06:42, the red glove and then the red mitten on Harbour Row, Biscuit
@@ -3238,6 +3251,10 @@ def _apply_to_world(seg: Segment, script, world: World, *, template: bool = Fals
         # (an aground boat is not a follow-up of the lifeboat's old logbooks).
         tid = None if seg.type is SegmentType.breaking else seg.work.get("scene") or getattr(script, "thread_id", None)
         status = getattr(script, "thread_status", None)
+        # A debate's first half moves no story (the vote, in its second half, does) and is kept for that half.
+        if seg.show == chamber.SHOW and (half := chamber.opens_in(seg.brief)) is not None:
+            tid = status = None
+            chamber.keep_first_half(world, half, seg.lines)
         known = {t.id for t in world.threads}
         # The light shows follow stories up but never open one: on 2026-10-27 every Last Ferry and
         # Coastwide guest became a news story (Priya Anand's cat, Sadie Quill's rabbit), 44 of the

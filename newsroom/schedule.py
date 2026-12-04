@@ -44,6 +44,9 @@ class Item:
     part: str = ""                   # "open" | "cont" | "couch" | "close" (writers.py)
     brief: str | tuple[str, ...] = ""   # the angle for this item, given to the writer; a tuple: one per lap
     target_s: float = 0.0            # its own length; 0 = the show's target for the type
+    key: str = ""                    # a name for this item, for another item's `after`
+    after: str = ""                  # the key of an earlier item in the show that must be written first (a debate's
+                                     # second half carries on from its first: The Chamber, 2026-12-04)
 
 
 @dataclass(frozen=True)
@@ -651,28 +654,42 @@ SHOWS: dict[str, Show] = {s.id: s for s in (
         # Strand in the chair, six councillors, four motions booked earlier in the evening from the stories
         # due at council, with every councillor's vote (chamber.py). Dana is in the press seats, Miles in
         # the public gallery. "{m2}" in a brief is the second motion and its result (chamber.brief_for).
+        # Each motion in two halves (the case for and the first replies, then the rest and the vote), its recorded
+        # vote read by the chair, and a word in the corridor: on 2026-12-03 the four debates came in at 141-189 s
+        # against 330, the agenda was done by 20:13, and the loop filled 43 minutes, three laps of it. Business
+        # first, as a council's is: the mayor's announcements and a question from the public. Every item up to the
+        # loop airs (whole_order), so no vote is cut for time; it runs about 35 minutes as they come in.
         pattern=(
             T.bumper,
             I(T.links, "open", brief="Dana opens The Chamber from the press seats: good evening from the council "
                                      "chamber, full council is in session, and tonight's agenda in a line each",
               target_s=45.0),
-            I(T.interview, brief="the FIRST motion, {m1}"),
-            I(T.vox_pop, brief="Miles in the public gallery asks the people who came for the first motion what they "
-                               "make of the vote"),
-            I(T.interview, brief="the SECOND motion, {m2}; a member of the public speaks on it first, at the "
-                                 "lectern, before the councillors"),
-            T.ad_break,
-            I(T.interview, brief="the THIRD motion, {m3}"),
-            I(T.links, brief="Dana in the press seats: the three votes so far and what they settle, and the last "
-                             "motion to come"),
-            I(T.interview, brief="the FOURTH motion, {m4}"),
-            T.ad_break,
-            # The order wraps back to here once the agenda is done, taking the angles in `briefs` in turn
-            # (items come in near half their targets, as The Inquiry's and The Panel's did). They come round two
-            # or three times in the hour: "{who}", "{vote}", "{report}" and the rest are whose turn it is (chamber._in_turn).
+            I(T.interview, brief="the mayor's announcements, before the agenda: Helen Strand opens the meeting, "
+                                 "apologies for absence (none tonight), a date or two from the town's own diary, "
+                                 "and a thank-you to someone in the town for long service or a kind act; a "
+                                 "councillor or two add a word. No vote, and nothing from tonight's agenda yet",
+              target_s=110.0),
+            I(T.interview, brief="public question time, before the agenda: {resident} puts a question to the mayor "
+                                 "from the lectern about {story}, which isn't on tonight's agenda; Helen Strand "
+                                 "answers, and the ward councillor adds to it",
+              target_s=150.0),
+            *(item for n, ordinal in enumerate(("FIRST", "SECOND", "THIRD", "FOURTH"), 1) for item in (
+                I(T.interview, key=f"m{n}a", target_s=180.0, brief=f"the {ordinal} motion, {{m{n}a}}" + (
+                    "; a member of the public speaks on it first, at the lectern, before the councillors"
+                    if n == 2 else "")),
+                I(T.interview, after=f"m{n}a", target_s=180.0, brief=f"the {ordinal} motion, {{m{n}}}"),
+                I(T.interview, target_s=40.0, brief=f"the recorded vote on the {ordinal} motion, {{d{n}}}"),
+                (I(T.links, brief="Dana in the press seats: the votes so far and what they settle, and the motions "
+                                  "still to come") if n == 2 else
+                 I(T.vox_pop, target_s=60.0, brief=f"Miles in the corridor outside the chamber, just after the "
+                                                   f"{ordinal} vote: {{l{n}}}")),
+                *((T.ad_break,) if n in (1, 3) else ()))),
+            # The order wraps back to here once the agenda is done, taking the angles in `briefs` in turn: "{who}",
+            # "{vote}", "{report}" and the rest are whose turn it is (chamber._in_turn).
             I(T.interview), I(T.vox_pop), I(T.interview), I(T.links),
         ),
-        loop_from=10,
+        loop_from=22,
+        whole_order=True,
         briefs={
             T.interview: (
                 "public question time: {resident} puts a question to the mayor from the lectern about {vote}: "
