@@ -2569,6 +2569,20 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 + "\nWrite it again with every line under the person who says it."))
             if len(own_name_lines(again)) < len(mine):
                 script = again
+        # A half of a Chamber debate that strays from its running order: one more ask with every fault named, and
+        # the one with fewer faults of either kind stands. Then a put that reads the roll is put again in code.
+        if debate and show.id == chamber.SHOW and (faults := chamber.half_faults(world, seg.brief, script)):
+            log.info("%s slot %d: %s; asking once more", seg.type.value, seg.slot_id, "; ".join(faults)[:300])
+            again = llm.complete_json(seg.type.value, schema, system, user + (
+                "\n\nNOT AS BRIEFED:\n" + "\n".join(f"  - {f}" for f in faults)
+                + "\nWrite it again in the brief's running order, every line under the person who says it."))
+            if (len(chamber.half_faults(world, seg.brief, again)) + len(own_name_lines(again))
+                    < len(faults) + len(own_name_lines(script))):
+                script = again
+        if debate and show.id == chamber.SHOW and chamber.mend_amendment(world, seg.brief, script):
+            log.info("%s slot %d: the amendment still not taken; moved and taken in code", seg.type.value, seg.slot_id)
+        if debate and show.id == chamber.SHOW and chamber.mend_put(world, seg.brief, script):
+            log.info("%s slot %d: the chair's put read the vote; put again in code", seg.type.value, seg.slot_id)
         # A new guest with a presenter's name: one more ask; kept as it was if the next one has one too.
         named = [n for n in dict.fromkeys([getattr(script, "guest_name", None),
                                            *(getattr(l, "guest_name", None) for l in getattr(script, "lines", []))])

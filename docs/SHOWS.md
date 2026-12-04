@@ -226,10 +226,14 @@ reach an end instead of waiting at the council door.
   answers and the mover's reply, written after the first
   (`schedule.Item.after`), ending as Helen calls a recorded vote), the recorded vote read by Helen in code
   (`{d1}`, `chamber.division_script`, no model), and Miles in the corridor with the mover or someone who
-  lost (`{l1}`); Dana's recap after the second, ad breaks after the first and third. One or two motions
+  lost (`{l1}`, `chamber.corridor_for`: nobody caught twice while another will do); Dana's recap after the
+  second, ad breaks after the first and third. One or two motions
   carry an amendment, booked with its own mover and votes and counted in code (`chamber._amendment`): moved
-  and taken on a show of hands in the second half, before the motion "as amended" or not; the motion's own
-  wording, votes and next steps never change. Dana's links have Bertram Ladner beside her on the press bench
+  and taken on a show of hands as the first step of the second half's numbered running order, before the
+  motion "as amended" or not; the motion's own wording, votes and next steps never change. A half that
+  strays (`chamber.half_faults`: a waiting councillor in the first half, no amendment taken, a first-half
+  speech said again) is asked once more; an amendment still missing is moved and taken in code
+  (`mend_amendment`), and a put that reads the roll or the result is put again in code (`mend_put`). Dana's links have Bertram Ladner beside her on the press bench
   (`pundit`, from 2026-12-04): the town clerk for thirty-two years, retired in 2021, dry and exact about
   procedure and fair to people, who never says how he would have voted. His look (A of three), his seat
   (`chamber_press` "guest", the press chair along from Dana) and his voice (`bm_ladner`, a DramaBox design, A

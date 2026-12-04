@@ -302,17 +302,27 @@ def brief_for(world: World, brief: str) -> str:
                    "It is seconded and debated briefly, then Helen Strand takes it on a show of hands and says the "
                    f"result: {_result(a)}. Then the motion{' as amended' if a['carried'] else ''} is debated to its "
                    "end. " if a else "")
-        return (f"{stands(m)}. {amended}"
-                + ("THIS IS THE SECOND HALF OF ITS DEBATE, carrying on from the first, which aired just before: "
-                   + (f"{', '.join(speakers(m)[1])}, who haven't spoken yet, make their cases; " if speakers(m)[1]
-                      else "")
-                   + "anyone may answer a point made in the first half with something new, but nobody says again "
-                   f"what they said there; then {m['mover']}'s right of reply, and Helen Strand puts the motion and "
-                   "calls a recorded vote, her line the last. The roll and the result are read in the next item: do "
-                   "NOT say them here. THE FIRST HALF, AS IT AIRED (carry on from it; nobody repeats a speech):\n"
-                   f"{first}\n" if first else
-                   "Helen Strand puts the motion and calls a recorded vote, her line the last; the roll and the "
-                   "result are read in the next item: do NOT say them here. ")
+        if not first:
+            return (f"{stands(m)}. {amended}Helen Strand puts the motion and calls a recorded vote, her line the "
+                    "last; the roll and the result are read in the next item: do NOT say them here. "
+                    f"THE RESULT, for you to write towards and NOT to say: {_result(m)}. What follows: "
+                    + (m['if_carried'] if m['carried'] else m['if_lost']).rstrip('.'))
+        # The amendment is a step of the half's running order: told apart from it (4 Dec), both amendments were
+        # left out, and the debate spoke of "the motion as amended" with none moved.
+        as_amended = " as amended" if a and a["carried"] else ""
+        rest = speakers(m)[1]
+        steps = ([f"{a['mover']} moves the amendment \"{a['text']}\", someone seconds it in a line, and Helen Strand "
+                  f"takes it on a show of hands and says the result: {_result(a)}"] if a else []) + [
+            (f"{', '.join(rest)}, who haven't spoken yet, make their cases on the motion{as_amended}" if rest else
+             f"the debate on the motion{as_amended} goes on")
+            + "; anyone may answer a point made in the first half with something new, but nobody says again what "
+              "they said there",
+            f"{m['mover']}'s right of reply",
+            f"Helen Strand puts the motion{as_amended} and calls a recorded vote, her line the last, naming nobody's "
+            "vote: the roll and the result are read in the next item, so do NOT say them here"]
+        return (f"{stands(m)}. THIS IS THE SECOND HALF OF ITS DEBATE, carrying on from the first, which aired just "
+                "before. IN THIS ORDER: " + " ".join(f"({k}) {s};" for k, s in enumerate(steps, 1))
+                + f" THE FIRST HALF, AS IT AIRED (carry on from it; nobody repeats a speech):\n{first}\n"
                 + f"THE RESULT, for you to write towards and NOT to say: {_result(m)}. What follows: "
                 + (m['if_carried'] if m['carried'] else m['if_lost']).rstrip('.'))
 
@@ -320,7 +330,7 @@ def brief_for(world: World, brief: str) -> str:
         i = int(mt.group(1)) - 1
         if i >= len(motions):
             return "one councillor on the night so far"
-        m, (name, did) = motions[i], corridor_for(motions[i], i)
+        m, (name, did) = motions[i], corridor_for(motions, i)
         return (f"the vote on [{m['thread_id']}] {m['title']}, {'carried' if m['carried'] else 'lost'} "
                 f"{m['for']}-{m['against']}. Miles catches {name}, who {did}, for a quick word: how it went and what "
                 "happens next. That councillor and Miles only (Dana is not in it), a few short lines")
@@ -347,14 +357,24 @@ def speakers(m: dict) -> tuple[list[str], list[str]]:
     return first, [n for n in names if n not in first]
 
 
-def corridor_for(m: dict, i: int) -> tuple[str, str]:
-    """Who Miles catches after a vote, and what they did: the mover after the first and third, someone on the
-    losing side after the others (the mover where nobody lost)."""
-    lost = "for" if not m["carried"] else "against"
-    losers = [v["councillor"] for v in m["votes"] if v["vote"] == lost and v["councillor"] != m["mover"]]
-    if i % 2 == 0 or not losers:
-        return m["mover"], f"moved it ({'carried' if m['carried'] else 'lost'})"
-    return losers[0], f"voted {lost} and lost"
+def corridor_for(motions: list[dict], i: int) -> tuple[str, str]:
+    """Who Miles catches after motion `i`'s vote, and what they did: the mover after the first and third, someone
+    on the losing side after the others (the mover where nobody lost), and nobody caught twice in a night while
+    another will do (on 4 Dec Gerald Thorne, mover of three, was caught after two and said the same twice)."""
+    taken: set[str] = set()
+    name, m, lost = "", motions[i], "against"
+    for j, m in enumerate(motions[:i + 1]):
+        lost = "for" if not m["carried"] else "against"
+        losers = [v["councillor"] for v in m["votes"] if v["vote"] == lost and v["councillor"] != m["mover"]]
+        order = [m["mover"], *losers] if j % 2 == 0 or not losers else [*losers, m["mover"]]
+        order += [v["councillor"] for v in m["votes"] if v["councillor"] not in order]
+        name = next((n for n in order if n not in taken), order[0])
+        taken.add(name)
+    if name == m["mover"]:
+        return name, f"moved it ({'carried' if m['carried'] else 'lost'})"
+    way = next((v["vote"] for v in m["votes"] if v["councillor"] == name), lost)
+    return name, (f"voted {lost} and lost" if way == lost else "abstained" if way == "abstain" else
+                  f"voted {way} and won")
 
 
 _NUMBERS = ("no", "one", "two", "three", "four", "five", "six", "seven")
@@ -410,6 +430,108 @@ def keep_first_half(world: World, i: int, lines: list) -> None:
         with world.lock:
             c["motions"][i]["first_half"] = "\n".join(
                 f"  {l.guest_name or l.speaker}: {l.text}" for l in lines)[:FIRST_HALF_CHARS]
+
+
+REPEAT_WORDS = 8       # a run this long from the first half, said again in the second, is a speech said twice
+
+
+def _run_words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+
+# How a councillor opens any speech ("Thank you, Madam Mayor. Gerald Thorne, Harbour ward."): said every time,
+# so not a speech said twice (it sent a good second half back in the 4 Dec bench).
+_OPENER = re.compile(r"^\s*(?:(?i:thank you|thanks)\b[^.]{0,40}\.\s*)?(?:[A-Z][\w'-]+ [A-Z][\w'-]+,[^.]{0,40}"
+                     r"\bward\b[^.]*\.\s*)?")
+
+
+def _runs(text: str) -> set[tuple[str, ...]]:
+    w = _run_words(_OPENER.sub("", text, count=1))
+    return {tuple(w[k:k + REPEAT_WORDS]) for k in range(len(w) - REPEAT_WORDS + 1)}
+
+
+def half_faults(world: World, brief: str, script) -> list[str]:
+    """What a half of a motion's debate got wrong against its brief, for one more ask (the 4 Dec scratch hour):
+    a first half that hears a councillor the second half is waiting for; a second half that leaves out the
+    booked amendment, or says a first-half speech again."""
+    motions = (tonight(world) or {}).get("motions") or []
+    said = [(l.guest_name or l.speaker, l.text) for l in getattr(script, "lines", [])]
+    out = []
+    if (i := opens_in(brief)) is not None and i < len(motions):
+        first, rest = speakers(motions[i])
+        early = [n for n in dict.fromkeys(who for who, _ in said) if n in rest]
+        if early:
+            out.append(f"{', '.join(early)} spoke in the first half, but only {', '.join(first)} speak in it")
+    elif (i := motion_in(brief)) is not None and i < len(motions):
+        m = motions[i]
+        if (a := m.get("amendment")) and not amendment_taken(a, said):
+            out.append(f"the amendment is not taken: {a['mover']} moves it (\"{a['text']}\") and Helen Strand "
+                       f"takes it on a show of hands, {_result(a)}, before the other speakers")
+        before = set().union(*(_runs(l.split(": ", 1)[-1]) for l in (m.get("first_half") or "").splitlines())) if m.get(
+            "first_half") else set()
+        again = [f"{who}: \"{t[:80]}\"" for who, t in said if who != council.CHAIR and _runs(t) & before]
+        if again:
+            out.append("these say again what was said in the first half: " + "; ".join(again))
+    return out
+
+
+_RESULT_SAID = re.compile(r"\b(?:carried|lost|falls|defeated)\b|\b(?:one|two|three|four|five|six|\d)\s+"
+                          r"(?:votes?\s+)?(?:to|against)\s+(?:none|nil|one|two|three|four|five|six|\d)\b", re.I)
+_HANDS = re.compile(r"\bhands?\b|\bin favour\b|\bcarried\b|\bfalls\b|\blost\b", re.I)
+
+
+def amendment_taken(a: dict, said: list[tuple[str, str]]) -> bool:
+    """Whether a second half moves its amendment (its mover's "I move it", or a line naming it) and the chair
+    takes it (a line of hers naming it, with a show of hands or its result)."""
+    return (any(who == a["mover"] and re.search(r"\bmove|amend", t, re.I) for who, t in said)
+            and any(who == council.CHAIR and "amend" in t.lower() and _HANDS.search(t) for who, t in said))
+
+
+def mend_amendment(world: World, brief: str, script) -> bool:
+    """A second half still without its amendment after one more ask (1 in 3 in the 4 Dec bench): the amendment is
+    moved, seconded and taken at its start in code, as the recorded vote is read. True if it was."""
+    motions = (tonight(world) or {}).get("motions") or []
+    lines = getattr(script, "lines", [])
+    if (i := motion_in(brief)) is None or i >= len(motions) or not lines or not (a := motions[i].get("amendment")):
+        return False
+    if amendment_taken(a, [(l.guest_name or l.speaker, l.text) for l in lines]):
+        return False
+    seconder = next((v["councillor"] for v in a["votes"] if v["vote"] == "for" and v["councillor"] != a["mover"]),
+                    None)
+    n = {k: _NUMBERS[min(a[k], len(_NUMBERS) - 1)] for k in ("for", "against")}
+    abstain = sum(v["vote"] == "abstain" for v in a["votes"])
+    result = (f"That is {n['for']} each way. As chair I cast against, by convention, and the amendment falls."
+              if a["casting"] else
+              f"That is {n['for']} for and {n['against']} against"
+              + (f", {_NUMBERS[min(abstain, len(_NUMBERS) - 1)]} abstaining" if abstain else "")
+              + f". The amendment is {'carried' if a['carried'] else 'lost'}.")
+    said = [(a["mover"], f"Madam Mayor, before we go on, I move an amendment. {a['text'].strip()}"),
+            *([(seconder, "Seconded, Madam Mayor.")] if seconder else []),
+            (council.CHAIR, f"The amendment is moved{' and seconded' if seconder else ''}. On a show of hands, then. "
+                            + result)]
+    lines[:0] = [lines[0].model_copy(update={"speaker": "guest", "guest_name": who, "text": text, "mood": None})
+                 if hasattr(lines[0], "model_copy") else type(lines[0])(speaker="guest", guest_name=who, text=text)
+                 for who, text in said]
+    return True
+
+
+def mend_put(world: World, brief: str, script) -> bool:
+    """A second half whose last line, the chair putting the motion, reads the roll or the result (4 Dec: "Councillor
+    Thorne, ... for. Councillor Tregarthen, Councillor Hammond, against"), which the recorded vote reads next:
+    that line is put again in code. True if it was."""
+    motions = (tonight(world) or {}).get("motions") or []
+    lines = getattr(script, "lines", [])
+    if (i := motion_in(brief)) is None or i >= len(motions) or not lines or lines[-1].guest_name != council.CHAIR:
+        return False
+    m, text = motions[i], lines[-1].text
+    named = sum(1 for v in m["votes"] if v["councillor"].split()[-1] in text)
+    if named < 3 and not _RESULT_SAID.search(text):
+        return False
+    question = re.sub(r"^That\s+", "", m["motion"].strip().rstrip("."))
+    lines[-1].text = ("I put the motion as amended. A recorded vote, please, clerk."
+                      if (m.get("amendment") or {}).get("carried") else
+                      f"The question is that {question}. A recorded vote, please, clerk.")
+    return True
 
 
 FIRST_HALF_CHARS = 4000

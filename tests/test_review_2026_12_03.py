@@ -339,6 +339,93 @@ def test_an_amendment_is_counted_and_moved_in_the_second_half(monkeypatch):
     assert "on the motion," in chamber.division_lines(entry["motions"][2])[0][1]
 
 
+def _amended_town(monkeypatch):
+    w = _town()
+    pool = chamber.candidates(w)[:4]
+    motions = [_motion(t.id, 5) for t in pool]
+    motions[0] = _amended(motions[0], NAMES[2], 4)
+    _stub(monkeypatch, ChamberAgenda(motions=motions))
+    chamber.commission(w)
+    chamber.keep_first_half(w, 0, [writers.Line(speaker="guest", guest_name=NAMES[0], text=(
+        "The paper is a fair piece of work but a fire engine is not a sum you can write on a napkin."))])
+    return w
+
+
+def _said(*said):
+    """A half's lines as plain objects: these checks look at lines, not at a whole valid script."""
+    from types import SimpleNamespace
+    return SimpleNamespace(lines=[SimpleNamespace(speaker="guest", guest_name=who, text=t) for who, t in said])
+
+
+def test_the_amendment_is_the_first_step_of_the_second_half(monkeypatch):
+    """4 Dec scratch: with the amendment told apart from the half's running order, both booked amendments were left
+    out, and the debate spoke of "the motion as amended" with none moved."""
+    w = _amended_town(monkeypatch)
+    second = chamber.brief_for(w, "the FIRST motion, {m1}")
+    assert f"IN THIS ORDER: (1) {NAMES[2]} moves the amendment" in second
+    assert "(4) Helen Strand puts the motion as amended" in second and "naming nobody's vote" in second
+    assert second.index("(1)") < second.index("(2)") < second.index("(3)") < second.index("(4)")
+
+
+def test_a_half_that_strays_from_its_running_order_is_asked_again(monkeypatch):
+    w = _amended_town(monkeypatch)
+    m = chamber.tonight(w)["motions"][0]
+    first, rest = chamber.speakers(m)
+    opening = _said(("Helen Strand", "Item one."), (first[0], "I move it."), (rest[0], "And I have views."))
+    assert any(rest[0] in f for f in chamber.half_faults(w, "{m1a}", opening))
+    assert not chamber.half_faults(w, "{m1a}", _said(("Helen Strand", "Item one."), (first[0], "I move it.")))
+    skipped = _said((rest[0], "I am for it."), (first[0], "Again: a fire engine is not a sum you can write on a "
+                                                            "napkin, as I said."), ("Helen Strand", "I put it."))
+    faults = chamber.half_faults(w, "{m1}", skipped)
+    assert any("the amendment is not taken" in f for f in faults) and any("say again" in f for f in faults)
+    courteous = _said((NAMES[2], "I move the amendment."), ("Helen Strand", "The amendment is carried."),
+                      (NAMES[0], "Thank you, Madam Mayor. Gerald Thorne, Harbour ward. Something else entirely now."))
+    chamber.keep_first_half(w, 0, [writers.Line(speaker="guest", guest_name=NAMES[0], text=(
+        "Thank you, Madam Mayor. Gerald Thorne, Harbour ward. The paper is a fair piece of work."))])
+    assert not chamber.half_faults(w, "{m1}", courteous)          # how every speech opens is not a repeat
+    taken = _said((NAMES[2], "I move the amendment."), ("Helen Strand", "The amendment is carried."),
+                    (rest[0], "I am for it, and here is something new to say about it all."))
+    assert not chamber.half_faults(w, "{m1}", taken)
+
+
+def test_an_amendment_still_missing_is_moved_and_taken_in_code(monkeypatch):
+    """4 Dec bench: 1 second half in 3 still had no amendment after the ask again."""
+    w = _amended_town(monkeypatch)
+    script = _debate((NAMES[3], "I'll be brief on the amendment, it's sensible."), (NAMES[4], "I am for it."),
+                     (NAMES[0], "My reply."), ("Helen Strand", "I put the motion as amended."))
+    assert chamber.mend_amendment(w, "the FIRST motion, {m1}", script)
+    who = [l.guest_name for l in script.lines]
+    assert who[:3] == [NAMES[2], NAMES[0], "Helen Strand"] and len(who) == 7
+    assert "I move an amendment. To add: and that officers" in script.lines[0].text
+    assert script.lines[2].text.endswith("That is four for and two against. The amendment is carried.")
+    assert not chamber.mend_amendment(w, "the FIRST motion, {m1}", script)          # once only
+    taken = _said((NAMES[2], "I move it, Madam Mayor."), ("Helen Strand", "On the amendment: hands up. Carried."))
+    assert chamber.amendment_taken(chamber.tonight(w)["motions"][0]["amendment"],
+                                   [(l.guest_name, l.text) for l in taken.lines])
+
+
+def test_a_put_that_reads_the_roll_is_put_again_in_code(monkeypatch):
+    """4 Dec scratch: Helen's put named four councillors for and two against, before the recorded vote read them."""
+    w = _amended_town(monkeypatch)
+    roll = _said((NAMES[1], "I am for it."), ("Helen Strand", f"{NAMES[0]}, {NAMES[1]}, {NAMES[2]}, for. "
+                                                               f"{NAMES[5]}, against."))
+    assert chamber.mend_put(w, "{m1}", roll)
+    assert roll.lines[-1].text == "I put the motion as amended. A recorded vote, please, clerk."
+    plain = _said(("Helen Strand", "That is carried four to two."))
+    assert chamber.mend_put(w, "{m2}", plain) and plain.lines[-1].text.startswith("The question is that the council")
+    fine = _said(("Helen Strand", "I put the motion. A recorded vote, please."))
+    assert not chamber.mend_put(w, "{m2}", fine) and fine.lines[-1].text == "I put the motion. A recorded vote, please."
+
+
+def test_nobody_is_caught_in_the_corridor_twice_while_another_will_do(monkeypatch):
+    """4 Dec scratch: the mover of three motions was caught after two of them and said the same thing twice."""
+    w, _ = _booked_town(monkeypatch, ayes=(6, 6, 6, 6))               # NAMES[0] moves all four, nobody loses
+    motions = chamber.tonight(w)["motions"]
+    picks = [chamber.corridor_for(motions, i)[0] for i in range(4)]
+    assert picks[0] == NAMES[0] and len(set(picks)) == 4
+    assert chamber.corridor_for(motions, 1)[1] == "voted for and won"
+
+
 def test_an_agenda_with_no_amendments_still_books():
     from newsroom.models import Motion
     m = Motion.model_validate({"thread_id": "t1", "motion": "That the council settles it", "mover": NAMES[0],

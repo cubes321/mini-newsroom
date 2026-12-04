@@ -663,7 +663,8 @@ SHOWS: dict[str, Show] = {s.id: s for s in (
             T.bumper,
             I(T.links, "open", brief="Dana opens The Chamber from the press seats: good evening from the council "
                                      "chamber, full council is in session, and tonight's agenda in a line each; "
-                                     "beside her, Bertram Ladner, the retired town clerk, with one thing to watch for",
+                                     "then she introduces Bertram Ladner by name, the retired town clerk beside her "
+                                     "(on 4 Dec he went unnamed until 20:07), and he gives one thing to watch for",
               target_s=50.0),
             I(T.interview, brief="the mayor's announcements, before the agenda: Helen Strand opens the meeting, "
                                  "apologies for absence (none tonight), a date or two from the town's own diary, "
