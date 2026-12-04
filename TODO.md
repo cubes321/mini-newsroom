@@ -649,7 +649,10 @@ bottom with the date.
   dressed for Christmas from Christmas Eve to Twelfth Night
   (`church_christmas.png`, candidate C; `christmas.dressed`, `backdrops.DRESSED`). Still to come:
   Christmas idents (the new programmes borrow a show's music).
-- [ ] **New Year's Eve: The Last Ferry: New Year's Eve** (build in December): 22:00 to half past
+- [ ] **New Year's Eve and New Year's Day**: planned and agreed 2026-12-04 in docs/NEW_YEAR.md (The Last Ferry to
+  23:30, then Midnight at the Harbour Wall with a countdown pinned to the clock; New Year's Day the ordinary day
+  with versions, the Dip and The Year Ahead). Build the week of 14 December. The first outline, kept for its
+  detail: The Last Ferry: New Year's Eve, 22:00 to half past
   midnight in place of The Last Ferry and the 23:00 news. Vincent and the house band; a monologue on the
   year; Port Wexley's Year (the most-covered stories, told back by Dana from the archive); guests from the
   year back; Gordon's forecast for the fireworks; Miles at the harbour wall from 23:30; the countdown, the
