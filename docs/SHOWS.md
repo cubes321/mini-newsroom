@@ -228,7 +228,11 @@ reach an end instead of waiting at the council door.
   lost (`{l1}`); Dana's recap after the second, ad breaks after the first and third. One or two motions
   carry an amendment, booked with its own mover and votes and counted in code (`chamber._amendment`): moved
   and taken on a show of hands in the second half, before the motion "as amended" or not; the motion's own
-  wording, votes and next steps never change. All of it airs before
+  wording, votes and next steps never change. Dana's links have Bertram Ladner beside her on the press bench
+  (`pundit`, from 2026-12-04): the town clerk for thirty-two years, retired in 2021, dry and exact about
+  procedure and fair to people, who never says how he would have voted. His look (A of three), his seat
+  (`chamber_press` "guest", the press chair along from Dana) and his voice (`bm_ladner`, a DramaBox design, A
+  of three) were chosen by the user that day. All of it airs before
   the close (`whole_order`). Then a loop of public question time, councillors' questions, reports to note,
   petitions, Miles in the gallery and Dana's notes, and Dana's close. Dana's
   links, and her handover to Miles, come from the press seats (`chamber_press`), a press bench at the

@@ -1492,6 +1492,14 @@ def seed_characters() -> list[Character]:
                   CONFIG.tts.voices.get("hw_host", "bm_kneebone"),
                   ["thirty summers at the Saltby pier theatre", "a bow tie and a catchphrase for everything",
                    "terrible puns", "soft on a losing contestant"], speed=0.98, lang="b"),
+        # The Chamber's pundit in the press seats beside Dana, from 2026-12-04: a voice of his own (voices.toml, never a
+        # guest pool voice), look chosen on a contact sheet that day (A of three).
+        Character("pundit", "Bertram Ladner", "retired town clerk, beside Dana in The Chamber's press seats",
+                  CONFIG.tts.voices.get("pundit", "bm_ladner"),
+                  ["town clerk of Port Wexley for thirty-two years, retired in 2021",
+                   "knows every standing order by its number and most councillors since they were at school",
+                   "dry and exact, quietly scathing about procedure done badly",
+                   "scrupulously fair to people: never says how he would have voted"], speed=0.95, lang="b"),
         # Channel 8's wildlife series, Tideline (entertainment/wildlife.py), 20:40: look and voice chosen 2026-11-14.
         Character("naturalist", "Rowan Polglase", "presenter, Tideline (Channel 8's wildlife series)",
                   CONFIG.tts.voices.get("naturalist", "bm_polglase"),

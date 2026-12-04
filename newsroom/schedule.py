@@ -662,8 +662,9 @@ SHOWS: dict[str, Show] = {s.id: s for s in (
         pattern=(
             T.bumper,
             I(T.links, "open", brief="Dana opens The Chamber from the press seats: good evening from the council "
-                                     "chamber, full council is in session, and tonight's agenda in a line each",
-              target_s=45.0),
+                                     "chamber, full council is in session, and tonight's agenda in a line each; "
+                                     "beside her, Bertram Ladner, the retired town clerk, with one thing to watch for",
+              target_s=50.0),
             I(T.interview, brief="the mayor's announcements, before the agenda: Helen Strand opens the meeting, "
                                  "apologies for absence (none tonight), a date or two from the town's own diary, "
                                  "and a thank-you to someone in the town for long service or a kind act; a "
@@ -679,8 +680,8 @@ SHOWS: dict[str, Show] = {s.id: s for s in (
                     if n == 2 else "")),
                 I(T.interview, after=f"m{n}a", target_s=180.0, brief=f"the {ordinal} motion, {{m{n}}}"),
                 I(T.interview, target_s=40.0, brief=f"the recorded vote on the {ordinal} motion, {{d{n}}}"),
-                (I(T.links, brief="Dana in the press seats: the votes so far and what they settle, and the motions "
-                                  "still to come") if n == 2 else
+                (I(T.links, brief="Dana and Bertram in the press seats: the votes so far and what they settle, the "
+                                  "motions still to come, and Bertram on how the chair is handling it") if n == 2 else
                  I(T.vox_pop, target_s=60.0, brief=f"Miles in the corridor outside the chamber, just after the "
                                                    f"{ordinal} vote: {{l{n}}}")),
                 *((T.ad_break,) if n in (1, 3) else ()))),
@@ -712,20 +713,25 @@ SHOWS: dict[str, Show] = {s.id: s for s in (
                 "Miles in the public gallery: what people wish the council would put on its next agenda",
             ),
             T.links: (
-                "Dana in the press seats: where the meeting has got to, the votes so far and what they settle",
-                "Dana in the press seats: who has had a good night in the chamber and who hasn't, fairly put",
-                "Dana in the press seats: what tonight's votes mean for people at home, in plain words",
+                "Dana and Bertram in the press seats: where the meeting has got to, the votes so far and what they "
+                "settle",
+                "Dana and Bertram in the press seats: who has had a good night in the chamber and who hasn't, fairly "
+                "put; Bertram won't say how he'd have voted",
+                "Dana and Bertram in the press seats: what tonight's votes mean for people at home, in plain words, "
+                "and what the council has to do next by the standing orders",
             ),
         },
         closing=(I(T.links, "close", brief="Dana closes from the press seats: tonight's votes and what each "
-                                           "settles, in a few lines, and when full council meets next",
-                   target_s=40.0),),
+                                           "settles, in a few lines, a last word from Bertram, and when full "
+                                           "council meets next",
+                   target_s=45.0),),
         target_s={T.bumper: 8.0, T.links: 45.0, T.interview: 330.0, T.vox_pop: 60.0, T.ad_break: 60.0},
-        cast=("anchor", "reporter"), lead="anchor",
-        # The debates are the chamber's own: the mayor and the councillors, every one a named guest.
-        cast_by_type={T.links: ("anchor",), T.interview: ("guest",), T.vox_pop: ("anchor", "reporter", "guest")},
-        station="The Chamber, channel 7's live coverage of Port Wexley Town Council, with Dana Ferris in the "
-                "press seats",
+        cast=("anchor", "pundit", "reporter"), lead="anchor",
+        # The debates are the chamber's own: the mayor and the councillors, every one a named guest. Dana's links have
+        # Bertram Ladner, the retired town clerk, beside her in the press seats (from 2026-12-04).
+        cast_by_type={T.links: ("anchor", "pundit"), T.interview: ("guest",), T.vox_pop: ("anchor", "reporter", "guest")},
+        station="The Chamber, channel 7's live coverage of Port Wexley Town Council, with Dana Ferris and Bertram "
+                "Ladner, the retired town clerk, in the press seats",
         tone="the council as it is: procedure, local passions and real disagreement, the odd point of order; "
              "fair to every side",
         repeats_overnight=False,     # tonight's votes, tonight

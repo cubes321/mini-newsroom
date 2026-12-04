@@ -407,6 +407,9 @@ OVERLAYS: dict = {}                 # and its box over the set: (canvas, view) -
 DRESSINGS: dict = {}
 
 
+PRESS_SEATS = ("anchor", "pundit")      # The Chamber's press bench: Dana, and Bertram Ladner beside her (2026-12-04)
+
+
 def _interview_set(v: View) -> str:
     """The Last Ferry has its own desk-and-couch set, the sport its corner of the studio; every
     other show uses the armchairs. On The Chamber, Dana talks from the press seats and the
@@ -418,8 +421,8 @@ def _interview_set(v: View) -> str:
         return v.set_id
     if v.set == "sports":
         return "studio_sports"
-    if v.show == "chamber" and len(v.people) == 1 and v.people[0][0] != "guest":
-        return "chamber_press"                                  # its one mark is Dana's: anyone else, the chamber
+    if v.show == "chamber" and v.people and all(who in PRESS_SEATS for who, _ in v.people):
+        return "chamber_press"                                  # Dana and Bertram's: anyone else, the chamber
     return {"late": "studio_late", "panel": "studio_panel", "rockpool": "studio_kids",
             "chamber": "council_chamber", "phonein": "studio_phonein", **SHOW_SETS}.get(v.show, "studio_interview")
 

@@ -160,7 +160,8 @@ MARKS: dict[str, dict[str, Mark]] = {
     # clear of the caller's box (scenes.CALLER_BOX); the call board on the wall between them
     "studio_phonein": {"host": (92, 144, 2, 1), "guest": (228, 144, 2, -1)},
     # The Chamber's press seats: Dana at the press bench, the chamber behind her (she sits behind the bench)
-    "chamber_press": {"host": (84, 138, 2, 1)},
+    "chamber_press": {"host": (84, 138, 2, 1),
+                      "guest": (169, 138, 2, -1)},        # Bertram in the press chair along from Dana (2026-12-04)
     # Rock Pool: Poppy, Gully on her arm turned to her, and a visitor standing across the craft table
     "studio_kids": {"host": (78, 150, 2, 1), "gully": (134, 158, 2, -1), "guest": (250, 152, 2, -1)},
 }

@@ -470,3 +470,9 @@ person = 'Des Kneebone'
 kokoro = 'bm_george'
 description = "A British man in his sixties with a warm West Country accent, a big theatrical end-of-pier entertainer, rich and twinkling, hosting a television gameshow with gusto (DramaBox seed 42, A of three, its long pauses cut to 0.6 s)"
 line = "Good evening, ladies and gentlemen, and welcome, welcome, welcome to High Water! Two brave souls, twelve harbour steps, and one tide that waits for no man. Hold on to your hats, my lovelies, because the water's coming in!"
+
+[bm_ladner]
+person = 'Bertram Ladner'
+kokoro = 'bm_george'
+description = "A British man in his late sixties with a precise, clipped Received Pronunciation accent, a retired town clerk, dry and measured, quietly amused, speaking slowly and exactly (DramaBox seed 42, A of three, chosen by ear 2026-12-04, its long pauses cut to 0.6 s)"
+line = "Standing order fourteen, Dana: the mover has the right of reply, and Councillor Thorne has waited thirty years to use it properly. Mark my words, that amendment falls on the chair's casting vote."

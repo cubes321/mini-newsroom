@@ -324,3 +324,27 @@ def test_an_agenda_with_no_amendments_still_books():
                                "votes": [{"councillor": n, "vote": "for", "why": "yes"} for n in NAMES],
                                "if_carried": "Done Monday.", "if_lost": "Spring."})
     assert m.amendment == "" and m.amendment_votes == []
+
+
+# ------------------------------------------------------------------ Bertram Ladner beside Dana
+
+
+def test_dana_and_bertram_share_the_press_bench(monkeypatch):
+    from newsroom import locations, scenes
+    from newsroom.player import View
+    v = View(mode="studio", show="chamber", set="interview", people=[("anchor", None), ("pundit", None)])
+    assert scenes._interview_set(v) == "chamber_press"
+    marks = [m for _, _, m in scenes._interview_marks(v)]
+    assert marks == [locations.MARKS["chamber_press"]["host"], locations.MARKS["chamber_press"]["guest"]]
+    v.people = [("anchor", None), ("guest", "Gerald Thorne")]
+    assert scenes._interview_set(v) == "council_chamber"
+
+
+def test_bertram_joins_a_saved_town_and_the_chambers_links(monkeypatch):
+    from newsroom.world import _from_dict, _to_dict
+    w = world_mod.seed()
+    d = _to_dict(w)
+    d["characters"] = [c for c in d["characters"] if c["id"] != "pundit"]
+    back = _from_dict(d)
+    assert any(c.id == "pundit" and c.name == "Bertram Ladner" for c in back.characters)
+    assert schedule.SHOWS["chamber"].cast_for(T.links) == ("anchor", "pundit")

@@ -153,6 +153,11 @@ LOOKS["naturalist"] = Look(skin=(222, 178, 150), hair=(232, 232, 234), top=(76, 
                            hair_style="receding", top_style="jacket", facial="beard", hat="flatcap",
                            hat_col=(120, 104, 80), extra="binoculars", extra_col=(92, 62, 40), mouth="smile",
                            brows="raised")
+# Bertram Ladner: late 60s, The Chamber's pundit, a retired town clerk: white receding hair, half-moon glasses, a tweed
+# three-piece in brown with a burgundy tie and a pen in the pocket (chosen on a contact sheet 2026-12-04, A of three).
+LOOKS["pundit"] = Look(skin=(226, 190, 166), hair=(236, 236, 238), top=(104, 76, 52), under=(232, 226, 210),
+                       hair_style="receding", top_style="suit", tie=(112, 30, 40), glasses="on", waistcoat=(84, 62, 44),
+                       extra="pen", extra_col=(30, 30, 40), mouth="line", brows="raised", tweed=True)
 # Channel 8's The Slipway (entertainment/slipway.py), chosen on a contact sheet 2026-11-19 (A of three each,
 # data/contact-sheets/2026-11-19-slipway-presenters.png):
 # Tegan Trevenna, twenty-one, the doer: sun-bleached hair pulled back, freckles, a yellow waterproof over a stripy top
