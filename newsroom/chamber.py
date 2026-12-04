@@ -450,13 +450,42 @@ def _runs(text: str) -> set[tuple[str, ...]]:
     return {tuple(w[k:k + REPEAT_WORDS]) for k in range(len(w) - REPEAT_WORDS + 1)}
 
 
+_INTRODUCES = re.compile(r"\bmy name is\b|\bI live (?:on|in|at|up|down)\b", re.I)
+# The chair's own name or title said to herself ("Thank you, Helen.", "Before we go further, Madam Mayor, I'd like
+# to hear from the gallery."): 5 of her 180 lines in the two 4 Dec scratch hours, all aired.
+_HER = r"(?:Madam Mayor|Madam Chair|Mayor Strand|Mrs Strand|Ms Strand|Helen Strand|Helen|Mayor)"
+
+
+def mend_chair(script) -> int:
+    """Takes the chair's own name or title out of her lines where she says it to herself, in code: how many lines
+    changed. A line under her name that opens "Madam Mayor, my name is ..." is someone else's (half_faults)."""
+    n = 0
+    for l in getattr(script, "lines", []):
+        who = getattr(l, "guest_name", None) or (getattr(script, "guest_name", None) if l.speaker == "guest" else None)
+        if who != council.CHAIR:
+            continue
+        text = re.sub(rf",\s*{_HER}\s*(?=[.!?])", "", l.text)                 # "Thank you, Helen." -> "Thank you."
+        text = re.sub(rf",\s*{_HER}\s*,", ",", text)                            # ", Madam Mayor, I'd" -> ", I'd"
+        text = re.sub(rf"(^|[.!?]\s+){_HER}\s*,\s*(\w)",                       # "Madam Mayor, a resident" -> "A resident"
+                      lambda m: m.group(1) + m.group(2).upper(), text)
+        if text != l.text and text.strip():
+            l.text, n = text, n + 1
+    return n
+
+
 def half_faults(world: World, brief: str, script) -> list[str]:
     """What a half of a motion's debate got wrong against its brief, for one more ask (the 4 Dec scratch hour):
     a first half that hears a councillor the second half is waiting for; a second half that leaves out the
-    booked amendment, or says a first-half speech again."""
+    booked amendment, or says a first-half speech again. And in any item, the chair speaking a member of the
+    public's piece from the lectern (4 Dec: "Madam Mayor, my name is Ruth Ashdown ..." under Helen Strand, aired)."""
     motions = (tonight(world) or {}).get("motions") or []
     said = [(l.guest_name or l.speaker, l.text) for l in getattr(script, "lines", [])]
     out = []
+    public = [t for who, t in said if who == council.CHAIR and _INTRODUCES.search(t)]
+    if public:
+        out.append("Helen Strand, in the chair, is given a member of the public's own words (they introduce "
+                   "themselves; those lines are the resident's, under their own name): "
+                   + "; ".join(f"\"{t[:90]}\"" for t in public))
     if (i := opens_in(brief)) is not None and i < len(motions):
         first, rest = speakers(motions[i])
         early = [n for n in dict.fromkeys(who for who, _ in said) if n in rest]

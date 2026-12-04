@@ -2583,6 +2583,12 @@ def script_segment(seg: Segment, world: World) -> Segment:
             log.info("%s slot %d: the amendment still not taken; moved and taken in code", seg.type.value, seg.slot_id)
         if debate and show.id == chamber.SHOW and chamber.mend_put(world, seg.brief, script):
             log.info("%s slot %d: the chair's put read the vote; put again in code", seg.type.value, seg.slot_id)
+        # The chair saying her own name or title, left after the asks above: The Chamber only, where she chairs and
+        # the line is her business. Elsewhere a line under her name that says "Helen," is someone else's, and
+        # wrong_mouths and the phone-in move it by that name, so it must stay.
+        if show.id == chamber.SHOW and (mended := chamber.mend_chair(script)):
+            log.info("%s slot %d: %d of Helen Strand's lines said her own name or title; taken out", seg.type.value,
+                     seg.slot_id, mended)
         # A new guest with a presenter's name: one more ask; kept as it was if the next one has one too.
         named = [n for n in dict.fromkeys([getattr(script, "guest_name", None),
                                            *(getattr(l, "guest_name", None) for l in getattr(script, "lines", []))])

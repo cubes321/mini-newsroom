@@ -479,3 +479,33 @@ def test_the_loop_links_each_have_a_subject_and_none_recaps_the_votes(monkeypatc
     w.record_aired("interview", "Recorded Vote On The First Motion", None, ".", show="chamber", brief="{d1}")
     assert '"Salting Row Footpath Added to Works List"' in chamber.brief_for(w, last)   # the loop's, not the vote
 
+
+
+# ------------------------------------------------------------------ the chair to herself
+
+
+def test_the_chair_never_says_her_own_name_or_title():
+    """4 Dec scratch hours: 5 of Helen Strand's 180 lines spoke to her ("Thank you, Helen.", "Before we go further,
+    Madam Mayor, ..."), all aired; the vocative comes out in code. Lines about her, and anyone else's, stay."""
+    script = _said(("Helen Strand", "Thank you, Helen. We move on to the agenda now."),
+                   ("Helen Strand", "Before we go further, Madam Mayor, I'd like to hear from the gallery."),
+                   ("Helen Strand", "Item five. Madam Mayor, a resident has asked to come up."),
+                   ("Helen Strand", "Thank you, Councillor Okoye. Helen, thank you."),
+                   ("Helen Strand", "Helen Strand will take questions after the vote."),
+                   (NAMES[0], "Thank you, Madam Mayor."))
+    assert chamber.mend_chair(script) == 4
+    assert [l.text for l in script.lines] == [
+        "Thank you. We move on to the agenda now.", "Before we go further, I'd like to hear from the gallery.",
+        "Item five. A resident has asked to come up.", "Thank you, Councillor Okoye. Thank you.",
+        "Helen Strand will take questions after the vote.", "Thank you, Madam Mayor."]
+
+
+def test_the_chair_given_a_residents_own_words_is_asked_again(monkeypatch):
+    """4 Dec scratch, aired: "Madam Mayor, my name is Ruth Ashdown and I live on Quay Lane ..." under Helen Strand."""
+    w, _ = _booked_town(monkeypatch)
+    script = _said(("Helen Strand", "Madam Mayor, my name is Peggy Holm and I live on Quay Lane."),
+                   ("Helen Strand", "Thank you, Ms Holm."))
+    faults = chamber.half_faults(w, "public question time: a resident asks", script)
+    assert len(faults) == 1 and "my name is Peggy Holm" in faults[0]
+    assert not chamber.half_faults(w, "public question time", _said(("Peggy Holm", "My name is Peggy Holm."),
+                                                                     ("Helen Strand", "Thank you, Ms Holm.")))

@@ -233,7 +233,9 @@ reach an end instead of waiting at the council door.
   motion "as amended" or not; the motion's own wording, votes and next steps never change. A half that
   strays (`chamber.half_faults`: a waiting councillor in the first half, no amendment taken, a first-half
   speech said again) is asked once more; an amendment still missing is moved and taken in code
-  (`mend_amendment`), and a put that reads the roll or the result is put again in code (`mend_put`). Dana's links have Bertram Ladner beside her on the press bench
+  (`mend_amendment`), and a put that reads the roll or the result is put again in code (`mend_put`). Helen's own name or title in
+  her lines ("Thank you, Helen.") is taken out in code (`mend_chair`), and a lectern speech under her name
+  ("my name is ...") is asked again. Dana's links have Bertram Ladner beside her on the press bench
   (`pundit`, from 2026-12-04): the town clerk for thirty-two years, retired in 2021, dry and exact about
   procedure and fair to people, who never says how he would have voted. His look (A of three), his seat
   (`chamber_press` "guest", the press chair along from Dana) and his voice (`bm_ladner`, a DramaBox design, A
