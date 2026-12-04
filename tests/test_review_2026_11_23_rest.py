@@ -220,7 +220,8 @@ def test_nobody_new_gets_a_first_name_half_the_town_has():
         ("Ruth Newcombe", f"Ruth Newcombe would be one more of {world_mod.TOWN_FIRST_NAME} people in the town "
                           "called Ruth")]
     assert writers.worn_names(NS(guest_name="Ruth Test03", lines=[]), w) == []    # one of them: once is fine
-    assert "FIRST NAMES HALF THE TOWN HAS (never for anyone new): Ruth" in w.rested_line()
+    assert "NEW PEOPLE'S FIRST NAMES: anyone new is never called Ruth." in w.rested_line()
+    assert "101" not in w.rested_line() and "half the town" not in w.rested_line().lower()   # said aloud (2026-12-04)
 
 
 def test_a_known_person_given_another_job():

@@ -480,9 +480,11 @@ class World:
         if names:
             out.append("FIRST NAMES ALREADY WORN BY SEVERAL PEOPLE TODAY (nobody else with one of these today, new or "
                        "a resident, unless this item has booked them): " + ", ".join(f"{f} ({n})" for f, n in names))
+        # No count and no "half the town": the model said it aloud ("There are a hundred and one Ruths in this
+        # town", "Ruth has 101 relatives") and named passers-by Ruth for the joke. On 40 replayed prompts that drew a
+        # Ruth, this wording gave 6 scripts with one against 26 as logged, and 10 with no line at all (2026-12-04).
         if common := self.first_names_overused():
-            out.append("FIRST NAMES HALF THE TOWN HAS (never for anyone new): "
-                       + ", ".join(f"{f} ({n} residents)" for f, n in common.items()))
+            out.append(f"NEW PEOPLE'S FIRST NAMES: anyone new is never called {', '.join(common)}.")
         if tics:
             out.append("SAID ENOUGH TODAY (leave it out of this item): "
                        + "; ".join(f"{who} {what} ({n} times)" for who, what, n in tics))
