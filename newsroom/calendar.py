@@ -113,6 +113,7 @@ class Event:
 
 NEWS, BREAKFAST, PHONEIN, QUAYSIDE, OUTABOUT, ROCKPOOL = "news", "breakfast", "phonein", "quayside", "outabout", "rockpool"
 SPORT, MAGAZINE, INQUIRY, PANEL, CHAMBER, LATE = "sport", "magazine", "inquiry", "panel", "chamber", "late"
+CHRISTMAS = ("tales", "midnight", "carols", "swim", "mayor", "past")     # christmas.py's own programmes
 SCHOOL = (BREAKFAST, ROCKPOOL, OUTABOUT)
 
 EVENTS: tuple[Event, ...] = (
@@ -202,14 +203,17 @@ EVENTS: tuple[Event, ...] = (
     Event("the Christmas holidays",
           lambda y: (on_or_before(date(y, 12, 20), 4), _spring_term(y + 1) - timedelta(days=1)),
           "the schools are out for Christmas", (BREAKFAST, ROCKPOOL)),
-    # Christmas Eve, Christmas Day and Boxing Day are days of their own on channel 7 (christmas.py).
+    # Christmas Eve, Christmas Day and Boxing Day are days of their own on channel 7 (christmas.py). Their own
+    # programmes and the news have them too: on the scratch Christmas Day (2026-12-04) Dana, told "nothing on in
+    # town", introduced the Mayor's message with "nothing else is on in town for the next few days".
     Event("Christmas Eve", _day(lambda y: date(y, 12, 24)),
-          "carols on the quay at seven, and the bells at midnight", (MAGAZINE, LATE)),
+          "carols on the quay at seven, and the bells at midnight", (NEWS, MAGAZINE, LATE, *CHRISTMAS)),
     Event("Christmas Day", _day(lambda y: date(y, 12, 25)),
           "the Christmas Day swim on the seafront at eleven, and the Mayor's Christmas message at three",
-          (BREAKFAST, MAGAZINE, LATE)),
+          (NEWS, BREAKFAST, MAGAZINE, LATE, ROCKPOOL, OUTABOUT, *CHRISTMAS)),
     Event("Boxing Day", _day(lambda y: date(y, 12, 26)),
-          "the Boxing Day dip on the seafront at eleven, and the sales on Harrow Street", (BREAKFAST, MAGAZINE)),
+          "the Boxing Day dip on the seafront at eleven, and the sales on Harrow Street",
+          (NEWS, BREAKFAST, MAGAZINE, QUAYSIDE, SPORT, *CHRISTMAS)),
     Event("the Harbour of Lights", _day(lambda y: on_or_before(date(y, 12, 24), 5)),
           "the fishing boats, strung with lights, parade round the harbour after dark",
           (NEWS, QUAYSIDE, OUTABOUT, MAGAZINE, ROCKPOOL)),

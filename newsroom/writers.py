@@ -1003,6 +1003,12 @@ SHOW_SAME_BRIEF = 4             # and earlier items on this item's brief, howeve
 # feature angles a lap put the last feature on her angle out of the last four features.
 REMEMBERS_ITS_SHOW = {"magazine": "COASTWIDE", "outabout": "OUT AND ABOUT", "rockpool": "ROCK POOL",
                       "quayside": "QUAYSIDE"}
+
+
+def remembers(show: schedule.Show) -> str:
+    """The show's title in its memory of today, or "" for a show without one: by id, or the version's own
+    (Show.remembers: the Christmas programmes, christmas.py)."""
+    return REMEMBERS_ITS_SHOW.get(show.id) or show.remembers
 _SHOW_TYPES = (SegmentType.links, SegmentType.feature, SegmentType.interview, SegmentType.vox_pop,
                SegmentType.consumer, SegmentType.review, SegmentType.field_report)
 
@@ -1013,7 +1019,7 @@ comes round: a different subject, question, person, place, pet or food; a callba
 
 def _show_so_far(world: World, show: schedule.Show, seg_type: SegmentType, part: str, brief: str = "") -> str:
     """What a show with a loop has already done today, for the next item (or the goodbye's nod)."""
-    title = REMEMBERS_ITS_SHOW.get(show.id)
+    title = remembers(show)
     if not title or seg_type not in _SHOW_TYPES:
         return ""
     kinds = {t.value for t in _SHOW_TYPES}
@@ -2287,7 +2293,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
             if done := _repeated(head, world, show, seg.type, seg.brief) or (same and same[0]):
                 log.info("%s slot %d: %r was on %s already today%s; asking for another subject", seg.type.value,
                          seg.slot_id, done, show.id, f" ({', '.join(same[1])} again)" if same and same[0] == done else "")
-                user += (f"\n\nNOT \"{done}\": that was on {REMEMBERS_ITS_SHOW.get(show.id, show.title).title()} earlier today"
+                user += (f"\n\nNOT \"{done}\": that was on {(remembers(show) or show.title).title()} earlier today"
                          + (f", and this one has {' and '.join(same[1])} in it too. Nothing with {' or '.join(same[1])} in "
                             "it" if same and same[0] == done else "") + ". Write "
                          + ("it again as THIS ITEM says, with other people and other words, from what has happened "
@@ -2816,7 +2822,7 @@ def _repeated(headline: str, world: World, show: schedule.Show, seg_type: Segmen
     # "Port Wexley Founded In 1871" at 06:14 and 06:42, the red glove and then the red mitten on Harbour Row, Biscuit
     # the bakery cat and then Dolly the hen keeping Harrow Street bakery hours.
     sofa = seg_type is SegmentType.sofa
-    if not sofa and ((show.id not in REMEMBERS_ITS_SHOW and show.id not in LOOP_NET and not council_loop)
+    if not sofa and ((not remembers(show) and show.id not in LOOP_NET and not council_loop)
                      or seg_type not in _SHOW_TYPES):
         return None
     # A link with no brief against the others with none, on a show that remembers its own: Coastwide's middle links
@@ -3376,5 +3382,6 @@ def _apply_to_world(seg: Segment, script, world: World, *, template: bool = Fals
 from . import christmas as _christmas  # noqa: E402
 
 SHOW_SYSTEMS.update(_christmas.systems(_COMMON_RULES, _GUEST_RULES))
+LINE_CAPS.update(_christmas.LINE_CAPS)
 TEMPLATE_HOOKS.update({s.id: functools.partial(_christmas.template, s.id) for s in _christmas.NEW_SHOWS})
 _PLACE.update(_christmas.places(_MIDDLE))

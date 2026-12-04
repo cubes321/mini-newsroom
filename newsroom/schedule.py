@@ -69,6 +69,11 @@ class Show:
     closing: tuple[T | Item, ...] = ()   # planned once as the show's time runs out
     whole_order: bool = False        # its closing waits until the order up to loop_from is all planned: a soap's
                                      # scenes are its story, and one cut for time leaves a hole (2026-11-19)
+    remembers: str = ""              # its title in the writers' memory of what it aired today (writers.REMEMBERS_ITS_SHOW
+                                     # by id, or this for a version: Morning Tide's Christmas morning, not every morning)
+    once: bool = False               # its order airs once, then its closing, and the next show starts early: the
+                                     # Mayor's Christmas message came in at 2-3 minutes and aired three times in
+                                     # its ten (the scratch Christmas Day, 2026-12-04), as a show wraps to the top
     then: str = ""                   # a show id: once the order up to loop_from is planned, the rest of the time is
                                      # that show's (producer.THEN_MIN_S): the news after a short film (2026-11-24)
     briefs: dict[T, tuple[str, ...]] = field(default_factory=dict, hash=False)   # angles, in turn, per type

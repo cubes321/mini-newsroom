@@ -107,7 +107,8 @@ class Producer:
         self._item_pos = None                     # the item's place in the show's order: None for the closing
         if self._closing:
             return self._closing.pop(0)
-        if show.closing and not self._closed and self._pos >= self._closes_from(show) and (self.cursor_ts >= self._ends or (
+        if show.closing and not self._closed and self._pos >= self._closes_from(show) and (
+                self.cursor_ts >= self._ends or (show.once and self._pos >= len(show.pattern)) or (
                 not self._continues(show, self._pos)           # a guest's second part is never cut
                 and self.cursor_ts + self._run_s(show) / 2 + show.closing_s >= self._ends)):
             log.info("schedule: %s closing from slot %d", show.id, self.next_slot)
