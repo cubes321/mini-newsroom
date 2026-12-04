@@ -1,5 +1,35 @@
 # Handover
 
+## The Christmas days on scratch towns (2026-12-04): loops, the Mayor three times, Ruths
+
+LAUNCH.md week 5's check, done early. Seven runs with the model, each on its own `--scratch` copy, sound into CABLE
+Input, a frame every 10 s: `data/christmas_scratch.cmd <label> "<YYYY-MM-DD HH:MM>" <minutes>` (wrappers
+`data/xmas_*.cmd`, run through explorer.exe). Christmas Eve 19:40-00:40; Christmas Day 06:40-08:10, 09:40-12:20,
+11:55-14:05, 14:40-16:15 and 18:40-23:10; Boxing Day 10:40-15:00. Folders, logs, call logs and scripts:
+`data/christmas-scratch/` (RUNS.txt lists the temp folders). Every run: 0 templates, 0 errors, no filler to speak of.
+
+- **Fixed (5b3dd7c): the new programmes went round in circles.** Short orders looped through long slots at about half
+  their targets, and nothing remembered: the service had the organist three times by 10:30 (two different people)
+  and "ended" with the bells from 10:09; Christmas morning did the presents six times in 70 minutes and five chefs;
+  Hector visited Rock Pool five times; Christmases Past cycled four films every seven minutes; Hugh told the wren
+  hunt and the widow's lantern twice. Now every Christmas programme and version with a loop remembers its day
+  (`Show.remembers`, `writers.remembers`); specific people come once before the loop and the loops hold open
+  subjects (approved by the user); clock-bound lines go by the clock or the close; Hugh has 14 tales on two lists of
+  seven (five new: the pudding that went to sea, the clock at five to twelve, the seal at the carols, the mummers of
+  Harrow Street, the pilot's oranges), asked at twice the length; the Christmas programmes get the Christmas events
+  from the calendar (Dana had said "nothing else is on in town" on Christmas Day).
+- **Fixed (5b3dd7c): the Mayor's message aired three times in its ten minutes** (2-3 minutes each, and the show
+  wrapped to the top). `Show.once`: the closing follows the message and Christmases Past starts early.
+- **Fixed (aa1e604): the Ruths.** The briefing's "FIRST NAMES HALF THE TOWN HAS: Ruth (101 residents)" was said aloud
+  ("a hundred and one Ruths in this town") and passers-by were called Ruth for the joke: 19% of scripts against 8% on
+  the 12-03 night. Reworded without the count; on 40 replayed prompts, 6 said a Ruth against 26.
+- **The user's decisions (ebfbc62):** no ferry on Christmas Day; the harbour church is St Brannoc's (Hugh's name).
+- **Open:** the four idents the runs baked into `assets/` (`bumper_carols`, `_mayor`, `_past`, `_swim`, untracked)
+  are the Christmas idents still to choose by ear. Boxing Day's Full Time at 14:00 is all before the three o'clock
+  kick-offs (its 18:45 edition has the results). Guests still over-used (Dolores Finch, Ivy Marchetti). The fixes
+  have not been seen with the model: a second scratch pass on the service, Christmas morning and Hugh's hour would
+  show them.
+
 ## The 12-02 night reviewed (2026-12-03): stale repeats and a story re-ask undone
 
 Channel 7 on the real town, 19:00 to 07:00 (`station-2026-12-02-1900.log`, `--obs`, no pictures: the GPU was busy,
