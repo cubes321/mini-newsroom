@@ -2273,6 +2273,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
     if (seg.type in NEWS_STORY_TYPES and not seg.work.get("scene")     # Miles sent to a breaking scene goes
             and (wet := _weather_had_its_turn(world, show, airs_ts))):
         user += _weather_rested(*wet)          # said before the first ask, and kept for every re-ask below
+    if resting := _resting_stories(world, show, seg.type, airs_ts):   # the same, for the stories just covered
+        user += _stories_resting(resting, show.title)
     try:
         script = llm.complete_json(seg.type.value, schema, system, user)
         for _ in range(REPEAT_ASKS if seg.part != "close" else 0):   # asked not to, models do; asked again, they
@@ -2323,9 +2325,12 @@ def script_segment(seg: Segment, world: World) -> Segment:
             said = f"[{again}]" if world.thread(again) else f"\"{again}\""
             log.info("%s slot %d: %s is in %s's last %d items already; asking for another story",
                      seg.type.value, seg.slot_id, said, show.id, SAME_STORY_SHOWS[show.id][0])
-            user += (f"\n\nNOT {said} (\"{headline}\"): the programme has only just covered that story. Cover "
-                     "another open story from the briefing, on another subject, with its own thread_id (or a new "
-                     "one with thread_id null); this one can come back later.")
+            others = [s for s in _resting_stories(world, show, seg.type, airs_ts)
+                      if not s.startswith((f"[{again}]", f"\"{again}\""))]
+            user += (f"\n\nNOT {said} (\"{headline}\"): the programme has only just covered that story"
+                     + (f", and NOT {' or '.join(others)} either: it has only just covered those too" if others else "")
+                     + ". Cover another open story from the briefing, on another subject, with its own thread_id (or "
+                     "a new one with thread_id null); these can come back later.")
             script = llm.complete_json(seg.type.value, schema, system, user)
         if (seg.type is SegmentType.field_report and show.id != outabout.SHOW and not seg.work.get("scene")
                 and (was := _reported_already(script, world, show))):
@@ -2774,7 +2779,12 @@ def _repeated(headline: str, world: World, show: schedule.Show, seg_type: Segmen
     # for "a different subject", it left the fire engine vote for the Cannery plaque again (the 2026-11-21 replay).
     council_loop = show.id == chamber.SHOW and chamber.motion_in(brief) is None and "{vote}" not in brief
     # The Last Ferry and Full Time too: the letter five times, a second half that was its first half again.
-    if (show.id not in REMEMBERS_ITS_SHOW and show.id not in LOOP_NET and not council_loop) or seg_type not in _SHOW_TYPES:
+    # And Morning Tide's sofa against its own chats: it lists them (_sofa_so_far), and still on 2026-12-04 it had
+    # "Port Wexley Founded In 1871" at 06:14 and 06:42, the red glove and then the red mitten on Harbour Row, Biscuit
+    # the bakery cat and then Dolly the hen keeping Harrow Street bakery hours.
+    sofa = seg_type is SegmentType.sofa
+    if not sofa and ((show.id not in REMEMBERS_ITS_SHOW and show.id not in LOOP_NET and not council_loop)
+                     or seg_type not in _SHOW_TYPES):
         return None
     # A link with no brief against the others with none, on a show that remembers its own: Coastwide's middle links
     # have none, and nine of them aired as "The town settles into winter, one story at a time" (2026-11-21).
@@ -2784,7 +2794,8 @@ def _repeated(headline: str, world: World, show: schedule.Show, seg_type: Segmen
     new = _words(headline or "") - drop
     if len(new) < (1 if drop else 3):
         return None
-    kinds = {SegmentType.links.value} if links else {t.value for t in _SHOW_TYPES} - {SegmentType.links.value}
+    kinds = ({SegmentType.links.value} if links else {SegmentType.sofa.value} if sofa
+             else {t.value for t in _SHOW_TYPES} - {SegmentType.links.value})
     with world.lock:
         earlier = [e["headline"] for e in world.archive if e["date"] == world.last_date
                    and e.get("show") == show.id and e["type"] in kinds and e.get("headline")
@@ -2992,6 +3003,37 @@ def _same_story_again(thread_id: str | None, world: World, show: schedule.Show, 
     # Its thread only if an earlier item shares it: a wreath item filed under the ferry's thread must not
     # have the writer steer clear of the ferry
     return thread_id if thread_id and any(tid == thread_id for tid, _ in same) else same[-1][1]
+
+
+def _resting_stories(world: World, show: schedule.Show, seg_type: SegmentType, now: float) -> list[str]:
+    """Every story the programme has only just covered, as _same_story_again judges each of its last items, said
+    for the writer: '[t847] ("its latest headline")', or the headline alone where an item has no thread. Told only
+    the story it had come back to, Morning Tide's writer went to the other one it had just covered: on 2026-12-04
+    from 06:03 to 06:45 every bulletin came back first on the Quay Steps lamps or the harbour wall letter, and
+    told NOT one, gave the other (the letter five times in 25 minutes, 643 to 678)."""
+    if show.id not in SAME_STORY_SHOWS or seg_type not in NEWS_STORY_TYPES:
+        return []
+    window, _ = SAME_STORY_SHOWS[show.id]
+    kinds = {k.value for k in NEWS_STORY_TYPES}
+    with world.lock:
+        last = [(e.get("thread_id"), e.get("headline") or "") for e in world.archive
+                if e["date"] == world.last_date and e.get("show") == show.id and e["type"] in kinds][-window:]
+    told: dict[str, str] = {}                 # the story -> its latest headline in the window
+    for tid, head in last:
+        if not (story := _same_story_again(tid, world, show, seg_type, now, head)):
+            continue
+        if not world.thread(story) and any(same_story_words(story, h) for h in told.values()):
+            continue                          # a headline-only tie to a story already listed
+        told.pop(story, None)
+        told[story] = head
+    return [f"[{s}] (\"{h}\")" if world.thread(s) else f"\"{h}\"" for s, h in told.items()]
+
+
+def _stories_resting(stories: list[str], title: str) -> str:
+    return (f"\n\nJUST COVERED ON {title} (leave these stories for now; they can come back later):\n"
+            + "\n".join(f"  - {s}" for s in stories)
+            + "\nCover another open story from the briefing, on another subject, with its own thread_id (or a new "
+            "one with thread_id null).")
 
 NEWS_SHOWS = ("news", "overnight")
 
