@@ -239,7 +239,9 @@ reach an end instead of waiting at the council door.
   (`chamber_press` "guest", the press chair along from Dana) and his voice (`bm_ladner`, a DramaBox design, A
   of three) were chosen by the user that day. All of it airs before
   the close (`whole_order`). Then a loop of public question time, councillors' questions, reports to note,
-  petitions, Miles in the gallery and Dana's notes, and Dana's close. Dana's
+  petitions, Miles in the gallery and Dana and Bertram's links, and Dana's close. The loop's links never
+  recap the votes (2026-12-04: four of five did): the item just heard (`{last}`), who had a good night, a
+  piece of procedure in turn (`{rule}`, `chamber.RULES`), and a memory from Bertram's years as clerk. Dana's
   links, and her handover to Miles, come from the press seats (`chamber_press`), a press bench at the
   side of the chamber. A failed booking gets a stand-in agenda (reports
   noted). For a test run on any night: `NEWSROOM_COUNCIL_NIGHT=1`.

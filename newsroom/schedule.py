@@ -144,6 +144,9 @@ _POEM = ("GULLY'S POEM: Gully recites a short silly poem he has written (four to
 SAME_TITLE_BRIEFS = (_LETTERS,)
 # Briefs whose item is a story: a retelling shares fewer words than a repeated headline, so the check is stricter.
 RETOLD_BRIEFS = (_STORY,)
+# The Chamber's loop links after the agenda: the votes are told in the recaps, not in every link.
+_NOT_THE_VOTES = ("NOT a recap of tonight's votes: they have been told, and are told again at the close, so at most "
+                  "a clause about one of them, never the list of results again")
 # Briefs whose item has one subject (a story's hero, the animal, the thing made): a second item that names any of
 # the first's, its title's format words aside, is the same item again (writers._same_subject). On 2026-11-27 Rock
 # Pool's first real afternoon had Nettle the gull in three of Hugh's five stories, a hundred-year-old tortoise twice
@@ -713,13 +716,20 @@ SHOWS: dict[str, Show] = {s.id: s for s in (
                 "Miles in the corridor outside the chamber: people who came for one motion, and what brought them",
                 "Miles in the public gallery: what people wish the council would put on its next agenda",
             ),
+            # None of these recaps the votes: the recap after the second motion and the closing do. On 2026-12-04 the
+            # loop's links had "where the meeting has got to" and "what the votes mean", and four of its five said
+            # the same four results and "nothing spent, nothing promised" in other words. So each has its own
+            # subject, and the code takes the turns ("{last}", "{rule}", in chamber._in_turn).
             T.links: (
-                "Dana and Bertram in the press seats: where the meeting has got to, the votes so far and what they "
-                "settle",
+                "Dana and Bertram in the press seats on the item just heard, {last}: what it was about, and what "
+                "happens to that kind of business after tonight, in Bertram's experience. " + _NOT_THE_VOTES,
                 "Dana and Bertram in the press seats: who has had a good night in the chamber and who hasn't, fairly "
-                "put; Bertram won't say how he'd have voted",
-                "Dana and Bertram in the press seats: what tonight's votes mean for people at home, in plain words, "
-                "and what the council has to do next by the standing orders",
+                "put; Bertram won't say how he'd have voted. " + _NOT_THE_VOTES,
+                "Dana asks Bertram about {rule}: what it is, why the council does it that way, and where it came up "
+                "tonight, if it did, in plain words for people at home. " + _NOT_THE_VOTES,
+                "Dana and Bertram in the press seats: something tonight brought back to Bertram from his thirty-two "
+                "years as town clerk, a meeting of his years (a point of order, a long night, a chair's ruling), told "
+                "lightly, with no figures and nobody living named. " + _NOT_THE_VOTES,
             ),
         },
         closing=(I(T.links, "close", brief="Dana closes from the press seats: tonight's votes and what each "

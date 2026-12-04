@@ -456,3 +456,26 @@ def test_bertram_joins_a_saved_town_and_the_chambers_links(monkeypatch):
     back = _from_dict(d)
     assert any(c.id == "pundit" and c.name == "Bertram Ladner" for c in back.characters)
     assert schedule.SHOWS["chamber"].cast_for(T.links) == ("anchor", "pundit")
+
+
+# ------------------------------------------------------------------ The Chamber's loop links
+
+
+def test_the_loop_links_each_have_a_subject_and_none_recaps_the_votes(monkeypatch):
+    """4 Dec scratch: four of the loop's five links told the four results and "nothing spent, nothing promised"
+    again. Now none of the loop's links is a recap, and code gives each its subject in turn."""
+    links = schedule.SHOWS["chamber"].briefs[T.links]
+    assert len(links) == 4 and all(schedule._NOT_THE_VOTES in b for b in links)
+    assert not any("the votes so far" in b or "tonight's votes mean" in b for b in links)
+    w, _ = _booked_town(monkeypatch)
+    rule = next(b for b in links if "{rule}" in b)
+    first = chamber.brief_for(w, rule)
+    assert chamber.RULES[0] in first and "{rule}" not in first
+    w.record_aired("links", "The Recorded Vote Explained", None, ".", show="chamber", brief=rule)
+    assert chamber.RULES[1] in chamber.brief_for(w, rule)              # the next piece of procedure, not the same
+    last = next(b for b in links if "{last}" in b)
+    w.record_aired("interview", "Salting Row Footpath Added to Works List", None, ".", show="chamber",
+                   brief="any other business: {who} raises something small")
+    w.record_aired("interview", "Recorded Vote On The First Motion", None, ".", show="chamber", brief="{d1}")
+    assert '"Salting Row Footpath Added to Works List"' in chamber.brief_for(w, last)   # the loop's, not the vote
+

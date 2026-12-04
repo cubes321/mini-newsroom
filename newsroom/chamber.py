@@ -537,6 +537,16 @@ def mend_put(world: World, brief: str, script) -> bool:
 FIRST_HALF_CHARS = 4000
 
 
+# The council's procedure, one piece each time "{rule}" comes round for Bertram to explain.
+RULES = ("the recorded vote: why the chair reads every councillor's name into the minutes",
+         "an amendment: how it is moved and seconded, and why it is voted on before the motion",
+         "the chair's casting vote on a tie, and the convention that she casts it against",
+         "the mover's right of reply, and why the mover speaks last",
+         "public question time: who may come to the lectern, and what the council owes them",
+         "a petition: what happens to it once it is handed in, and which committee takes it",
+         "standing orders, and what a point of order is (and isn't)")
+
+
 # The officers' reports the council receives without a vote, one each time "{report}" comes round.
 REPORTS = ("the harbour office's report on the quay, the moorings and its winter works",
            "the town clerk's report on the council's correspondence and its committees' dates",
@@ -589,6 +599,12 @@ def _in_turn(world: World, brief: str, motions: list[dict]) -> str:
             out = out.replace("{vote}", "one of tonight's motions")
     if "{report}" in out:
         out = out.replace("{report}", REPORTS[turn("{report}") % len(REPORTS)])
+    if "{rule}" in out:
+        out = out.replace("{rule}", RULES[turn("{rule}") % len(RULES)])
+    if "{last}" in out:                        # the loop's latest item: the ward business a link follows
+        heard = [e for e in aired if e.get("type") in ("interview", "vox_pop") and e.get("headline")
+                 and not fixed(e.get("brief") or "")]
+        out = out.replace("{last}", f"\"{heard[-1]['headline']}\"" if heard else "the latest item")
     if "{ward}" in out:                        # the petitions go round the table the other way from the questions
         wards = [_ward(role) for _, role, *_ in reversed(council.COUNCILLORS)]
         out = out.replace("{ward}", wards[turn("{ward}") % len(wards)])
