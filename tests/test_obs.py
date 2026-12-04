@@ -59,6 +59,21 @@ def test_the_documentary_is_a_programme_of_its_own():
         ("start", obs.DOCUMENTARY), ("stop", obs.DOCUMENTARY)]
 
 
+def test_a_film_overnight_ends_at_whatever_comes_next():
+    """2026-12-03: the 03:26 special's file ran 628 s for a 280 s film, through two repeats, a teletext page and a
+    feature, until the 03:36 bulletin; the 04:55 one took a feature in too."""
+    calls = run((511, "testcard", "overnight"), (1000006, "documentary", "news"), (512, "interview", "magazine"),
+                (513, "interview", "magazine"), (514, "teletext", "overnight"), (516, "bulletin", "news"),
+                teletext=0)
+    assert calls == [("start", obs.DOCUMENTARY), ("stop", obs.DOCUMENTARY)]
+    assert run((1, "documentary", "news"), (2, "advert", "-"), (3, "feature", "magazine")) == [
+        ("start", obs.DOCUMENTARY), ("stop", obs.DOCUMENTARY)]                      # an advert leaves it running
+    assert run((1, "documentary", "news"), (2, "documentary", "news")) == [
+        ("start", obs.DOCUMENTARY), ("stop", obs.DOCUMENTARY)] * 2                  # two films, two files
+    assert run((1, "documentary", "news"), (REPEAT_SLOT, "documentary", "news")) == [
+        ("start", obs.DOCUMENTARY), ("stop", obs.DOCUMENTARY)]                      # not on into last night's
+
+
 def test_teletext_records_only_its_first_blocks():
     calls = run((1, "teletext", "overnight"), (2, "card", "overnight"), (3, "teletext", "overnight"),
                 (4, "card", "overnight"), (5, "teletext", "overnight"), teletext=2)

@@ -12,8 +12,8 @@ so the news between programmes isn't recorded. Overnight, a programme's leftover
 between test cards; only a bumper (or a documentary) starts a recording, so those aren't recorded.
 Adverts, ad breaks, continuity and a breaking-news interruption leave the recording as it is, so a
 programme stays in one file. The documentary (Port Wexley Stories, which airs inside the news) is
-recorded as a programme of its own, but not its overnight repeat, which made a second file of the same
-film on 2026-11-01. SEVENTEXT, the overnight teletext pages, is recorded a little: the night's first
+recorded as a programme of its own, a file that ends at the next segment, but not its overnight repeat,
+which made a second file of the same film on 2026-11-01. SEVENTEXT, the overnight teletext pages, is recorded a little: the night's first
 blocks (two by default, about four minutes), each a file of its own that ends at the next repeat or
 test card. OBS's connection (port, password) is read from its own obs-websocket config; turn the
 WebSocket server on in OBS.
@@ -139,6 +139,7 @@ class Director:
 
     def __init__(self, rec: Recorder, teletext: int = 2):
         self.rec, self.teletext_left = rec, teletext
+        self.film: int | None = None      # the documentary being recorded, by its slot
 
     def line(self, text: str) -> None:
         """One log line (or message): acts on the "playing slot" ones."""
@@ -150,6 +151,12 @@ class Director:
         rec = self.rec
         if seg_type in KEEP:
             return
+        # A film is one segment, so its file ends at whatever comes next. It waited for the next programme or the
+        # news: overnight on 2026-12-03 the 03:26 and 04:55 specials ran on into the repeats after them (628 s for
+        # a 280 s film), as the loop's leftovers start and stop nothing.
+        if rec.now == DOCUMENTARY and slot != self.film:
+            rec.stop()
+        self.film = slot if seg_type == "documentary" and slot != REPEAT_SLOT else None
         if seg_type == "documentary" and slot == REPEAT_SLOT:   # last night's again: recorded when it first aired
             return
         if rec.now == TELETEXT and seg_type != "teletext":
