@@ -48,6 +48,16 @@ Input, a frame every 10 s: `data/christmas_scratch.cmd <label> "<YYYY-MM-DD HH:M
   kick-offs (its 18:45 edition has the results). Guests still over-used (Dolores Finch, Ivy Marchetti). The fixes
   have not been seen with the model: a second scratch pass on the service, Christmas morning and Hugh's hour would
   show them.
+- **The three long runs to the end** (read 17:25, all on code from before 5b3dd7c): Christmas Eve to 00:40 (367
+  airings, 0 s filler), Christmas night to 23:10 (315, 3 s), Boxing Day to 15:00 (347, 0 s); no errors, a validation
+  retry or two each. Midnight on the Quay showed the old faults the fixes and the pinned bells answer: "midnight has
+  come" on every lap from 23:54, the clock "just struck midnight" at 23:52, the same three questions round and round.
+  Two things the current code still has: **Full Time: Boxing Day** went round its loop about fourteen times in the
+  hour (a lap every four minutes at half targets); its loop now rotates 4/4/3/3 briefs, but each still comes back
+  three to five times, and unlike the other Christmas versions it has no `remembers`. And Midnight on the Quay's
+  "what is on the table tomorrow" can be asked after midnight, when tomorrow is Boxing Day. (Also seen, not
+  Christmas: a month-old desk thread had the Harrow Street flower stall "sold out for the day" on Christmas night,
+  because a scratch copy of today's town is dated three weeks on.)
 
 ## The 12-02 night reviewed (2026-12-03): stale repeats and a story re-ask undone
 
