@@ -118,7 +118,8 @@ def calendar_line(day: date, now: float | None = None, meeting: dict | None = No
     votes = "; ".join(f"[{m['thread_id']}] \"{m['motion']}\" {'CARRIED' if m['carried'] else 'LOST'} "
                       f"{m['for']}-{m['against']}" for m in put)
     voted = (f"It voted on these and nothing else: {votes}. Report no other council vote, decision or result "
-             "from tonight." if votes else
+             "from tonight. An item on one of these votes follows that story up: its thread_id is the id in "
+             "brackets, even where the story's next step is dated later." if votes else
              "What it voted is not known here: report no council vote, decision or result from tonight.")
     return (f"Council: full council MET tonight ({said(day)}), live on The Chamber at eight, and the meeting is "
             f"OVER: say it met or voted tonight, never that it sits, meets or is still to come tonight. {voted} "

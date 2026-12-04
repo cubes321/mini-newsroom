@@ -356,6 +356,53 @@ def settle(world: World, i: int) -> str | None:
     return t.id
 
 
+# The night after a sitting, a news item on the council's business files under the motion it is about (voted_story).
+# On 2026-12-03 the motions' stories had their next step dated 17 December, so the news's briefing listed them as
+# waiting for their day; the writers told the votes with no thread_id, and as headlines like "Four Votes Settled, Wall
+# Money Still Unsigned" share too few words with the stories' old titles ("Mayor Says Harbour Wall Money Still Unsigned
+# Ahead Of Council Budget"), each opened a story of its own: t901, t902, t906, t907, t913, t917 and t922, folded back
+# by the editors at 21:00, 23:00 and 01:00 while a council headline led nearly every bulletin.
+FILES_FOR_H = 16                   # from the sitting to noon the next day
+MOTION_WORDS = 2                   # of a motion's own words, to file an item under it
+_COUNCIL_WORDS = frozenset("council councils councillor councillors chamber vote votes voted motion motions".split())
+_COUNCIL_NAMED = frozenset("council councils councillor councillors chamber".split())
+_VOTED_WORDS = frozenset("vote votes voted motion motions carried carries carry lost refer refers referred settled "
+                         "passed backed rejected".split())
+
+
+def _words(text: str) -> set[str]:
+    from .world import _story_words
+    return _story_words(text)
+
+
+def voted_story(world: World, headline: str, now: float) -> tuple[str | None, list[str]] | None:
+    """For a news item with no story of its own, after a sitting: (the thread of the motion its headline is about, by
+    MOTION_WORDS of its own words, and those words), or (None, []) for a recap of the votes that names none of them,
+    which opens no story (the council voted on these and nothing else), or None where the rule has no say (no sitting
+    in the last FILES_FOR_H hours, or not the council's business). A motion is known by its own words, those no other
+    motion tonight shares: "refer ... to the 17 December meeting with no figure promised" was in three of them."""
+    c = world.chambers[-1] if world.chambers else None
+    if not c or not c.get("motions"):
+        return None
+    sat = council.sits_at(date.fromisoformat(c["date"]))
+    said = set(re.findall(r"[a-z]+", (headline or "").lower()))
+    if not (sat <= now < sat + FILES_FOR_H * 3600) or not said & _COUNCIL_WORDS:
+        return None
+    own = [_words(f"{m.get('title', '')} {m['motion']}") for m in c["motions"]]
+    new = _words(headline) - _words(" ".join(_COUNCIL_WORDS | _VOTED_WORDS))   # in their folded forms ("carrie")
+    best, why = None, []
+    for i, words in enumerate(own):
+        mine = words - set().union(*(w for j, w in enumerate(own) if j != i))
+        if len(shared := sorted(new & mine)) > len(why) and world.thread(c["motions"][i]["thread_id"]):
+            best, why = c["motions"][i]["thread_id"], shared
+    # Two of a motion's own words: one filed "Council Carries Votes Ahead Of Seventeenth" under the wall (its title's
+    # "ahead") and a ward member's gully under the pool ("costed") in the replay of the night. Only a headline that
+    # names the council is a recap turned away: "fans vote for the player of the month" is not.
+    if best and len(why) >= MOTION_WORDS:
+        return best, why
+    return (None, []) if said & _COUNCIL_NAMED and said & _VOTED_WORDS else None
+
+
 def status_of(world: World, i: int) -> str:
     """The thread's status line for motion `i`'s vote, before it is settled."""
     m = (tonight(world) or {}).get("motions", [])[i]

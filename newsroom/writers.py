@@ -3249,9 +3249,19 @@ def _apply_to_world(seg: Segment, script, world: World, *, template: bool = Fals
             and not quay.about_the_auction(script.headline) and seg.show != chamber.SHOW)
         if tid not in known and opens and seg.type is not SegmentType.breaking:
             # Not a new story if an open (or faded) thread already has its headline: on 2026-10-27
-            # the fire station's case for a second engine ran as twelve threads.
+            # the fire station's case for a second engine ran as twelve threads. The night after a sitting, a vote
+            # goes to its motion's story first, by the motion's own words (chamber.voted_story).
             same = world.same_story(script.headline)
-            if same:
+            if voted := chamber.voted_story(world, script.headline, seg.nominal_start_ts or schedule.now()):
+                if voted[0]:
+                    tid = voted[0]
+                    log.info("%s slot %d: %r is tonight's council vote on thread %s (%s)", seg.type.value,
+                             seg.slot_id, script.headline[:60], tid, ", ".join(voted[1]))
+                else:
+                    opens = False
+                    log.info("%s slot %d: %r recaps the council's votes; it opens no story", seg.type.value,
+                             seg.slot_id, script.headline[:60])
+            elif same:
                 tid = same[0].id
                 log.info("%s slot %d: %r continues thread %s (shared %s)", seg.type.value, seg.slot_id,
                          script.headline[:60], tid, ", ".join(sorted(same[1])))

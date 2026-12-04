@@ -109,3 +109,85 @@ def test_the_sofa_goodbye_is_not_sent_back(monkeypatch):
     seg = Segment(slot_id=700, type=T.sofa, show="breakfast", target_s=60, part="close")
     writers.script_segment(seg, w)
     assert len(asked) == 1
+
+
+# ------------------------------------------------------------------ the council's votes, after the sitting
+
+from datetime import datetime  # noqa: E402
+
+from newsroom import chamber, council  # noqa: E402
+
+MOTIONS = {  # the night's four, as booked
+    "pool": "That the council receive the officers' costed options on the pool petition, enter Nora Ellison's "
+            "thousand-name sheet as an appendix, and refer the options to the 17 December meeting with no figure promised.",
+    "engine": "That the council take the second-engine paper line by line, read the running-cost column into the "
+              "record, and refer the paper to the 17 December meeting with no purchase and no figure promised.",
+    "wall": "That the council note the department's unsigned harbour wall money, record that Oliver Fenwick-Hale's "
+            "signature is still missing, and direct the mayor to seek a signed confirmation before any contractor "
+            "start date is given.",
+    "slipway": "That the council note the harbourmaster's closure of the slipway for the re-pour, with the ferry landing "
+               "moved to the east stairs until Monday 7 December, and request a further note at the 17 December meeting.",
+}
+TITLES = {"pool": "Nora Ellison's Pool Petition Nears a Thousand Names",
+          "engine": "Second-engine costing due in print by Friday thirteenth",
+          "wall": "Mayor Says Harbour Wall Money Still Unsigned Ahead Of Council Budget",
+          "slipway": "Slipway Repair Under Way As Frost Gathers"}
+
+
+def _sat():
+    """A world the night of 2026-12-03, its four motions voted: {name: thread id}."""
+    w = world_mod.seed()
+    ids = {k: w.seed_thread(TITLES[k], "on the agenda", "", []).id for k in MOTIONS}
+    w.chambers = [{"date": "2026-12-03", "motions": [
+        {"thread_id": ids[k], "motion": MOTIONS[k], "title": TITLES[k], "for": 4, "against": 2, "abstain": 0,
+         "carried": k != "slipway", "applied": True} for k in MOTIONS]}]
+    return w, ids
+
+
+def _at(day, h, m=0):
+    return datetime(2026, 12, day, h, m).timestamp()
+
+
+def test_a_vote_with_no_thread_files_under_its_motions_story():
+    w, ids = _sat()
+    assert chamber.voted_story(w, "Four Votes Settled, Wall Money Still Unsigned", _at(3, 21))[0] == ids["wall"]
+    assert chamber.voted_story(w, "Council Refers Fire Engine Paper To December Seventeenth", _at(3, 23))[0] == ids["engine"]
+    assert chamber.voted_story(w, "Four Votes Settled, Ferry Stays On The East Stairs", _at(4, 1))[0] == ids["slipway"]
+
+
+def test_a_recap_of_the_votes_that_names_no_motion_opens_nothing():
+    w, _ = _sat()
+    assert chamber.voted_story(w, "Council Carries Papers To Seventeenth Without Figures", _at(3, 23, 36)) == (None, [])
+    assert chamber.voted_story(w, "Council Carries Votes Ahead Of Seventeenth", _at(3, 21, 47)) == (None, [])
+
+
+def test_what_is_not_the_councils_vote_is_left_to_the_usual_rule():
+    w, _ = _sat()
+    assert chamber.voted_story(w, "Councillor Wants Gully Costed Before Seventeenth", _at(3, 23)) is None
+    assert chamber.voted_story(w, "Tides Fans Vote For Player Of The Month", _at(3, 22)) is None
+    assert chamber.voted_story(w, "Lifeboat Crew Ready For East Stairs Landing", _at(3, 23)) is None
+
+
+def test_only_from_the_sitting_to_noon_the_next_day():
+    w, ids = _sat()
+    head = "Four Votes Settled, Wall Money Still Unsigned"
+    assert chamber.voted_story(w, head, _at(3, 19, 59)) is None
+    assert chamber.voted_story(w, head, _at(4, 11, 59))[0] == ids["wall"]
+    assert chamber.voted_story(w, head, _at(4, 12, 1)) is None
+
+
+def test_the_news_files_a_vote_under_its_story_and_opens_none(monkeypatch):
+    w, ids = _sat()
+    monkeypatch.setattr(schedule, "now", lambda: _at(3, 21, 18))
+    before = len(w.threads)
+    _replies(monkeypatch, _bulletin("Council Carries Two Votes, Wall Money Still Unsigned"))
+    seg = Segment(slot_id=165, type=T.bulletin, show="news", target_s=35, nominal_start_ts=_at(3, 21, 18))
+    writers.script_segment(seg, w)
+    assert seg.thread_id == ids["wall"] and len(w.threads) == before
+
+
+def test_the_briefing_after_the_sitting_gives_a_vote_its_id():
+    line = council.calendar_line(datetime(2026, 12, 3).date(), _at(3, 21),
+                                 {"motions": [{"thread_id": "t847", "motion": MOTIONS["wall"], "carried": True,
+                                               "for": 4, "against": 1, "applied": True}]})
+    assert "its thread_id is the id in brackets" in line
