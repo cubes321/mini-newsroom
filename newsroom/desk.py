@@ -311,7 +311,7 @@ def _promise_stands(world: World, t: Thread, u: ThreadUpdate, settled: set[str])
             tid = other.merged_into
         return tid
     mine = [pr for pr in promises.open_(world) if story(pr["thread_id"]) == t.id and pr["id"] not in settled
-            and date.fromisoformat(pr["due"]) >= today]
+            and not promises.pending(pr) and date.fromisoformat(pr["due"]) >= today]
     if not mine:
         return False
     pr = mine[0]                                    # the soonest due (promises.open_)
@@ -498,8 +498,10 @@ def _apply(world: World, p: StoryPlan, only: set[str] | None, reach: set[str]) -
         mine = next((pr for pr in promises.open_(world) if pr["id"] == v.id), None)
         if mine is None or (only is not None and mine["thread_id"] not in only):
             log.info("story desk settled promise %r, not an open one on this round's threads; skipping", v.id)
-        else:
-            promises.settle(world, v.id, v.state, v.note)
+        else:                                      # given on the day its story's NEXT step happens, if still to come
+            told = world.thread(mine["thread_id"])
+            on = due_date(told.next_development, date.fromisoformat(world.last_date)) if told else None
+            promises.settle(world, v.id, v.state, v.note, on=on)
     for nt in p.new_threads[: seed_room(world, len(world.board_threads()))]:
         seed(world, nt)
 

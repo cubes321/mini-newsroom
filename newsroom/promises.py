@@ -9,6 +9,7 @@ words, or else the next full council).
 - The story desk sees the open ones every round, the overdue ones marked, and gives the verdict when
   a story's next step delivers one or shows it broken (`StoryPlan.promises`): the desk decides what
   happens in the town, so it decides this too, and the writers report it as the story's next step.
+  A verdict whose step is still to come waits, pending, until that step's day has passed (`ripen`).
 - The Chamber's booking and its hour see them, so a motion can deliver or renew one, and a councillor
   or the public gallery can hold the council to one.
 - SEVENTEXT has them on page 175, COUNCIL WATCH: open, overdue, kept, broken.
@@ -90,21 +91,52 @@ def overdue(p: dict, today: date) -> int:
     return max(0, (today - date.fromisoformat(p["due"])).days) if p["state"] == OPEN else 0
 
 
-def settle(world, pid: str, state: str, note: str = "") -> bool:
-    """The desk's verdict on an open promise. False if there is no such open promise."""
+def settle(world, pid: str, state: str, note: str = "", on: date | None = None) -> bool:
+    """The desk's verdict on an open promise. False if there is no such open promise. `on` is the day of the
+    story's step that gives it: a step still to come (today or later) leaves the verdict pending until that day
+    has passed (`ripen`). At 01:22 on 2026-12-04 the desk gave p007 "kept: the letter went out on 4 December" with
+    the story's NEXT still "On Friday 4 December the letter goes out", and breakfast said it goes out this morning."""
+    note = " ".join(note.split())[:160]
     with world.lock:
         p = next((p for p in world.promises if p["id"] == pid and p["state"] == OPEN), None)
         if p is None or state not in (DONE, BROKEN):
             return False
-        p.update(state=state, settled=world.last_date, note=" ".join(note.split())[:160])
+        if on is not None and on >= date.fromisoformat(world.last_date):
+            p["pending"] = {"state": state, "note": note, "on": on.isoformat()}
+            log.info("council promise %s to be %s once %s has passed: %s", pid, state, f"{on:%A} {on.day} {on:%B}",
+                     note or p["text"][:80])
+            return True
+        p.pop("pending", None)
+        p.update(state=state, settled=world.last_date, note=note)
     log.info("council promise %s %s: %s", pid, state, p["note"] or p["text"][:80])
     return True
 
 
+def pending(p: dict) -> dict | None:
+    """The verdict an open promise is waiting to be given, on the day its story's step happens, or None."""
+    return p.get("pending") if p["state"] == OPEN else None
+
+
+def ripen(world, today: date, every: bool = False) -> int:
+    """The pending verdicts whose day has passed (all of them with `every`) given: how many."""
+    due = []
+    with world.lock:
+        for p in world.promises:
+            v = pending(p)
+            if v and (every or date.fromisoformat(v["on"]) < today):
+                due.append((p["id"], v))
+    for pid, v in due:
+        settle(world, pid, v["state"], v["note"])
+    return len(due)
+
+
 def lapse(world, today: date) -> int:
     """Open promises nobody can settle any more: the story closed, faded or was merged away, or the day
-    passed a month ago. Returns how many lapsed."""
+    passed a month ago. Returns how many lapsed. A verdict waiting for its day is given first, when the day has
+    passed, or when its story has ended meanwhile (the desk may close a story in the round it gives one)."""
+    ripen(world, today)
     n = 0
+    ended = []
     with world.lock:
         for p in world.promises:
             if p["state"] != OPEN:
@@ -117,10 +149,18 @@ def lapse(world, today: date) -> int:
                 if t is not None:
                     p.update(thread_id=t.id, title=t.title)
             gone = t is None or t.phase in ("closed", "faded")
+            if pending(p):                 # its verdict is given: it never lapses, and stands now if the story ended
+                if gone:
+                    ended.append(p["id"])
+                continue
             if gone or overdue(p, today) > LAPSE_DAYS:
                 p.update(state=LAPSED, settled=today.isoformat(),
                          note="the story ended without it" if gone else "a month past its day, and nobody asked")
                 n += 1
+    for pid in ended:
+        with world.lock:
+            v = next(p["pending"] for p in world.promises if p["id"] == pid)
+        settle(world, pid, v["state"], v["note"])
     return n
 
 
@@ -139,7 +179,17 @@ def _rows(world, today: date, limit: int = SHOWN, only: set[str] | None = None) 
     ps = [p for p in open_(world) if only is None or p["thread_id"] in only]
     ps = sorted(ps, key=lambda p: (not overdue(p, today), p["due"]))[:limit]
     return [f"  - [{p['id']}] on [{p['thread_id']}] {p['title']}, voted {date.fromisoformat(p['made']):%a %d %b}: "
-            f"\"{p['text']}\" {_when(p, today)}" for p in ps]
+            f"\"{p['text']}\" {_when(p, today)}" + _verdict_to_come(p) for p in ps]
+
+
+def _verdict_to_come(p: dict) -> str:
+    v = pending(p)
+    if not v:
+        return ""
+    on = date.fromisoformat(v["on"])
+    return (f" — VERDICT ALREADY GIVEN ({v['state'].upper()}: {v['note'] or 'as the story goes'}), for the step on "
+            f"{on:%A} {on.day} {on:%B}; it is not yet kept or broken, and nobody says it is before then; give it "
+            "no verdict again, and its story may move on")
 
 
 def for_desk(world, today: date, only: set[str] | None = None) -> str:

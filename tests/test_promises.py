@@ -101,6 +101,9 @@ def test_a_verdict_on_a_story_not_planned_this_round_waits(monkeypatch):
     assert p["state"] == "open"
     assert "COUNCIL PROMISES" not in promises.for_desk(w, MEETING, only={"t-none"})
     desk.apply(w, plan, only={ids[0]})
+    # its story's NEXT is still to come (Friday 13 November), so the verdict waits for that day to pass
+    assert p["state"] == "open" and promises.pending(p)["state"] == "kept"
+    promises.ripen(w, date(2026, 11, 14))
     assert p["state"] == "kept" and p["note"] == "Awarded."
 
 
@@ -168,8 +171,10 @@ def test_a_voted_story_is_not_closed_or_put_off_past_its_promise(monkeypatch):
     # with its verdict in the same plan, the close goes through
     plan(ids[0], "closed", "Closed: the tender went to Pascoe's on Friday 13 November.",
          promises=[PromiseVerdict(id=by[ids[0]]["id"], state="kept", note="Awarded to Pascoe's.")])
-    # the verdict is given, and the close waits for its own day as any close does (desk._held)
-    assert by[ids[0]]["state"] == "kept" and (tender.phase, tender.closes_on) == ("resolving", "2026-11-13")
+    # the verdict is given for its day, and the close waits for that day as any close does (desk._held)
+    assert promises.pending(by[ids[0]])["state"] == "kept" and promises.pending(by[ids[0]])["on"] == "2026-11-13"
+    assert (tender.phase, tender.closes_on) == ("resolving", "2026-11-13")
+    assert promises.lapse(w, date(2026, 11, 14)) == 0 and by[ids[0]]["state"] == "kept"
     # an overdue promise no longer holds its story: it is a story in itself
     w.last_date = "2026-11-30"
     plan(ids[1], "closed", "Closed: the committee never named a date.")
@@ -215,3 +220,36 @@ def test_a_verdict_the_desk_wont_give_doesnt_let_the_close_through(monkeypatch):
     desk.apply(w, StoryPlan(updates=[ThreadUpdate(thread_id=ids[2], phase="closed", next_development="Closed.")]),
                only=set(ids))
     assert lights.phase != "closed" and by[ids[0]]["state"] == "open"
+
+
+def test_a_verdict_waits_for_the_day_its_story_step_happens(monkeypatch):
+    """At 01:22 on 2026-12-04 the desk gave p007 "kept: the letter went out on 4 December" while its story's NEXT was
+    still "On Friday 4 December the letter goes out"; breakfast then said it goes out this morning."""
+    w = _town()
+    ids = _meeting(w, monkeypatch)
+    p = next(p for p in promises.open_(w) if p["thread_id"] == ids[0])
+    w.last_date = "2026-11-13"                                          # the promise's own day, before dawn
+    nxt = "On Friday 13 November the clerk posts the award to Pascoe's."
+    desk.apply(w, StoryPlan(updates=[ThreadUpdate(thread_id=ids[0], phase="developing", next_development=nxt)],
+                            promises=[PromiseVerdict(id=p["id"], state="kept", note="Awarded.")]), only={ids[0]})
+    assert p["state"] == "open" and promises.pending(p) == {"state": "kept", "note": "Awarded.", "on": "2026-11-13"}
+    row = promises.for_desk(w, date(2026, 11, 13), only={ids[0]})
+    assert "VERDICT ALREADY GIVEN (KEPT" in row and "nobody says it is before then" in row
+    # its verdict given, the story may move on past the promise's day
+    later = "On Thursday 3 December full council hears the contract signed."
+    desk.apply(w, StoryPlan(updates=[ThreadUpdate(thread_id=ids[0], phase="developing", next_development=later)]),
+               only={ids[0]})
+    assert w.thread(ids[0]).next_development == later
+    assert promises.ripen(w, date(2026, 11, 13)) == 0 and p["state"] == "open"      # not on the day itself
+    assert promises.lapse(w, date(2026, 11, 14)) == 0 and p["state"] == "kept" and p["settled"] == "2026-11-13"
+
+
+def test_a_pending_verdict_stands_when_its_story_ends_and_an_undated_one_at_once(monkeypatch):
+    w = _town()
+    ids = _meeting(w, monkeypatch)
+    by = {p["thread_id"]: p for p in promises.open_(w)}
+    assert promises.settle(w, by[ids[0]]["id"], "broken", "Never awarded.", on=MEETING)
+    w.thread(ids[0]).phase = "closed"                                   # closed in the round that gave it
+    assert promises.lapse(w, MEETING) == 0 and by[ids[0]]["state"] == "broken"     # not "ended without it"
+    assert promises.settle(w, by[ids[1]]["id"], "kept", "Bought.", on=None)
+    assert by[ids[1]]["state"] == "kept"

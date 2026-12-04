@@ -250,7 +250,8 @@ reach an end instead of waiting at the council door.
 - **Council promises** (`promises.py`, 2026-11-09): what a carried motion says will follow is kept as a
   promise with the day it falls due, read from its own words or else the next full council. The story
   desk sees the open ones on the threads it is planning, the overdue ones marked, and gives the verdict
-  (kept or broken) when a next step settles one; The Chamber's booking and its hour are told what the
+  (kept or broken) when a next step settles one, standing once that step's day has passed (`pending` until
+  then, `promises.ripen`; from 2026-12-04, after p007 was kept at 01:22 for a letter going out that day); The Chamber's booking and its hour are told what the
   council still owes; SEVENTEXT page 175 is COUNCIL WATCH. `python -m newsroom.promises` prints them.
 
 ### The Week in Port Wexley (Sundays, 21:00) and The Year (31 December). BUILT 2026-11-09
