@@ -47,6 +47,9 @@ class Item:
     key: str = ""                    # a name for this item, for another item's `after`
     after: str = ""                  # the key of an earlier item in the show that must be written first (a debate's
                                      # second half carries on from its first: The Chamber, 2026-12-04)
+    at: str = ""                     # "HH:MM:SS": a pinned item (Show.pinned) goes on air at this second of the clock
+    beat_s: float = 0.0              # a pinned item's lines a beat apart from its mark, however long each is (the
+                                     # countdown: a number a second)
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,10 @@ class Show:
     closing: tuple[T | Item, ...] = ()   # planned once as the show's time runs out
     whole_order: bool = False        # its closing waits until the order up to loop_from is all planned: a soap's
                                      # scenes are its story, and one cut for time leaves a hole (2026-11-19)
+    # Items pinned to the clock (Item.at), outside the order: the producer plans one where the next item would reach
+    # its mark, and the player puts it on at that second, cutting what is on or holding until it (player.py). The
+    # bells at midnight on Christmas Eve, the countdown on New Year's Eve (docs/NEW_YEAR.md, 2026-12-04).
+    pinned: tuple[Item, ...] = ()
     remembers: str = ""              # its title in the writers' memory of what it aired today (writers.REMEMBERS_ITS_SHOW
                                      # by id, or this for a version: Morning Tide's Christmas morning, not every morning)
     once: bool = False               # its order airs once, then its closing, and the next show starts early: the
@@ -1048,6 +1055,15 @@ def _rotated(slot: str, day: date) -> Show | None:
     f = ROTATIONS.get(slot)
     sid = f(day) if f else None
     return SHOWS.get(sid) if sid else None
+
+
+def mark_ts(at: str, around: float) -> float:
+    """The moment a pinned item's "HH:MM[:SS]" falls on, nearest `around`: 00:00:00 seen from 23:40 is the coming
+    midnight, not the one just gone."""
+    h, m, *s = (int(x) for x in at.split(":"))
+    lt = time.localtime(around)
+    base = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, h, m, s[0] if s else 0, 0, 0, -1))
+    return min((base + d * 86400 for d in (-1, 0, 1)), key=lambda t: abs(t - around))
 
 
 def show_at(ts: float) -> Show:

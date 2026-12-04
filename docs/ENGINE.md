@@ -530,6 +530,27 @@ quay, stopped at the fish quay in town, and only then crossed. The user approved
 - **Still to square.** `travelogue.TRAVEL` films a ferry ride on the cannery `slipway`, but the ferry goes from the
   Quay Steps. Teletext's weather page still has its own coast, a character cell each (`teletext.COAST`).
 
+## Items pinned to the clock, built (2026-12-04)
+
+For what has to land on a second: the bells at midnight on Christmas Eve (Midnight on the Quay) and the New Year's
+countdown (docs/NEW_YEAR.md). A show's `pinned=(Item(..., key=, at="HH:MM:SS", beat_s=),)` sits outside its order.
+
+- **The producer** plans the pin where the next item would run past its mark, judging lengths as they will air
+  (`Buffer.expected_depth_s`: what is unwritten at the share of its target the show's written items reach, 0.5 until
+  two minutes are written), not by the targets, or the pin lands minutes before the items in front of it end. The
+  pin's nominal start is its mark and the cursor never goes back before its end while it waits, so what follows is
+  written as after it. Never between a guest's two parts. Only the clock leaves a pin out (30 s gone), never an
+  estimate: a pin placed late is still cut to on the second.
+- **The player** puts it on at its mark: reaching it early (up to `PIN_HOLD_S`, 120 s) it holds on its shot, silent;
+  earlier, the gap. A line that would run into a ready pin's mark is not started, and at the mark what is on is cut and
+  the slots before the pin left out. A pin still not ready 30 s after its mark is left out. `beat_s` times line n from
+  the mark plus n beats (the countdown, a number a second, never drifting).
+- **The script** is code (`writers.PINNED`, by key, as the Chamber's division): `christmas.bells_script`,
+  `writers.countdown_script` (eleven lines, past a link's cap of ten, which is the model's).
+- Simulated in tests/test_pinned_items.py (producer, buffer and player on a fake clock, items written at 0.3 to 1.0 of
+  their targets, warm and cold starts): the first line is said on the second every time. Without the expected
+  lengths, a cold start at 23:50 aired two minutes of filler and then held for 120 s.
+
 ## The content bank, built (2026-11-07)
 
 `newsroom/bank.py` keeps finished films made offline (the shelf: data/bank and its index) and airs them

@@ -20,6 +20,10 @@ next show starts straight after, a little early rather than after a goodbye.
 An ad break between a guest's two parts belongs to the guest: the closing
 never lands on it, and it counts towards the guest's run.
 
+A pinned item (Show.pinned, Item.at) is planned where the next item would run past its mark, with the mark as its
+nominal start, and the cursor never goes back before the pin's end while it waits: what follows is written as after
+it. The player puts it on at that second (player.py): it cuts what overran, or holds on the shot until then.
+
 A show can hand over within its own time (Show.then): once its order up to the loop is planned, the rest of its time
 is the other show's, which opens on its bumper and closes as its own. Channel 8's film does it for the late news
 when the film is short (entertainment/movie_night.py). With less than THEN_MIN_S left, the first show carries on.
@@ -41,6 +45,7 @@ log = logging.getLogger(__name__)
 # A brief about the coming weekend (not "(at the weekend: ...)", which says what to do on one)
 _WEEKEND = re.compile(r"(?<!at )\bthe weekend\b", re.I)
 THEN_MIN_S = 300.0              # a handover (Show.then) with less of the show's time left than this doesn't happen
+PIN_LATE_S = 30.0               # a pinned item (Show.pinned) whose mark is further gone than this is left out
 
 
 class Producer:
@@ -61,6 +66,9 @@ class Producer:
         self._briefs_given: dict = {}      # per type: how many of the show's briefs were handed out
         self._first_part = -1              # the last slot a "cont" part would carry on from
         self._keyed: dict[str, int] = {}   # this show's items by their key (schedule.Item.key): slot ids
+        self._pinned: set[float] = set()   # the marks of the pinned items planned (or passed)
+        self._pin_floor = 0.0              # the last pinned item's nominal end: the cursor's floor until it airs
+        self._tick_at: tuple[float, float] | None = None   # in a tick: (now + what is left on air, now)
 
     def _show_now(self) -> schedule.Show:
         """The show to plan for. The producer stays with its show until that show's own end, and
@@ -132,6 +140,32 @@ class Producer:
             item = replace(item, brief=angles[n % len(angles)])
         return item
 
+    def _pin_due(self, show: schedule.Show) -> tuple[schedule.Item, float] | None:
+        """The show's pinned item to plan now, with its mark: when the next item would run past the mark (half its
+        length, as the closing's test has it). Lengths as they will air (buffer.expected_depth_s): what is planned
+        but unwritten at the share of its target the show's written items reach, not the targets the cursor goes by,
+        or the pin is placed minutes before the items in front of it end. Never between a guest's two parts. Placed
+        late, after items that will run past the mark, it is still placed: the player cuts to it on the second. Left
+        out only when its mark has gone by the clock (not by a guess), or it falls after the show's end."""
+        if self._closing or not show.pinned or (self._pos and self._continues(show, self._pos)):
+            return None
+        ahead, ratio, now = self.cursor_ts, 1.0, self.cursor_ts
+        if self._tick_at is not None:
+            depth, ratio = self.buffer.expected_depth_s(show.id)
+            ahead, now = self._tick_at[0] + depth, self._tick_at[1]
+        for item in show.pinned:
+            mark = schedule.mark_ts(item.at, self.cursor_ts)
+            if mark in self._pinned or mark >= self._ends:
+                continue
+            if mark < now - PIN_LATE_S:
+                self._pinned.add(mark)
+                log.warning("schedule: %s's pinned %s at %s has gone by; left out", show.id, item.key or "item", item.at)
+                continue
+            if ahead + self._run_s(show) * ratio / 2 >= mark:
+                self._pinned.add(mark)
+                return item, mark
+        return None
+
     def plan_one(self) -> Segment:
         show = self._show_now()
         if show.id != self._show:
@@ -141,7 +175,12 @@ class Producer:
                 self._ends = schedule.show_end(max(self.cursor_ts, self._ends))    # schedule never names the second
             self._show, self._on, self._pos, self._closing, self._closed = show.id, show, 0, [], False
             self._briefs_given, self._keyed = {}, {}
-        item = self._next_item(show)
+        pinned = self._pin_due(show)
+        if pinned:
+            item, self._item_pos = pinned[0], None
+            self.cursor_ts = pinned[1]
+        else:
+            item = self._next_item(show)
         seg = Segment(
             slot_id=self.next_slot,
             type=item.type,
@@ -162,6 +201,13 @@ class Producer:
                 seg.work["tod"] = show.tod
             if show.bonfire:
                 seg.work["bonfire"] = True
+        if pinned:
+            seg.work["at_ts"], seg.work["pin"] = pinned[1], item.key
+            if item.beat_s:
+                seg.work["beat_s"] = item.beat_s
+            self._pin_floor = pinned[1] + seg.target_s
+            log.info("schedule: %s pins slot %d (%s) at %s", show.id, seg.slot_id, item.key or item.type.value,
+                     time.strftime("%H:%M:%S", time.localtime(pinned[1])))
         if item.key:
             self._keyed[item.key] = seg.slot_id
         if item.after and (first := self._keyed.get(item.after)) is not None:
@@ -192,10 +238,15 @@ class Producer:
         # segments often run shorter than their targets, and a clock-based
         # horizon would over-plan in a burst after a run of early finishes.
         on_air = self.on_air_left(now) if self.on_air_left else 0.0
-        self.cursor_ts = now + on_air + self.buffer.pending_depth_s()
-        while self.buffer.pending_depth_s() < self.horizon_s and added < 20:
-            self.plan_one()
-            added += 1
+        # A pinned item waiting for its mark: what follows it starts after it, however early the rest runs.
+        self.cursor_ts = max(now + on_air + self.buffer.pending_depth_s(), self._pin_floor)
+        self._tick_at = (now + on_air, now)
+        try:
+            while self.buffer.pending_depth_s() < self.horizon_s and added < 20:
+                self.plan_one()
+                added += 1
+        finally:
+            self._tick_at = None
         if added:
             log.debug("producer planned %d slot(s); next=%d planned_until=+%.0fs",
                       added, self.next_slot, self._planned_until - now)

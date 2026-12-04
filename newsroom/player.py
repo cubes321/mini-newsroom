@@ -45,6 +45,11 @@ log = logging.getLogger(__name__)
 
 REPLAY_AFTER_S = 25.0      # filler this long -> replay last weather
 LET_FINISH_S = 12.0        # breaking news waits for a segment with less than this left
+# A pinned item (schedule.Show.pinned) put on at its second: held on its shot for up to this long before it, and given
+# up if it is still not ready this long after (a countdown late is worse than none). docs/NEW_YEAR.md, 2026-12-04.
+PIN_HOLD_S = 120.0
+PIN_LATE_S = 30.0
+PIN_LOOK_AHEAD = 40        # slots ahead of the next one looked through for a pinned item
 # A weather headline leaves the ticker when the next weather airs, or this long after its own: the 06:04 breakfast
 # ticker still read the evening's "Calm Evening, Clear Spells Overnight" (the 2026-11-15 night), nothing having replaced it.
 TICKER_WEATHER_S = 3 * 3600.0
@@ -171,6 +176,8 @@ class Player:
         self._resume_of: tuple[str, str] = ("", "")    # (test card's id, when programmes resume), likewise
         self._locator_of: tuple[str, str | None] = ("", None)   # (segment id, its place on the map), likewise
         self.holding = False                 # held on the test card by the kill switch (control.py)
+        self.wait_until: float | None = None   # a pinned item on, silent on its shot, until its mark
+        self._pin_seen = 0.0                 # when the buffer was last looked through for a pinned item
         if audio:
             import pygame
 
@@ -227,6 +234,10 @@ class Player:
 
     def _line_done(self, now: float) -> bool:
         line = self.current.lines[self.line_idx]
+        if beat := self.current.work.get("beat_s"):     # the countdown: a number a second from its mark, however
+            start = self.current.work.get("at_ts") or self.seg_start       # quickly each is said, never drifting
+            if now < start + (self.line_idx + 1) * beat:
+                return False
         if self.audio and self._voice is not None and not self._unheard:
             return not self._voice.get_busy()
         return now - self.line_start >= (line.duration_s or 0.0)
@@ -235,13 +246,15 @@ class Player:
 
     def _start(self, seg: Segment, now: float, *, replay: bool = False) -> None:
         self.current, self.line_idx, self.seg_start, self.replaying = seg, 0, now, replay
+        self.wait_until = None
         if seg.type not in GAP:
             self.ads_in_row = self.gap_n = 0
         if (seg.work.get("continuity") or {}).get("kind") == "programmes":
             self.programmes_at = now
         if not replay and seg.type not in GAP:
             self.buffer.mark(seg, SegmentState.playing)
-            if seg.headline and seg.show not in BARE_SHOWS and seg.show not in TICKER_AFTER:
+            if (seg.headline and seg.show not in BARE_SHOWS and seg.show not in TICKER_AFTER
+                    and seg.work.get("at_ts", 0.0) <= now):          # a pin held on: its headline at its mark
                 entry = (seg.show, seg.headline)
                 if seg.type is SegmentType.weather:          # the last weather's headline gives way to this one
                     if self.weather_head and self.weather_head[0] in self.ticker:
@@ -253,7 +266,11 @@ class Player:
         if self.filler_since is not None:
             self.filler_total_s += now - self.filler_since
             self.filler_since = None
-        if seg.lines:
+        if seg.lines and (at := seg.work.get("at_ts", 0.0)) > now:
+            self.wait_until, self.line_start = at, at      # on its shot, nobody speaking, until the mark
+            log.info("holding %.0fs on pinned slot %d for %s", at - now, seg.slot_id,
+                     time.strftime("%H:%M:%S", time.localtime(at)))
+        elif seg.lines:
             self._play_line(now)
         log.info("%s slot %d %s (%.1fs, %d lines) [%s]%s", "replaying" if replay else "playing",
                  seg.slot_id, seg.type.value, seg.duration_s, len(seg.lines), seg.show or "-",
@@ -394,7 +411,7 @@ class Player:
                 from .workers import mark_aired
 
                 mark_aired(s.content_hash)           # taken off air: a restart mustn't read it out again
-        self.current, self.stash, self.replaying = None, None, False
+        self.current, self.stash, self.replaying, self.wait_until = None, None, False, None
         return seg
 
     def drop(self, now: float, why: str, *, or_skip: bool = False) -> None:
@@ -421,6 +438,57 @@ class Player:
         self.holding = True
         self._set_music(0.25)
 
+    def _pin_ahead(self) -> Segment | None:
+        """The next pinned item still to air, ready or not, among the next slots."""
+        for slot in range(self.next_slot, self.next_slot + PIN_LOOK_AHEAD):
+            seg = self.buffer.segment(slot)
+            if seg is None:
+                return None
+            if (seg.work.get("at_ts") and seg is not self.current
+                    and seg.state not in (SegmentState.done, SegmentState.failed)):
+                return seg
+        return None
+
+    def _pin_due(self, now: float) -> Segment | None:
+        """A pinned item whose mark has come, ready and not yet on. One still not ready PIN_LATE_S after its mark is
+        left out: a countdown late is worse than none."""
+        if now - self._pin_seen < 0.2:
+            return None
+        self._pin_seen = now
+        pin = self._pin_ahead()
+        if pin is None or (at := pin.work["at_ts"]) > now:
+            return None
+        if now - at > PIN_LATE_S:
+            log.error("pinned slot %d missed its mark (%s) by %.0fs: left out", pin.slot_id,
+                      time.strftime("%H:%M:%S", time.localtime(at)), now - at)
+            self.buffer.mark(pin, SegmentState.failed, "missed its mark")
+            return None
+        return pin if pin.state is SegmentState.ready else None
+
+    def _pin_within(self, now: float, secs: float) -> Segment | None:
+        """A ready pinned item whose mark comes within `secs`: a line that long isn't started, it would be cut."""
+        pin = self._pin_ahead()
+        if pin is not None and pin.state is SegmentState.ready and now < pin.work["at_ts"] < now + secs:
+            return pin
+        return None
+
+    def _cut_to(self, pin: Segment, now: float) -> None:
+        """The mark has come: what is on is cut, what is queued before the pin is left out, and the pin goes on."""
+        cut = self.current
+        line = self.line_idx + 1
+        self._drop()
+        skipped = 0
+        for slot in range(self.next_slot, pin.slot_id):
+            seg = self.buffer.segment(slot)
+            if seg is not None and seg.state not in (SegmentState.done, SegmentState.failed):
+                self.buffer.mark(seg, SegmentState.done)
+                skipped += 1
+        self.next_slot = pin.slot_id
+        log.info("pinned slot %d on at its mark%s%s", pin.slot_id,
+                 f"; cut slot {cut.slot_id} {cut.type.value} at line {line}" if cut is not None else "",
+                 f"; left out {skipped} slot(s) before it" if skipped else "")
+        self._start(pin, now)
+
     def update(self, now: float | None = None) -> None:
         now = now or schedule.now()
         if control.held():
@@ -430,6 +498,17 @@ class Player:
         if self.holding:
             self.holding = False
             log.warning("KILL SWITCH: back on air with slot %d", self.next_slot)
+        if self.wait_until is not None and self.current is not None:
+            if now < self.wait_until:
+                return                       # on the pinned item's shot, until its second
+            self.wait_until, self.seg_start = None, now
+            if self.current.headline and self.current.show not in BARE_SHOWS | TICKER_AFTER:
+                self.ticker.append((self.current.show, self.current.headline))     # "Happy Christmas", not before
+            self._play_line(now)
+            return
+        if (pin := self._pin_due(now)) is not None:
+            self._cut_to(pin, now)
+            return
         if self.current is not None:
             if not self.current.lines:
                 self._finish(now)
@@ -438,6 +517,9 @@ class Player:
                 if self.line_idx < len(self.current.lines) and self._breaking_due():
                     self._interrupt(now)
                 elif self.line_idx < len(self.current.lines):
+                    if (pin := self._pin_within(now, self.current.lines[self.line_idx].duration_s or 0.0)) is not None:
+                        self._cut_to(pin, now)               # its next line would run into the mark: on to the pin
+                        return
                     self._play_line(now)
                 else:
                     self._finish(now)
@@ -486,6 +568,8 @@ class Player:
             self.next_slot += 1
             return
         seg = self.buffer.get_ready(self.next_slot)
+        if seg is not None and seg.work.get("at_ts", 0.0) - now > PIN_HOLD_S:
+            seg = None                       # a pinned item, too long before its mark to hold on it: the gap
         if seg is not None:
             # "Later on Channel 7" once an hour in the news, ahead of a bumper: only in a gap, it was
             # baked twenty times on 2026-10-31 and never aired, the buffer never ran dry.
@@ -497,6 +581,10 @@ class Player:
                     return
             if seg.type is SegmentType.ad_break and not seg.lines:
                 seg = adverts.break_segment(seg, self.ads)     # its adverts are picked as it airs
+            if (not seg.work.get("at_ts") and seg.lines
+                    and (pin := self._pin_within(now, seg.lines[0].duration_s or 0.0)) is not None):
+                self._cut_to(pin, now)               # its first line would run into the mark: left out
+                return
             self._start(seg, now)
             if not seg.lines:                    # an empty ad break (no adverts voiced yet): straight on
                 self._finish(now)
@@ -701,6 +789,8 @@ class Player:
             lt = {"title": lt.get("subtitle") or "", "subtitle": channel.CURRENT.name}    # the tag, never the result
         if not as_presenter:
             v.lower_third = (lt.get("title", ""), lt.get("subtitle", "")) if lt else None
+        if self.wait_until is not None:      # a pinned item held on: its caption at its mark (the 12-04 bells said
+            v.lower_third = None             # "Happy Christmas" under a silent Dana at 23:59)
         mp = cues.get("map_state", {})
         v.map_state, v.temp_c = mp.get("state"), mp.get("temp_c")
         v.backdrop = cues.get("backdrop", {}).get("backdrop")

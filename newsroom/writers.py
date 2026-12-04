@@ -942,6 +942,26 @@ TEMPLATE_HOOKS: dict[str, Callable] = {}   # (seg_type, world, rng, part, work, 
 SEAT_HOOKS: dict[str, Callable[[World], list[str]]] = {}  # who sits on the set all show (seg.work["seats"])
 BOOKED_SHOWS: set[str] = set()      # every guest is booked: no recent-guest or been-on-before re-asks
 DEBATE_SHOWS: set[str] = set()      # an interview has several guests, each line naming its speaker
+# A pinned item's script (schedule.Show.pinned), written in code by its key: (world, seg, schema) -> script. The bells
+# at midnight on Christmas Eve (christmas.py), the New Year's countdown. It skips the model and its checks.
+PINNED: dict[str, Callable] = {}
+
+_COUNT = ("Ten.", "Nine.", "Eight.", "Seven.", "Six.", "Five.", "Four.", "Three.", "Two.", "One.")
+
+
+def countdown_script(world: World, seg: Segment, schema):
+    """The last ten seconds of the year, in the anchor's voice: pinned at 23:59:50 with a beat of a second
+    (schedule.Item.beat_s), so "Happy New Year" falls on midnight. docs/NEW_YEAR.md, 2026-12-04."""
+    lines = [{"speaker": "anchor", "text": n} for n in _COUNT] + [{"speaker": "anchor",
+                                                                   "text": f"Happy New Year, {world.town}!"}]
+    script = schema.model_validate({"lines": lines[:1], "headline": "Happy New Year", "lower_third": "Midnight",
+                                    "thread_id": None})
+    script.lines = [type(script.lines[0]).model_validate(l) for l in lines]   # eleven: past a link's ten, which
+    return script                                                             # caps the model, not code
+
+
+PINNED["countdown"] = countdown_script
+
 UNFILED_SHOWS: set[str] = set()     # never files an item under a news story, whatever thread_id it sets
 CAPTION_HOOKS: dict[str, Callable] = {}   # (world, guest name) -> their caption on this show, or None
 CHECK_HOOKS: dict[str, Callable] = {}     # (seg, script, world): raise llm.LLMError if the script won't do
@@ -2283,6 +2303,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
         user += _stories_resting(resting, show.title)
     # The Chamber's recorded vote is the booked votes read out: written in code, it skips the model and its checks.
     made = chamber.division_script(world, seg.brief, schema) if debate and show.id == chamber.SHOW else None
+    if not made and (pin := PINNED.get(seg.work.get("pin") or "")):
+        made = pin(world, seg, schema)
     try:
         if made:
             raise _Made(made)
@@ -3383,5 +3405,6 @@ from . import christmas as _christmas  # noqa: E402
 
 SHOW_SYSTEMS.update(_christmas.systems(_COMMON_RULES, _GUEST_RULES))
 LINE_CAPS.update(_christmas.LINE_CAPS)
+PINNED.update(_christmas.PINNED)
 TEMPLATE_HOOKS.update({s.id: functools.partial(_christmas.template, s.id) for s in _christmas.NEW_SHOWS})
 _PLACE.update(_christmas.places(_MIDDLE))

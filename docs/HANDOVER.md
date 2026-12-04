@@ -1,5 +1,24 @@
 # Handover
 
+## Items pinned to the clock (2026-12-04): the bells on the stroke of midnight
+
+The first piece of docs/NEW_YEAR.md, built: a show's `pinned` items go on air on their second (docs/ENGINE.md, "Items
+pinned to the clock"). Christmas Eve's Midnight on the Quay rings St Brannoc's bells at 00:00:00
+(`christmas.bells_script`, two lines of Dana's, written in code); `writers.countdown_script` (ten to one, a number a
+second, then "Happy New Year") waits for Midnight at the Harbour Wall.
+
+- **On a scratch town with the model** (`data/xmas_bells.cmd`, clock 23:35, `data/christmas-scratch/bells`): the
+  producer planned the bells at 23:49:30, the player held 14 s on Dana, silent on the quay, and her line went out at
+  00:00:00 to the second; no cut, no filler, no errors. The run's frame at 23:59 showed the "Happy Christmas" caption
+  under the silent Dana: the caption and the ticker's headline now wait for the mark.
+- **Simulated** (tests/test_pinned_items.py): items written at 0.3 to 1.0 of their targets, warm (23:35) and cold
+  (23:50) starts, the first line on the second every time. Two faults the simulation found: placed by targets, the
+  pin came minutes early (a cold start had two minutes of filler, then held 120 s), so the producer now places it by
+  the lengths the show's written items run to; and at whole targets a guess jumped past midnight between two plannings
+  and the bells were dropped as gone by: only the clock may drop a pin now.
+- **Open:** the Town Hall clock's strokes and the fireworks from the mark (New Year's Eve), chosen by ear; the
+  midnight ident the run baked (`assets/bumper_midnight.wav`, untracked) with the other Christmas idents.
+
 ## The Christmas days on scratch towns (2026-12-04): loops, the Mayor three times, Ruths
 
 LAUNCH.md week 5's check, done early. Seven runs with the model, each on its own `--scratch` copy, sound into CABLE

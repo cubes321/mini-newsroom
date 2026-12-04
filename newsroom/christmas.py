@@ -117,6 +117,7 @@ MIDNIGHT = Show(
                               "someone home for Christmas from far away")),
     ),
     loop_from=5,
+    pinned=(I(T.links, key="bells", at="00:00:00", target_s=12.0),),     # on the stroke of midnight (bells_script)
     closing=(I(T.links, "close", brief="Dana's goodnight and happy Christmas from the quay", target_s=30.0),),
     target_s={T.bumper: 8.0, T.links: 45.0, T.interview: 150.0, T.vox_pop: 60.0},
     cast=("anchor", "reporter"), lead="anchor",
@@ -706,6 +707,19 @@ IDENTS = {
     "mayor": ("The Mayor's Christmas Message, on channel seven.", "chamber"),
     "past": ("Christmases Past, on channel seven.", "inquiry"),
 }
+def bells_script(world, seg, schema):
+    """Midnight on Christmas Eve, on the stroke (pinned at 00:00:00): Dana, the bells and the first words of
+    Christmas Day, in code. Before it, the links went by the clock and said midnight when one happened to fall after
+    it (2026-12-04)."""
+    return schema.model_validate({
+        "lines": [{"speaker": "anchor", "text": "And there it is. Midnight on the quay, and the bells of St Brannoc's "
+                                                "are ringing out across the harbour."},
+                  {"speaker": "anchor", "text": f"Happy Christmas, {world.town}, from all of us on the quay."}],
+        "headline": "Midnight On The Quay: Happy Christmas", "lower_third": "Midnight on the quay",
+        "thread_id": None})
+
+
+PINNED = {"bells": bells_script}
 # A tale needs more lines than a link's ten to fill its five minutes (writers.LINE_CAPS).
 LINE_CAPS = {"tales": {T.links: 16}}
 # Each programme with a loop remembers what it has aired today (Show.remembers: the list in the prompt, and a repeat

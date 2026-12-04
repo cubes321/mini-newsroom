@@ -184,6 +184,23 @@ class Buffer:
                 if s.state in unplayed and s.type not in (SegmentType.documentary, SegmentType.breaking)
             )
 
+    def expected_depth_s(self, show: str) -> tuple[float, float]:
+        """(pending_depth_s as it will air, the share of its target the show's written items run to). Unwritten items
+        count at that share, not their whole target: Haiku writes about half (2026-12-04), and a pinned item placed by
+        targets came minutes early (producer.py). 0.5 until the show has two minutes written."""
+        unplayed = (SegmentState.planned, SegmentState.scripted, SegmentState.voiced, SegmentState.ready)
+        fixed = (SegmentType.ad_break, SegmentType.bumper)
+        with self._lock:
+            segs = [s for s in self._segments.values() if s.type not in (SegmentType.documentary, SegmentType.breaking)]
+            written = [s for s in segs if s.show == show and s.lines and s.type not in fixed and s.state in
+                       (SegmentState.voiced, SegmentState.ready, SegmentState.playing, SegmentState.done)]
+            target = sum(s.target_s for s in written)
+            ratio = min(1.0, max(0.25, sum(s.duration_s for s in written) / target)) if target >= 120 else 0.5
+            depth = sum(s.duration_s if s.lines and s.state in (SegmentState.voiced, SegmentState.ready)
+                        else s.target_s if s.type in fixed else s.target_s * ratio
+                        for s in segs if s.state in unplayed)
+        return depth, ratio
+
     def counts(self) -> dict[str, int]:
         with self._lock:
             out: dict[str, int] = {}

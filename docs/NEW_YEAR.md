@@ -89,7 +89,9 @@ the year, the clubs' fixtures. Once through, no loop (`Show.once`); the news aft
 ## Order of work
 
 1. The pinned item and the countdown, on a scratch town with `--clock "2026-12-31 23:50"` (and Christmas Eve's
-   bells on it).
+   bells on it). **Built 2026-12-04** (docs/ENGINE.md, "Items pinned to the clock"): the bells on Christmas Eve, and
+   `writers.countdown_script` waiting for Midnight at the Harbour Wall's `pinned=(Item(T.links, key="countdown",
+   at="23:59:50", beat_s=1.0),)`. Still to do: the strokes, the fireworks from the mark, the hold's shot.
 2. The two days' grids and versions in a `newyear.py` beside `christmas.py`, with the laps budget printed for every
    slot (the check used on 2026-12-04), and the topics shown to the user before commit.
 3. The Year Ahead from code.
