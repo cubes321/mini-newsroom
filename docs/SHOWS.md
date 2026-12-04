@@ -225,7 +225,10 @@ reach an end instead of waiting at the council door.
   no vote and no story filed, kept for the second; `{m1}`: the rest of the debate, written after the first
   (`schedule.Item.after`), ending as Helen calls a recorded vote), the recorded vote read by Helen in code
   (`{d1}`, `chamber.division_script`, no model), and Miles in the corridor with the mover or someone who
-  lost (`{l1}`); Dana's recap after the second, ad breaks after the first and third. All of it airs before
+  lost (`{l1}`); Dana's recap after the second, ad breaks after the first and third. One or two motions
+  carry an amendment, booked with its own mover and votes and counted in code (`chamber._amendment`): moved
+  and taken on a show of hands in the second half, before the motion "as amended" or not; the motion's own
+  wording, votes and next steps never change. All of it airs before
   the close (`whole_order`). Then a loop of public question time, councillors' questions, reports to note,
   petitions, Miles in the gallery and Dana's notes, and Dana's close. Dana's
   links, and her handover to Miles, come from the press seats (`chamber_press`), a press bench at the

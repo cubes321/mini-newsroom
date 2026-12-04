@@ -774,6 +774,15 @@ class Motion(BaseModel):
         max_length=200, description="what happens next if it is lost: a dated step, one sentence")
     public: Annotated[str, _clip_words(160)] = Field(
         default="", max_length=160, description="a member of the public who would speak on it: who and what they want")
+    # An amendment, on one or two of the four (2026-12-04): all optional, as a miss here would lose the whole agenda
+    # to the stand-in. Counted in code (chamber._amendment); it never changes the motion's own wording or votes.
+    amendment: Annotated[str, _clip_words(200)] = Field(
+        default="", max_length=200, description="an amendment moved to it, as the clerk reads it ('To add ...', "
+                                                "'To leave out ...'), or empty")
+    amendment_mover: str = Field(default="", description="who moves the amendment: an exact name from the COUNCIL, "
+                                                         "not the motion's mover; empty with no amendment")
+    amendment_votes: list[CouncilVote] = Field(default_factory=list, max_length=8,
+                                               description="every councillor's vote on the amendment; empty with none")
 
 
 class ChamberAgenda(BaseModel):

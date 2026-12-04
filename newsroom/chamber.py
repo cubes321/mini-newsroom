@@ -44,7 +44,10 @@ by-law, a date fixed, a report accepted), each written as the clerk reads it ("T
 For each, the councillor who moves it, and EVERY councillor's vote (for, against or abstain) with a
 one-line reason, true to their ward and leaning: they don't all agree, and a motion may be lost. Then
 what happens next if it is carried and if it is lost, each a dated step, and a member of the public who
-would speak on it. Small-town scale; nobody accused of anything the record doesn't show. Everything is
+would speak on it. On ONE or TWO of the four, where a councillor would really try to change it, an
+amendment: its wording, who moves it (not the motion's mover) and every councillor's vote on it; the
+motion's own votes are on it as it finally stands, the amendment carried or not. Leave the others'
+amendment empty. Small-town scale; nobody accused of anything the record doesn't show. Everything is
 fiction. Return ONLY JSON.
 """
 
@@ -180,6 +183,8 @@ def _record(world: World, booked: list[Motion | None] | None) -> dict:
                         "mover": mover.name if mover and mover.name in names else names[0],
                         "votes": _votes(world, m.votes), "if_carried": m.if_carried, "if_lost": m.if_lost,
                         "public": m.public})
+        if amended := _amendment(world, m, motions[-1]["mover"]):
+            motions[-1]["amendment"] = amended
     entry = {"date": world.last_date, "motions": motions}
     if all(m.get("stand_in") for m in motions):
         entry["stand_in"] = True
@@ -192,9 +197,26 @@ def _record(world: World, booked: list[Motion | None] | None) -> dict:
         world.chambers = (world.chambers + [entry])[-30:]
     log.info("chamber: tonight %s%s", " | ".join(
         f"{m['thread_id']} {m['for']}-{m['against']}-{m['abstain']} {'carried' if m['carried'] else 'lost'}"
+        + (f" (amendment {'carried' if a['carried'] else 'lost'} {a['for']}-{a['against']})"
+           if (a := m.get("amendment")) else "")
         + (" (stand-in)" if m.get("stand_in") and not entry.get("stand_in") else "")
         for m in entry["motions"]), " (stand-in)" if entry.get("stand_in") else "")
     return entry
+
+
+def _amendment(world: World, m: Motion, mover: str) -> dict | None:
+    """The amendment to a booked motion, counted, or None: none asked for, or one moved by nobody on the council
+    or by the motion's own mover, or with fewer than three votes cast on it."""
+    if not m.amendment.strip():
+        return None
+    by = world.person_by_name(m.amendment_mover)
+    names = {name for name, *_ in council.COUNCILLORS}
+    if not by or by.name not in names or by.name == mover or len(m.amendment_votes) < 3:
+        log.info("chamber: the amendment to %s left out (moved by %r, %d votes)", m.thread_id, m.amendment_mover,
+                 len(m.amendment_votes))
+        return None
+    votes = _votes(world, m.amendment_votes)
+    return {"text": m.amendment, "mover": by.name, "votes": votes, **count(votes)}
 
 
 def _booked(world: World) -> dict:
@@ -268,7 +290,12 @@ def brief_for(world: World, brief: str) -> str:
             return "any other business (no vote is taken)"
         m = motions[i]
         first = m.get("first_half")
-        return (f"{stands(m)}. "
+        a = m.get("amendment")
+        amended = (f"AN AMENDMENT is moved in this half, before the motion is put: {a['mover']} moves \"{a['text']}\". "
+                   "It is seconded and debated briefly, then Helen Strand takes it on a show of hands and says the "
+                   f"result: {_result(a)}. Then the motion{' as amended' if a['carried'] else ''} is debated to its "
+                   "end. " if a else "")
+        return (f"{stands(m)}. {amended}"
                 + ("THIS IS THE SECOND HALF OF ITS DEBATE, carrying on from the first, which aired just before: the "
                    "councillors who haven't spoken, replies to what was said, the mover's right of reply, and Helen "
                    "Strand puts the motion and calls a recorded vote, her line the last. The roll and the result are "
@@ -326,7 +353,8 @@ def division_lines(m: dict) -> list[tuple[str, str]]:
     else:
         result = (f"That is {n['for']} for and {n['against']} against. The motion is "
                   f"{'carried' if m['carried'] else 'lost'}.")
-    return [(council.CHAIR, "A recorded vote, then. The clerk has the names, and I'll read them."),
+    put = "the motion as amended" if (m.get("amendment") or {}).get("carried") else "the motion"
+    return [(council.CHAIR, f"A recorded vote on {put}, then. The clerk has the names, and I'll read them."),
             (council.CHAIR, f"Those voting for: {_roll(names['for'])}." if names["for"] else "Voting for: none."),
             (council.CHAIR, against + abstain),
             (council.CHAIR, result)]

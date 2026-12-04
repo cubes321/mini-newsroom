@@ -285,3 +285,42 @@ def test_a_second_half_waits_while_its_first_half_is_unwritten():
     assert pool._first_part_pending(second)
     buf.mark(first, SegmentState.scripted)
     assert not pool._first_part_pending(second)
+
+
+# ------------------------------------------------------------------ amendments
+
+
+def _amended(m, mover, ayes):
+    from newsroom.models import CouncilVote
+    return m.model_copy(update={
+        "amendment": "To add: and that officers bring a second quote to the 17 December meeting",
+        "amendment_mover": mover,
+        "amendment_votes": [CouncilVote(councillor=n, vote="for" if i < ayes else "against", why="a second quote")
+                            for i, n in enumerate(NAMES)]})
+
+
+def test_an_amendment_is_counted_and_moved_in_the_second_half(monkeypatch):
+    w = _town()
+    pool = chamber.candidates(w)[:4]
+    motions = [_motion(t.id, 5) for t in pool]
+    motions[0] = _amended(motions[0], NAMES[2], 4)
+    motions[1] = _amended(motions[1], NAMES[0], 4)                      # the motion's own mover: left out
+    _stub(monkeypatch, ChamberAgenda(motions=motions))
+    entry = chamber.commission(w)
+    a = entry["motions"][0]["amendment"]
+    assert a["mover"] == NAMES[2] and a["carried"] and (a["for"], a["against"]) == (4, 2)
+    assert "amendment" not in entry["motions"][1]
+    assert entry["motions"][0]["motion"] == motions[0].motion           # the motion's own wording is untouched
+    second = chamber.brief_for(w, "the FIRST motion, {m1}")
+    assert f"AN AMENDMENT is moved in this half" in second and "the motion as amended is debated" in second
+    assert "AN AMENDMENT" not in chamber.brief_for(w, "the FIRST motion, {m1a}")
+    assert "on the motion as amended" in chamber.division_lines(entry["motions"][0])[0][1]
+    assert "on the motion," in chamber.division_lines(entry["motions"][2])[0][1]
+
+
+def test_an_agenda_with_no_amendments_still_books():
+    from newsroom.models import Motion
+    m = Motion.model_validate({"thread_id": "t1", "motion": "That the council settles it", "mover": NAMES[0],
+                               "votes": [{"councillor": n, "vote": "for", "why": "yes"} for n in NAMES],
+                               "if_carried": "Done Monday.", "if_lost": "Spring."})
+    assert m.amendment == "" and m.amendment_votes == []
