@@ -581,7 +581,10 @@ bottom with the date.
   bits booked, one of each kind (try it, quick-fire, Elis explains, would you rather; the list, the plan, Tegan's
   week and who won the week gone); Marina Row as many side scenes as booked. Also: Tideline's `\bcounter\b` and
   `\bseals?\b` had been backspace characters since they were written and never matched (counter assistants kept
-  out). Not yet seen with the model: a scratch Channel 8 evening, with the programme card valid that late.
+  out). Scratch runs the same afternoon (HANDOVER): every show ended on time with no stock items; Marina Row's
+  trails opened on the programme card; the editor marked Tideline and The Slipway "fair". Fixed after them: the
+  residents retold Tideline's backups (now told only to the backups, booked free of the tide and the light), and
+  The Slipway's try-it gave a wrong result (the bits now book the right answer). Watch the next real Channel 8 night.
 - [ ] **Wexley Wits ignores the creative editor's notes** (2026-12-04, "weak"): "the plan ignored most of last
   week's notes a second time": the week's news questions still vague, Who Said That still summaries rather than
   sayings, pub-card general knowledge, no tiebreak booked. Check the notes reach Wits' planner and how its prompt

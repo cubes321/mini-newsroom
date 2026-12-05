@@ -205,9 +205,11 @@ Plan this episode, about THE SIGHT and nothing else bigger than it:
   family stories), only what they have seen of the sight. A new resident only if nobody there fits, with a job on the
   coast. Never Rowan, never a presenter, nobody twice.
 - backups: {backups} short notebook moments, Rowan alone, for spare minutes after the last sequence and before the
-  close; the first to go if time is short, so nothing depends on them. Late in the day, as the last sequence is: how
-  to tell THE SIGHT from what it might be mistaken for, a memory from his years on the reserve, a detail of THE SIGHT
-  or THE NEIGHBOUR no sequence has. "of" says whom we watch meanwhile.
+  close; the first to go if time is short, so nothing depends on them, and no other item is told of them. Out of
+  the day's order: nothing of the time of day, the light or the tide, which the sequences carry (on a scratch run
+  three backups after the dusk sequence took the day back to low water). How to tell THE SIGHT from what it might be
+  mistaken for, a memory from his years on the reserve, a detail of THE SIGHT or THE NEIGHBOUR no sequence or
+  resident has. "of" says whom we watch meanwhile.
 - close: what to look for this week, where and when, and how to watch without disturbing anything. It comes last.
 Every watch, meeting and backup has a subject of its own that no other item touches: the first watch gives THE SIGHT's
 facts and its number, and no other one repeats them; a meeting is only what that resident could say, never a
@@ -469,11 +471,13 @@ def _gist(text: str, n: int = 110) -> str:
 
 
 def _others(ep: dict, tok: str) -> str:
-    """What the episode's other items tell, for a sequence or a backup to leave alone: on 2026-12-04 the planned
-    December sequence retold the fishing at the pool's edge (sequence 2) and the residents' words, and never said its
-    own."""
-    items = ([(f"w{k}", w["angle"]) for k, w in enumerate(ep["watches"], 1)]
-             + [(f"x{k}", b["angle"]) for k, b in enumerate(ep.get("backups") or [], 1)]
+    """What the episode's other items tell, for a sequence, a meeting or a backup to leave alone: on 2026-12-04 the
+    planned December sequence retold the fishing at the pool's edge (sequence 2) and the residents' words, and never
+    said its own. The backups' subjects only to the backups: shown them as things to leave alone, the residents on
+    the 2026-12-05 scratch run told them anyway (the plastic-bag pup, the hollows in the shingle and the gale came round
+    three or four times), and the backups, airing last, then told them again."""
+    backups = [(f"x{k}", b["angle"]) for k, b in enumerate(ep.get("backups") or [], 1)] if tok.startswith("x") else []
+    items = ([(f"w{k}", w["angle"]) for k, w in enumerate(ep["watches"], 1)] + backups
              + [("m", m["talk"]) for m in ep["meets"]] + [("close", ep["close"])])
     return ("LEAVE TO THE OTHER ITEMS (each is told in its own; nothing of them here): "
             + " / ".join(_gist(a) for t, a in items if t != tok))
@@ -511,7 +515,8 @@ def brief_for(world: World, brief: str) -> str:
                 f"{_others(ep, 'm')}")
     shot = "a close-up, one creature filling the frame" if it["shot"] == "close" else "a wide, the place and the flock"
     if it["kind"] == "spare":
-        return (f"A FIELD-NOTEBOOK MOMENT in the hide ({shot}), on {s.what}, late in the day after the last sequence: "
+        return (f"A FIELD-NOTEBOOK MOMENT in the hide ({shot}), on {s.what}, out of the day's order (no time of day, "
+                "light or tide: the sequences have them): "
                 + it["angle"].rstrip(". ") + ". Only Rowan speaks, four to six lines, about this and nothing else: no "
                 f"fact, phrase or number from SAID ALREADY. {_others(ep, tok)}")
     out = (f"SEQUENCE {it['n']} of {len(ep['watches'])}, in the hide ({shot}), on {s.what}: {it['angle']} Say what "
@@ -754,10 +759,13 @@ def register():
     undo_creative = creative.register(
         SHOW, TITLE, kind="factual", vetted=True, airs_at=AIRS_AT,
         brief=("A wildlife series on the town's own coast, filmed by day: Rowan Polglase, thirty years the warden of "
-               "the Salting reserve, unhurried and quietly delighted, shows one creature of the season in five "
-               "sequences and meets three residents out there. It is canon: what it shows is true in the town."),
-        decides=("the title; the five sequences' angles and shots; the three residents met and what each tells him; "
-                 "the close. The sight and its number are chosen in code, with their rests: not the planner's"),
+               f"the Salting reserve, unhurried and quietly delighted, shows one creature of the season in {SEQUENCES} "
+               f"sequences and meets {MEETS} residents out there; {BACKUPS} short notebook moments are booked as "
+               "backups, to air after the last sequence when there is time (the first cut when there isn't), and any "
+               "minutes left go to Channel 8's trails. It is canon: what it shows is true in the town."),
+        decides=(f"the title; the {SEQUENCES} sequences' angles and shots; the {MEETS} residents met and what each "
+                 f"tells him; the {BACKUPS} backups; the close. The sight and its number are chosen in code, with "
+                 "their rests: not the planner's"),
         digest=digest, aired=lambda world: [ep["date"] for ep in aired_episodes(world)], books=should_commission)
 
     def undo() -> None:

@@ -321,3 +321,11 @@ def test_the_booking_has_room_to_think(monkeypatch):
     monkeypatch.setattr(llm, "complete_json", complete_json)
     slipway.commission(world_mod.seed())
     assert kw.get("max_tokens", 0) >= 32000
+
+
+def test_a_long_challenge_is_cut_at_a_word_not_refused():
+    """2026-12-05: Flash's challenge ran over the old 160 characters on both tries and Sonnet had to book the show."""
+    long = _booking().model_dump()
+    long["challenge"] = "Count the different colours of front door on your street " * 6
+    b = slipway.SlipwayBooking.model_validate(long)
+    assert len(b.challenge) <= 240 and b.challenge.endswith("…") and " door" in b.challenge

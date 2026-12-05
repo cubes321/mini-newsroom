@@ -25,10 +25,30 @@ moments (the editor's banned weather and photographs) came after. The user chose
 - **Marina Row**: as many side scenes as booked, then trails; a quiet moment only if the order was planned before the
   episode was booked (logged "isn't booked yet").
 - **Tests**: tests/test_trails.py and each show's; the whole suite passes.
-- **Not yet seen with the model.** A scratch Channel 8 evening should show: no "(stand-in)" bookings, each
-  "trails (" line opening on `programmes` (the 12-04 folder had one programme card, `programmes_20261204_1800`: check
-  one is valid late in the evening), closings within about 30 s of their slots, no "quiet moment" items, and the
-  editor's verdicts on Tideline and The Slipway.
+- **Scratch runs with the model, the same afternoon** (`data/trails_scratch.cmd`, logs in
+  `data/trails-scratch/<label>/console.txt`, UTF-16 from PowerShell's Tee-Object: read with `iconv -f UTF-16LE`):
+  - The first pair taught little: from 18:22 High Water ran its whole order to 18:39 and The Slipway closed before
+    its bits; at 20:40 the real town's rotation gave The Coast Road. **Marina Row** (from 20:08, Wits closing at once,
+    so thirty minutes): eight scenes, the six booked side scenes (a break after three), 307 s of trails opening on
+    the programme card, the cliffhanger; the episode was booked a few minutes in, and the order followed (logged
+    "isn't booked yet").
+  - **The Slipway** (clock 18:30): every booked item, more messages and two bits; the two backup bits were cut, no
+    trails needed; goodbye 18:59:30. Editor "fair": the try-it's result was wrong (a half-twisted strip cut down the
+    middle), a message read twice, a few made-up town details. Flash's booking failed twice on a challenge over 160
+    characters (Sonnet booked it).
+  - **Tideline** (clock 20:40, on `data/trails-scratch/tideline-world.json`, a copy with The Coast Road's leg 1
+    dated 12-04 so it was Tideline's night): every sequence and all three backups, the close at 20:59:13, the film at
+    21:00:04, no trails needed after a 1½-minute wait for the booking. No re-ask or word-for-word cut was needed.
+    Editor "fair" (12-04: weak): the December sequence aired, but the residents retold the backups' material (the
+    plastic-bag pup, the hollows in the shingle, the gale three or four times), and the backups after the dusk
+    sequence took the day back to low water.
+  - About $3 at list prices for the four runs, against $1.50 estimated: the two false starts, and Sonnet standing in
+    for Flash's failed bookings (The Slipway's and The Kettle's On's).
+- **Fixed after them** (not yet seen with the model): the backups' subjects are told only to the backups (shown to
+  the meetings as things to leave alone, the residents told them); backups are booked out of the day's order, no
+  time of day, light or tide; the creative editor is told six sequences and three backups that air only with time to
+  spare (it remarked "the format promises five"); The Slipway's try-it and explains bits book the real result and the
+  right answer, which the presenters keep to; its challenge may run to 240 characters, cut at a word past that.
 
 ## Channel 8's evening of 2026-12-04 on the real town: clean, Quorum whole, High Water's steps wrong on air
 

@@ -93,7 +93,8 @@ def test_the_backups_are_the_plans_and_the_notebook_only_stands_in(channel, monk
     _stub(monkeypatch)
     wildlife.commission(w)
     x2 = wildlife.brief_for(w, "{x2}")
-    assert "backup 2: a subject of its own" in x2 and "late in the day" in x2
+    assert "backup 2: a subject of its own" in x2 and "no time of day, light or tide" in x2
+    assert "backup 1" not in wildlife.brief_for(w, "{m1}") and "backup 1" not in wildlife.brief_for(w, "{w4}")
     assert "backup 1" in x2 and "backup 2" not in x2.split("LEAVE TO THE OTHER ITEMS")[1]   # the others, not itself
     _stub(monkeypatch, fail=True)
     w2 = _world("2026-11-21")
@@ -110,7 +111,10 @@ def test_a_sequence_is_told_what_the_other_items_tell():
           "backups": [{"angle": "Backup one."}], "meets": [{"talk": "Ruth reads the weather."}], "close": "Come at dawn."}
     out = wildlife._others(ep, "w3")
     assert "Watch 2 is about thing 2." in out and "Watch 3" not in out and "More." not in out
-    assert "Ruth reads the weather." in out and "Come at dawn." in out and "Backup one." in out
+    assert "Ruth reads the weather." in out and "Come at dawn." in out
+    # the backups' subjects are the backups' alone: a meeting or a sequence told them anyway (scratch, 2026-12-05)
+    assert "Backup one." not in out and "Backup one." not in wildlife._others(ep, "m")
+    assert "Backup one." in wildlife._others(ep, "x2") and "Watch 2 is about thing 2." in wildlife._others(ep, "x2")
 
 
 def test_rowan_never_says_his_own_name_and_a_sentence_said_before_goes(channel, monkeypatch):

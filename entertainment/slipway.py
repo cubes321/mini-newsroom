@@ -104,10 +104,11 @@ _ONLY = (". Only Tegan and Elis speak, to each other more than to camera; nothin
 _MORE = ("MORE MESSAGES: Tegan and Elis read out more viewers' messages: {more}. A line or two on each, nothing about "
          "the town the messages don't say. Only Tegan and Elis speak; nothing a guest has said tonight")
 _BIT = {
-    "try_it": "TRY IT: Tegan tries what Elis has prepared for her, {what}, while Elis reads the instructions out exactly",
+    "try_it": "TRY IT: Tegan tries what Elis has prepared for her, {what}, while Elis reads the instructions out exactly; what happens is what is given here, and nothing else",
     "quick_fire": ("QUICK-FIRE: Elis puts these this-or-that questions to Tegan, {what}; she answers without thinking, "
                    "then he answers them all the other way"),
-    "explains": "ELIS EXPLAINS: Elis explains properly how {what}, and Tegan gives her own much shorter version",
+    "explains": ("ELIS EXPLAINS: Elis explains properly how {what}, keeping to that answer, and Tegan gives her own "
+                 "much shorter version"),
     "would_you_rather": "WOULD YOU RATHER: Tegan and Elis take turns with these, {what}, and each has to choose",
 }
 # A booking saved before the bits were booked (2026-12-05) has these, one of each kind.
@@ -240,8 +241,9 @@ class Asked(BaseModel):
 class Bit(BaseModel):
     kind: Literal["try_it", "quick_fire", "explains", "would_you_rather"]
     what: Annotated[str, _clip_words(300)] = Field(min_length=8, max_length=300, description=(
-        "its content in full: for try_it, what Tegan tries and how; for quick_fire, six this-or-that pairs; for "
-        "explains, what Elis explains (\"a lighthouse lamp turns\"); for would_you_rather, four questions"))
+        "its content in full: for try_it, what Tegan tries, how, and what really happens when it's done right; for "
+        "quick_fire, six this-or-that pairs; for explains, what Elis explains and the right answer, in a sentence "
+        "(\"a lighthouse lamp turns: ...\"); for would_you_rather, four questions"))
 
 
 def _one_of_each(bits: list[Bit]) -> list[Bit]:
@@ -265,7 +267,9 @@ class SlipwayBooking(BaseModel):
     question: str = Field(min_length=8, max_length=140, description="THE BIG QUESTION, a daft one to take sides on")
     whats_on: Annotated[list[str], creative._first(3)] = Field(
         min_length=2, description="things on for young people this week: what, when and where, one line each")
-    challenge: str = Field(min_length=8, max_length=160, description="this week's challenge for viewers, safe and free")
+    # 240, cut at a word past that: Flash's challenge ran over 160 on both tries (2026-12-05) and Sonnet had to book
+    challenge: Annotated[str, _clip_words(240)] = Field(min_length=8, max_length=240, description=(
+        "this week's challenge for viewers, safe and free, in a sentence or two"))
     bits: Annotated[list[Bit], AfterValidator(_one_of_each)] = Field(default_factory=list, max_length=6, description=(
         f"one of each kind: {', '.join(BITS)}"))
 
@@ -296,7 +300,9 @@ FICTIONAL town in the briefing, presented by Tegan Trevenna and Elis Pengilly. B
 - bits: four studio bits for Tegan and Elis on their own, one of each kind, each with its content in full:
   try_it (something Elis has prepared for Tegan to try in the studio, and how: a tongue-twister, a card trick, a
   paper model, a magic square), quick_fire (six this-or-that pairs), explains (one everyday thing and how it really
-  works), would_you_rather (four would-you-rather questions about life in a seaside town). New ones, none like
+  works), would_you_rather (four would-you-rather questions about life in a seaside town). A try-it or an
+  explains gives the real result or the right answer, which Elis reads out (on a scratch run he said a half-twisted
+  strip cut down the middle falls into two; it makes one long loop). New ones, none like
   RECENT SHOWS'; nothing about the town's news, fixtures, pubs, shops or people. The last two are the first to go if
   the half hour is short.
 Five different guests, none of them in RECENT SHOWS: no feature, how-to, one to watch, pupil or YOU ASKED job from
