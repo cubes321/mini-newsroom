@@ -368,3 +368,20 @@ def test_a_seed_the_content_check_refuses_is_skipped_and_its_owner_never_cast(po
         assert world.person_by_name("Jasper Fowle") is None          # build never ran, so he wasn't cast
     finally:
         safety._pattern.cache_clear()
+
+
+def test_a_long_break_is_filled_to_its_seconds_not_counted(pool, world):
+    """The film's breaks were counted at thirty seconds an advert and the adverts are 20-odd: 182-187 s of 240 on
+    2026-11-24, 80-95 of 120 on 2026-12-04, and the rest stacked up after the credits."""
+    while adverts.seed_one(world):
+        pass
+    p = adverts.pool()
+    longest = max(a.segment.duration_s for a in p._ads.values())
+    for target in (120.0, 140.0):           # what eight adverts of 15-20 s can fill
+        seg = adverts.break_segment(Segment(slot_id=7, type=SegmentType.ad_break, target_s=target), p)
+        assert target - max(longest, adverts.MIN_LEFT_S) <= seg.duration_s <= target + adverts.OVER_S, target
+        assert seg.work["ads"] > round(target / adverts.BREAK_S_PER_AD) or seg.duration_s >= target - 10
+    assert adverts.break_segment(Segment(slot_id=8, type=SegmentType.ad_break, target_s=60.0), p).work["ads"] == 2
+    seg = adverts.break_segment(Segment(slot_id=9, type=SegmentType.ad_break, target_s=600.0), p)
+    ads = [repr(sorted(c.payload.items())) for c in seg.cues if c.kind == "advert"]
+    assert seg.work["ads"] == len(p) and len(ads) == len(set(ads))           # a small pool: each advert once

@@ -25,6 +25,7 @@ and look are the same wherever they turn up next.
 """
 from __future__ import annotations
 
+from collections.abc import Collection
 import logging
 import os
 import random
@@ -51,6 +52,10 @@ MAX_S = 32.0                         # a model-written advert voiced longer than
 BREAK_ADS = 2                        # adverts in a planned break (about a minute), the fewest
 BREAK_S_PER_AD = 30.0                # a break planned longer takes one more advert for each of these (High Water's two-
                                      # minute breaks, 2026-11-19: four); a minute's break is still two
+LONG_BREAK_S = 100.0                 # a break planned this long or longer is filled to its seconds (_fill): the film's
+OVER_S = 10.0                        # an advert may take it this far past its target
+MIN_LEFT_S = 10.0                    # and with less than this left, it's full
+MAX_BREAK_ADS = 14
 COLOURS = [(200, 60, 60), (40, 130, 150), (210, 150, 40), (90, 140, 70), (130, 70, 150), (220, 110, 50),
            (50, 90, 160), (170, 60, 110)]
 
@@ -150,6 +155,7 @@ class AdPool:
         self._lock = threading.Lock()
         self._ads: dict[str, Advert] = {}
         self._aired: dict[str, float] = {}           # this run's airings: id -> when
+        self._stamp = 0.0                            # the last airing's: each later than it, however quick
         self._last_business = ""
         self._rng = random.Random()
         self.load()
@@ -228,12 +234,18 @@ class AdPool:
                 except OSError:
                     pass
 
-    def pick(self, now: float | None = None) -> Segment | None:
+    def pick(self, now: float | None = None, max_s: float | None = None, skip: Collection[str] = ()) -> Segment | None:
         """The advert aired least recently (never-aired first, in a random order), never the
-        same business twice running. A copy, ready to play."""
+        same business twice running, no longer than `max_s` if given, and none whose segment id is in `skip` (the
+        break's own). None if none will do. A copy, ready to play."""
         now = now or time.time()
         with self._lock:
-            ads = [a for a in self._ads.values() if a.script.business != self._last_business] or list(self._ads.values())
+            # Each airing later than the last: time.time() moves every 15 ms or so on Windows, so the picks of one break
+            # shared a time, the tie went to chance, and an advert could come round twice in a break (2026-12-05).
+            now = self._stamp = max(now, self._stamp + 1e-6)
+            fit = [a for a in self._ads.values() if (max_s is None or a.segment.duration_s <= max_s)
+                   and a.segment.id not in skip]
+            ads = [a for a in fit if a.script.business != self._last_business] or fit
             if not ads:
                 return None
             ad = min(ads, key=lambda a: (self._aired.get(a.id, 0.0), self._rng.random()))
@@ -244,13 +256,40 @@ class AdPool:
         return seg
 
 
+def _fill(p: AdPool, target: float) -> list[Segment]:
+    """A long break filled to its seconds: adverts while one still fits within OVER_S of the target, BREAK_ADS at the
+    least. By count (one for each BREAK_S_PER_AD), the film's breaks ran three quarters of what they were planned at,
+    the adverts being 20-odd seconds: 182-187 s of 240 on 2026-11-24, 80-95 of 120 on 2026-12-04, and what they left
+    stacked up after the credits as minute breaks back to back."""
+    ads: list[Segment] = []
+    total = 0.0
+    most = min(MAX_BREAK_ADS, len(p)) if hasattr(p, "__len__") else MAX_BREAK_ADS     # no advert twice in a break
+    while len(ads) < max(most, BREAK_ADS):
+        left = target - total
+        if len(ads) >= BREAK_ADS and left < MIN_LEFT_S:
+            break
+        ad = p.pick(max_s=None if len(ads) < BREAK_ADS else left + OVER_S, skip={a.id for a in ads})
+        if ad is None:
+            break
+        ads.append(ad)
+        total += ad.duration_s
+    return ads
+
+
 def break_segment(seg: Segment, ads_pool: AdPool | None = None) -> Segment:
     """Fill a planned ad break: BREAK_ADS adverts from the pool, one after another, each with its
     own backdrop and end card from where it starts. An empty pool makes an empty break, which
     the player passes straight over."""
     p = ads_pool or pool()
-    n = max(BREAK_ADS, round((seg.target_s or 0) / BREAK_S_PER_AD))
-    ads = [ad for ad in (p.pick() for _ in range(n)) if ad is not None]
+    target = seg.target_s or 0
+    if target >= LONG_BREAK_S:
+        ads = _fill(p, target)
+    else:
+        n = max(BREAK_ADS, round(target / BREAK_S_PER_AD))
+        ads = []
+        for _ in range(n):
+            if (ad := p.pick(skip={a.id for a in ads})) is not None:
+                ads.append(ad)
     lines, cues, at = [], [], 0.0
     for ad in ads:
         cues += [c.model_copy(update={"at_s": c.at_s + at}) for c in ad.cues]

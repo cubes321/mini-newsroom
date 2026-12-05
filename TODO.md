@@ -651,8 +651,17 @@ bottom with the date.
   On the real town, 65 people are busy, 22 of them from the Kettle's top 40. A live booking chose a pub cook and
   a harbour-office tide reader. Left alone: Wits' teams (the darts pubs' fixed regulars) and saved Coast Road
   routes, which keep whom they meet.
-- [ ] **The film's ad breaks ran short** (2026-12-04): Quorum's three breaks were 95, 80 and 94 s, where the 11-24
+- [x] **The film's ad breaks ran short** (2026-12-04): Quorum's three breaks were 95, 80 and 94 s, where the 11-24
   film's were 182-187 s (180 asked). Probably the adverts the pool had to choose from; check before it matters.
+  **Done 2026-12-05.** Not the pool. A break took one advert for each 30 s asked, but the adverts average 22.5 s. So
+  11-24's 240 s breaks ran 182-187 and 12-04's 120 s ran 80-95, and the shortfall stacked up after the credits as
+  minute breaks back to back (five on 11-24, three on 12-04).
+  - A break of 100 s or more is now filled to its seconds (`adverts._fill`, within 10 s). On the real pool: 120 s
+    gives 113-130, 240 s gives 243-249.
+  - The minute breaks keep their two adverts. High Water's and The Slipway's two-minute breaks now run their two
+    minutes, not about 90 s.
+  - Also: airings are stamped strictly in order, and a break skips the adverts it already holds. On Windows the
+    clock's 15 ms steps let one advert come round twice in a break.
 - [ ] **Watch the 2026-12-04 recordings** (`E:\recordings\2026-12-04 *.mp4`): High Water's round 3 (about 9 min into
   its file) to hear how the wrong steps played; Quorum, its first time on air; Tideline for the repeats.
 

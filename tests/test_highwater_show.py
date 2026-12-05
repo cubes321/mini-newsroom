@@ -253,12 +253,25 @@ def test_a_two_minute_break_takes_four_adverts_and_a_minutes_still_two():
     class Ad:
         lines, cues, duration_s, work = [], [], 30.0, {"advert": {"business": "Fowle & Sons"}}
 
+        def __init__(self):
+            self.id = f"ad{id(self)}"
+
     class Pool:
-        def pick(self, now=None):
-            return Ad()
+        def __init__(self, ad=Ad):
+            self.ad = ad
+
+        def pick(self, now=None, max_s=None, skip=()):
+            return self.ad() if max_s is None or self.ad.duration_s <= max_s else None
     for target, n in ((60.0, 2), (120.0, 4), (0.0, 2)):
         seg = adverts.break_segment(Segment(slot_id=1, type=T.ad_break, show="highwater", target_s=target), Pool())
         assert seg.work["ads"] == n, target
+
+    class Short(Ad):                     # the pool's adverts are 20-odd seconds: two minutes is filled to its seconds
+        duration_s = 22.0
+    seg = adverts.break_segment(Segment(slot_id=1, type=T.ad_break, show="highwater", target_s=120.0), Pool(Short))
+    assert seg.work["ads"] == 5
+    seg = adverts.break_segment(Segment(slot_id=1, type=T.ad_break, show="highwater", target_s=60.0), Pool(Short))
+    assert seg.work["ads"] == 2                                          # a minute's break is still two
     assert hs.SHOW_DEF.target_s[T.ad_break] == 120.0 and sum(e is T.ad_break for e in hs.SHOW_DEF.pattern) == 3
 
 

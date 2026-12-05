@@ -1,5 +1,27 @@
 # Handover
 
+## The film's ad breaks filled to their seconds (2026-12-05)
+
+Quorum's breaks on 12-04 ran 80-95 s of the 120 asked. Dead Reckoning's on 11-24 ran 182-187 s of 240.
+- **Why:** `adverts.break_segment` took one advert for each 30 s asked (BREAK_S_PER_AD), but the pool's 40 adverts
+  run 15-31 s, 22.5 s on average.
+- **Effect:** each film ended early, and the time left over aired after the credits as one-minute breaks back to
+  back: five on 11-24, three on 12-04.
+
+**The fix:**
+- A break planned at LONG_BREAK_S (100 s) or more is filled to its seconds (`_fill`): adverts keep going in while
+  one fits within OVER_S (10 s) of the target, at least two, and none twice. `AdPool.pick(max_s=, skip=)` picks only
+  an advert that fits, so none is marked aired and then left out.
+- On the real pool: 120 s gives 113-130 s, 180 s gives 184 s, and 240 s gives 243-249 s.
+- The minute breaks used everywhere keep their two adverts (about 45-55 s): the station's pacing was tuned to them.
+- High Water's and The Slipway's two-minute breaks now run about two minutes instead of about 90 s. Both shows fit
+  their closing in code.
+
+**A second fault found on the way:**
+- On Windows `time.time()` steps every 15 ms or so, so the adverts of one break were stamped with the same airing
+  time, the tie went to chance, and an advert could come round twice in a break.
+- Airings are now stamped strictly in order, and a break skips the adverts it already holds.
+
 ## Channel 8 books nobody busy on Channel 7 (2026-12-05)
 
 On 12-04 the Kettle's On booked Dev Ramachandran as its cook while he was in three of Channel 7's stories. The
