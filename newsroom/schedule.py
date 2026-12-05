@@ -963,7 +963,9 @@ def on_location(show: Show, ts: float) -> str:
            "from the studio."]
     if show.fireworks:
         start, end = show.fireworks
-        out.append(f"The fireworks go up at {start}: not yet." if hhmm < start else
+        # Midnight's fireworks seen from 23:45 are still to come, though "23:45" sorts after "00:00" (New Year's Eve)
+        not_yet = hhmm < start or start < "12:00" <= hhmm
+        out.append(f"The fireworks go up at {'midnight' if start == '00:00' else start}: not yet." if not_yet else
                    f"THE FIREWORKS ARE GOING UP OVERHEAD RIGHT NOW (until {end}): talk over them, the bangs and "
                    "the crowd's oohs." if hhmm < end else f"The fireworks are over: they went up at {start}.")
     end_ts = show_end(ts)
@@ -1277,3 +1279,5 @@ if __name__ == "__main__":
 # above, so it comes last, and registers itself in SHOWS and SPECIAL_DAYS when it has loaded (whichever of
 # the two is imported first).
 from . import christmas  # noqa: E402,F401
+# New Year's Eve and New Year's Day, the same way (newyear.py, docs/NEW_YEAR.md).
+from . import newyear  # noqa: E402,F401

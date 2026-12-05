@@ -1050,6 +1050,15 @@ comes round: a different subject, question, person, place, pet or food; a callba
 {heads}{same}"""
 
 
+def _its_days(world: World) -> set[str]:
+    """The days a show's memory of today reads: today, and in the hour after midnight yesterday too. The day rolls
+    when an item is written past twelve, so a programme across midnight (Midnight on the Quay, Midnight at the
+    Harbour Wall) forgot its first half hour and asked its guests round again (docs/NEW_YEAR.md, 2026-12-05)."""
+    if time.localtime(schedule.now()).tm_hour:
+        return {world.last_date}
+    return {world.last_date, (date.fromisoformat(world.last_date) - timedelta(days=1)).isoformat()}
+
+
 def _show_so_far(world: World, show: schedule.Show, seg_type: SegmentType, part: str, brief: str = "") -> str:
     """What a show with a loop has already done today, for the next item (or the goodbye's nod)."""
     title = remembers(show)
@@ -1058,7 +1067,7 @@ def _show_so_far(world: World, show: schedule.Show, seg_type: SegmentType, part:
     kinds = {t.value for t in _SHOW_TYPES}
     with world.lock:
         aired = [e for e in world.archive
-                 if e["date"] == world.last_date and e.get("show") == show.id and e["type"] in kinds]
+                 if e["date"] in _its_days(world) and e.get("show") == show.id and e["type"] in kinds]
     if not aired:
         return ""
     heads = "\n".join(f"  - {e['type'].replace('_', ' ')}: {e['headline']}" for e in aired[-SHOW_MEMORY:])
@@ -2871,7 +2880,7 @@ def _repeated(headline: str, world: World, show: schedule.Show, seg_type: Segmen
     kinds = ({SegmentType.links.value} if links else {SegmentType.sofa.value} if sofa
              else {t.value for t in _SHOW_TYPES} - {SegmentType.links.value})
     with world.lock:
-        earlier = [e["headline"] for e in world.archive if e["date"] == world.last_date
+        earlier = [e["headline"] for e in world.archive if e["date"] in _its_days(world)
                    and e.get("show") == show.id and e["type"] in kinds and e.get("headline")
                    and (not links or e.get("brief") == brief)]
     likeness = (RETOLD_LIKENESS if (links and brief in schedule.RETOLD_BRIEFS) or (council_loop and not links)
@@ -3422,3 +3431,11 @@ LINE_CAPS.update(_christmas.LINE_CAPS)
 PINNED.update(_christmas.PINNED)
 TEMPLATE_HOOKS.update({s.id: functools.partial(_christmas.template, s.id) for s in _christmas.NEW_SHOWS})
 _PLACE.update(_christmas.places(_MIDDLE))
+
+# The New Year programmes' prompts (newyear.py): Midnight at the Harbour Wall so far. Its countdown is
+# PINNED["countdown"], above.
+from . import newyear as _newyear  # noqa: E402
+
+SHOW_SYSTEMS.update(_newyear.systems(_COMMON_RULES, _GUEST_RULES))
+TEMPLATE_HOOKS.update({s.id: functools.partial(_newyear.template, s.id) for s in _newyear.NEW_SHOWS})
+_PLACE.update(_newyear.places(_MIDDLE))

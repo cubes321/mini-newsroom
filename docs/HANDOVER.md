@@ -1,5 +1,34 @@
 # Handover
 
+## New Year begun: Midnight at the Harbour Wall (2026-12-05)
+
+Step 2 of docs/NEW_YEAR.md's order of work, its first programme end to end (`newsroom/newyear.py`, beside
+christmas.py and registered the same way).
+- **The grids:** on the 31st The Last Ferry runs to 23:30 and the late news goes; the 1st opens with the harbour
+  wall's last half hour, then the overnight. Keyed on the calendar's new "New Year's Eve" and "New Year's Day"
+  events (the Dip keeps its own line).
+- **Midnight at the Harbour Wall**, 23:30 to 00:30, one show id in both grids so it carries on through midnight:
+  - Dana on the wall, Miles in the crowd, on the harbour at night.
+  - Once each, before the loop: the lifeboat coxswain on call, and the harbourmaster by radio from the fireworks
+    barge.
+  - A loop of open subjects in two sets (links, a question, a guest), every brief reading right on both sides of
+    midnight. The prompt says 2026 and 2027 by name.
+  - The countdown pinned at 23:59:50 (`writers.countdown_script`, built 12-04), and `fireworks=("00:00", "00:20")`.
+- **The laps budget:** `uv run python -m newsroom.newyear`. With one set, 26 laps in the hour at half targets, each
+  subject four times; with two, 13 laps, each about twice.
+- **Two engine fixes:**
+  - A programme across midnight remembers its half hour before it, in the memory and the repeat check
+    (`writers._its_days`). The day rolls when an item is written past twelve, so Midnight on the Quay forgot its
+    first half hour too.
+  - At 23:45 the writers were told midnight's fireworks were over: `schedule.on_location` compared "23:45" with
+    "00:00" as strings.
+- **Not done:** Coastwide's and The Last Ferry's New Year's Eve, New Year's Day's versions (Morning Tide, the Dip on
+  the seafront, The Year Ahead), the Town Hall clock's strokes and the held shot before the countdown. The ident
+  baked on the scratch run (`assets/bumper_harbourwall.wav`, untracked): choose it by ear.
+- **Scratch run** (templates, `--clock "2026-12-31 23:50"`, 17 minutes): the countdown pinned eight minutes ahead,
+  held 18 s and said from 23:59:50 on the second; one opening, no restart at midnight; the fireworks over the
+  harbour from 00:00; no errors. The countdown's caption reads "Happy New Year" from "Ten".
+
 ## Four open decisions taken (2026-12-05)
 
 The user chose all four recommendations.

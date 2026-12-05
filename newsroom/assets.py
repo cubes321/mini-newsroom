@@ -332,6 +332,8 @@ from . import christmas as _christmas  # noqa: E402
 IDENT_MUSIC: dict[str, str] = {}
 # A bumper read by someone other than its show's lead: Channel 8's closedown is the continuity announcer's.
 IDENT_VOICES: dict[str, str] = {}
-for _show, (_text, _music) in _christmas.IDENTS.items():
+from . import newyear as _newyear  # noqa: E402
+
+for _show, (_text, _music) in (_christmas.IDENTS | _newyear.IDENTS).items():
     IDENTS[_show] = (CONFIG.paths.assets / f"bumper_{_show}.wav", _text)
     IDENT_MUSIC[_show] = _music

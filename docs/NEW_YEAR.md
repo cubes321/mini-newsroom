@@ -93,7 +93,17 @@ the year, the clubs' fixtures. Once through, no loop (`Show.once`); the news aft
    `writers.countdown_script` waiting for Midnight at the Harbour Wall's `pinned=(Item(T.links, key="countdown",
    at="23:59:50", beat_s=1.0),)`. Still to do: the strokes, the fireworks from the mark, the hold's shot.
 2. The two days' grids and versions in a `newyear.py` beside `christmas.py`, with the laps budget printed for every
-   slot (the check used on 2026-12-04), and the topics shown to the user before commit.
+   slot (the check used on 2026-12-04), and the topics shown to the user before commit. **Begun 2026-12-05:**
+   `newsroom/newyear.py` has both grids (the 31st's late news gone, the 1st opening with the harbour wall's last
+   half hour), **Midnight at the Harbour Wall** with its countdown pinned and the fireworks from midnight
+   (`Show.fireworks`), the calendar's "New Year's Eve" and "New Year's Day" events, and the laps budget
+   (`uv run python -m newsroom.newyear`). The harbour wall first went round 26 times in its hour at half targets
+   (each subject four times); with a second set of links, questions and guests, 13 laps, each subject about twice.
+   Two engine fixes on the way: a programme across midnight remembers its half hour before it (`writers._its_days`;
+   Midnight on the Quay had the same gap), and the writers are told midnight's fireworks are still to come at 23:45
+   (`schedule.on_location` compared "23:45" with "00:00" as strings). Still to do here: Coastwide's and The Last
+   Ferry's New Year's Eve, Morning Tide's New Year's morning and the Dip (the seafront: the calendar's line still
+   says the harbour beach).
 3. The Year Ahead from code.
 4. Two scratch runs (the evening of the 31st through 00:40, and New Year's morning to 14:00); then the listening
    page for the strokes and the band, and the idents.

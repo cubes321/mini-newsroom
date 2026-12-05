@@ -772,7 +772,10 @@ bottom with the date.
   Christmas idents (the new programmes borrow a show's music).
 - [ ] **New Year's Eve and New Year's Day**: planned and agreed 2026-12-04 in docs/NEW_YEAR.md (The Last Ferry to
   23:30, then Midnight at the Harbour Wall with a countdown pinned to the clock; New Year's Day the ordinary day
-  with versions, the Dip and The Year Ahead). Build the week of 14 December. The first outline, kept for its
+  with versions, the Dip and The Year Ahead). Build the week of 14 December. **Begun 2026-12-05** (`newyear.py`):
+  both grids, Midnight at the Harbour Wall with the countdown and the fireworks, the laps budget; its briefs are
+  for the user to read before commit. Next: Coastwide's and The Last Ferry's New Year's Eve, then New Year's Day
+  (Morning Tide, the Dip, The Year Ahead), then the strokes and the hold's shot. The first outline, kept for its
   detail: The Last Ferry: New Year's Eve, 22:00 to half past
   midnight in place of The Last Ferry and the 23:00 news. Vincent and the house band; a monologue on the
   year; Port Wexley's Year (the most-covered stories, told back by Dana from the archive); guests from the
