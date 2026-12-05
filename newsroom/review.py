@@ -214,6 +214,23 @@ def _details(ps: list[dict], kind: str) -> list[str]:
     return out[:8]
 
 
+def quiet_days(ps: list[dict], kind: str, today: date) -> list[date]:
+    """The span's days before tonight with nothing reported: no page in the annals, or one with no story moved. A day
+    with only Channel 8 on air moves no story (2026-11-24's page has none), and the review says the week had its quiet
+    days rather than stretching the rest over them (the user's choice, 2026-12-05)."""
+    first, _ = window(kind, today)
+    busy = {p["date"] for p in ps if p.get("stories")}
+    return [d for n in range((today - first).days) if (d := first + timedelta(days=n)).isoformat() not in busy]
+
+
+def _quiet_line(days: list[date], kind: str) -> str:
+    if not days:
+        return ""
+    said = ", ".join(f"{d:%A} {d.day} {d:%B}" for d in days) if kind == WEEK else f"{len(days)} days"
+    return (f"Quiet days, with nothing reported: {said}. Say the {kind} had its quiet days, in a line; don't stretch "
+            "the other days' stories over them, and put nothing in them")
+
+
 def _ahead(s: dict, today: date) -> bool:
     """Whether a story's NEXT is still to come tonight: it has one, the story is live, and the day it names (if it
     names one) hasn't gone. The desk doesn't always move a NEXT on once its day is past: the 2026-11-13 rehearsal
@@ -262,7 +279,9 @@ def notes(world: World, kind: str, today: date | None = None) -> tuple[Documenta
     # minutes before the review was made (the 2026-11-13 rehearsal looked ahead from threads hours old).
     questions = [f"{s['title']}: expected next, {s['next']}"[:300] for s in top
                  if _ahead(s, day) and s["first"] < day.isoformat()][:5]
-    research = DocumentaryResearch(timeline=timeline, people=people, details=_details(ps, kind),
+    quiet = _quiet_line(quiet_days(ps, kind, day), kind)
+    research = DocumentaryResearch(timeline=timeline, people=people,
+                                   details=([quiet] if quiet else []) + _details(ps, kind)[:8 - bool(quiet)],
                                    questions=questions)
     mine = {s["thread_id"] for s in top}
     clips: list[dict] = []

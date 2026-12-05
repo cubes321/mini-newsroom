@@ -278,8 +278,42 @@ def _saved_route_path():
     return CONFIG.paths.data / "travelogue" / f"{slug}.json"
 
 
+_MEND = """
+
+THE SAVED ROUTE below was planned ahead and read before it aired, and the map (THE COAST) has changed since: it now
+goes against it here: {wrong}.
+MEND IT: change as little as you can, only what the map needs: a stop's place or `where`, its order in the leg, a
+leg's travel or how it ends. Keep the title, the why, every leg's title, the people met and what they talk about,
+wherever the map allows. Return the whole route.
+
+THE SAVED ROUTE:
+{route}"""
+
+
+def _mend(world: World, route: dict, wrong: list[str]) -> dict | None:
+    """A saved route the map now turns down, mended rather than replaced (the user's choice, 2026-12-05): Lorna
+    Quayle's, read before it aired, was dropped whole on 2026-11-24 for two legs, probably since the eighteen places
+    added to the map on 2026-11-21. One call, checked as a new route is; None if it can't be mended."""
+    system = _SYSTEM.format(host=HOST, about=HOST_ABOUT, legs=LEGS, stops=STOPS)
+    user = (f"BRIEFING\n{world.summary_for_editor()}\n\n{_asked(world)}"
+            + _MEND.format(wrong="; ".join(wrong), route=_route_text(Route.model_validate(
+                {k: route[k] for k in ("title", "why", "legs")}))))
+    try:
+        mended = _ask(system, user)
+        _check(mended, world)
+    except llm.LLMError as e:
+        log.warning("coast road: the saved route couldn't be mended (%s)", str(e)[:300])
+        return None
+    old = route["legs"]
+    kept = sum(a["place"] == b.place and a["meet"] == b.meet for la, lb in zip(old, mended.legs)
+               for a, b in zip(la["stops"], lb.stops))
+    log.info("coast road: the saved route mended for the map: %d of %d stops as they were", kept,
+             sum(len(l["stops"]) for l in old))
+    return mended.model_dump()
+
+
 def _start_series(world: World) -> dict:
-    """The host's route: one saved for the user to read first, or planned now."""
+    """The host's route: one saved for the user to read first (mended if the map now turns it down), or planned now."""
     path = _saved_route_path()
     route = None
     if path.exists():
@@ -287,7 +321,17 @@ def _start_series(world: World) -> dict:
             route = json.loads(path.read_text(encoding="utf-8"))
             Route.model_validate({k: route[k] for k in ("title", "why", "legs")})
             if wrong := route_trouble(route["legs"]):
-                raise ValueError("it goes against the map: " + "; ".join(wrong))
+                log.warning("coast road: the saved route in %s goes against the map (%s); mending it", path,
+                            "; ".join(wrong))
+                mended = _mend(world, route, wrong)
+                if mended is None:
+                    raise ValueError("it goes against the map: " + "; ".join(wrong))
+                route = {**route, **mended}
+                try:                       # beside the saved one, for the user to read what changed
+                    path.with_suffix(".mended.json").write_text(json.dumps(route, indent=1, ensure_ascii=False),
+                                                                encoding="utf-8")
+                except OSError as e:
+                    log.warning("coast road: couldn't keep the mended route: %s", e)
             log.info("coast road: the route saved in %s", path)
         except (ValueError, KeyError) as e:
             log.warning("coast road: the saved route in %s won't do (%s); planning one", path, e)

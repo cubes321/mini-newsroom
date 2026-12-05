@@ -536,10 +536,13 @@ bottom with the date.
   per evening, no new history for someone we know); it still invents small events for new people. Watch the first
   night: "rundown: ... planned", whether items keep to their subject, and whether the theme is overdone.
 - [x] Not doing (the user, 2026-11-07): Port Wexley keeps its own weather. Was: an optional real-weather hook.
-- [ ] **A Channel 8 day leaves the annals empty** (2026-11-25): a day with only Channel 8 on air moves no story, so
+- [x] **A Channel 8 day leaves the annals empty** (2026-11-25): a day with only Channel 8 on air moves no story, so
   2026-11-24's page has none and that Tuesday will be thin in Sunday's *The Week in Port Wexley*. To decide before
   alternating nights feed a Sunday review: a light story-desk tick on such a day, or the review saying the week had
-  quiet days rather than stretching what it has.
+  quiet days rather than stretching what it has. **The user chose the review saying so (2026-12-05), done.**
+  `review.quiet_days` finds the days before tonight with no page, or a page that moved no story. Their names go
+  first in the review's details, with "say the week had its quiet days; don't stretch the others over them". On the
+  real annals this names Tuesday 24 November for the week to 29 November.
 - [ ] **The Coast Road's waits at one stop** (2026-11-26): leg 1 had six waits at the Quay Steps (x1 to x6), and x5
   came back as sentences of x2 and x3 word for word; `_not_again` took every line (slot 132, 2026-11-24). Since
   `61b428b` that is asked again, told why. Watch the next Coast Road for "asking once more" on the waits; if the
@@ -557,11 +560,16 @@ bottom with the date.
   Sybil Marr a step low throughout after the re-ask, so Des's verdicts ("you slip down to step three") are read too,
   a re-ask is told each climber's start, and a step still wrong after it is put right in code (`mend_steps`).
   Watch the next High Water for "put right in code" in the log.
-- [ ] **Two open decisions from the 2026-11-24 night** (HANDOVER, "What went wrong" 3 and 4): whether a saved
+- [x] **Two open decisions from the 2026-11-24 night** (HANDOVER, "What went wrong" 3 and 4): whether a saved
   Coast Road route that the map now turns down (Lorna's, probably since the 18 places added on 2026-11-21) is mended
   rather than replaced; and the Kettle's On booking, where DeepSeek Flash spent 15,601 of its 16,000 tokens on
   reasoning and Sonnet had to book it. Again on 2026-12-04, Tideline's booking: 15,913 of 16,000 on reasoning,
-  failed validation, good on the second ask (45 s, 8,751 reasoning).
+  failed validation, good on the second ask (45 s, 8,751 reasoning). **Decided and done 2026-12-05.**
+  - **Mended.** `travelogue._mend` asks once to change only what the map needs. The mended route is checked, then
+    kept as `<host>.mended.json` beside the saved one. If it can't be mended, a new route is planned. Tried live on
+    Lorna's saved route: no map trouble left, every leg's title kept, and changes only to leg 1's first two stops,
+    leg 3's crossing and three stops' places.
+  - **Flash thinking gets 32,000 tokens for every call** (config.toml).
 - [ ] **Channel 8's shows repeat what they didn't plan** (the 2026-12-04 night, HANDOVER): the creative editor's
   verdicts all point at items past the plan. Tideline (weak) swelled to fifteen items, the heron fishing the lip
   five times, and its booked December sequence never aired; The Slipway's unplanned items invented town facts and
@@ -614,9 +622,16 @@ bottom with the date.
   Two news answers came from stories not yet aired. The news round now gets what was said with each headline,
   and its answers come only from that. A second replay a week on: grounded news; a local round of the clubs.
   See HANDOVER.
-- [ ] **Wits' local round has a small pool** (2026-12-05): the town has two history facts from before the
+- [x] **Wits' local round has a small pool** (2026-12-05): the town has two history facts from before the
   station (1871, 1890), so the local round circles the clubs, landmarks and the calendar. A bank of town lore
-  would be canon: the user's say.
+  would be canon: the user's say. **The user chose a lore bank for approval, and one that grows (2026-12-05).**
+  Done the same day: the seed `newsroom/lore.toml` (40 facts) approved and wired in (`newsroom/lore.py`). Wits'
+  local round and High Water's Harbourmaster's round each draw a nightly handful. The bank grows from documentaries'
+  pre-station background and a weekly pass over the annals. See HANDOVER.
+- [ ] **Watch the lore bank grow** (from 2026-12-05): live tries on a copy kept nothing for most weeks and one fact
+  (the Saltby Wreck home to the Tidewater) for the week to 5 Dec. The first real pass runs on the next station
+  night. Check `uv run python -m newsroom.lore` after it, and drop anything wrong with `--drop N`. If it keeps
+  nothing for weeks, it may need the annals' closed stories or the season's events to read.
 - [ ] **Who Said That is bank filler until a week of guests' own lines is kept** (from 2026-12-05). The user chose
   the filler over a one-off backfill from the cached scripts (2026-12-05). Check the digest's "N of 6" on the next
   real Wits.

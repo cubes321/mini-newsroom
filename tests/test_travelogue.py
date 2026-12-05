@@ -588,15 +588,41 @@ def test_a_route_against_the_map_twice_gives_way_to_the_stand_in(channel, monkey
     assert tv.series(w)["stand_in"]
 
 
-def test_a_saved_route_against_the_map_is_planned_again(channel, monkeypatch, tmp_path):
+def test_a_saved_route_against_the_map_is_mended_not_replaced(channel, monkeypatch, tmp_path):
+    """2026-11-24: Lorna's saved route, read before it aired, was dropped whole for two legs the map then turned down.
+    It is mended (the user's choice, 2026-12-05): asked to change only what the map needs, kept beside the saved one."""
     path = tmp_path / "lorna_quayle.json"
     path.write_text(json.dumps({**_off_the_map().model_dump(), "title": "The Saved One", "stand_in": False}),
                     encoding="utf-8")
     monkeypatch.setattr(tv, "_saved_route_path", lambda: path)
-    _stub(monkeypatch)
+    asked = []
+
+    def reply(schema):
+        return tv.Route.model_validate({**_route().model_dump(), "title": "The Saved One"})
+    monkeypatch.setattr(llm, "complete_json", lambda task, schema, system, user, **kw: asked.append(user) or reply(schema))
     w = _world()
     tv.commission(w)
-    assert tv.series(w)["title"] == "Every Slow Way"
+    assert len(asked) == 1 and "MEND IT: change as little as you can" in asked[0] and "The Saved One" in asked[0]
+    assert tv.series(w)["title"] == "The Saved One"
+    assert json.loads(path.with_suffix(".mended.json").read_text(encoding="utf-8"))["title"] == "The Saved One"
+    saved = json.loads(path.read_text(encoding="utf-8"))                       # the saved one as it was
+    assert saved["legs"][0]["stops"][1]["place"] == "The quay rail above the auction floor"
+
+
+def test_a_saved_route_that_cant_be_mended_is_planned_again(channel, monkeypatch, tmp_path):
+    path = tmp_path / "lorna_quayle.json"
+    path.write_text(json.dumps({**_off_the_map().model_dump(), "title": "The Saved One", "stand_in": False}),
+                    encoding="utf-8")
+    monkeypatch.setattr(tv, "_saved_route_path", lambda: path)
+    asked = []
+
+    def complete_json(task, schema, system, user, **kw):
+        asked.append(user)
+        return _off_the_map() if "MEND IT" in user else _route()          # the mend still goes against the map
+    monkeypatch.setattr(llm, "complete_json", complete_json)
+    w = _world()
+    tv.commission(w)
+    assert "MEND IT" in asked[0] and tv.series(w)["title"] == "Every Slow Way"
 
 
 def test_the_route_is_planned_by_sonnet_not_the_chambers_thinking_model():

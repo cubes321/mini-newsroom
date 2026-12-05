@@ -478,7 +478,7 @@ class WorkerPool:
         documentary is commissioned, finished pieces get a trail and the day's stories a
         community notice now and then, the model writes a new advert now and then, and the
         editor may commission a special."""
-        from . import (adverts, annals, breaking, chamber, continuity, desk, documentary, inquiry, meeting, panel,
+        from . import (adverts, annals, breaking, chamber, continuity, desk, documentary, inquiry, lore, meeting, panel,
                        phonein, prune, review, rundown, senior, special)
 
         try:
@@ -561,6 +561,10 @@ class WorkerPool:
                 return
             if continuity.should_make(self.world, self.buffer):
                 continuity.make(self.world, self.buffer)   # a trail for a finished piece, or a community notice
+                return
+            if lore.due(self.world):
+                lore.grow(self.world)             # once a week: what the week leaves the town's lore, one call
+                world_mod.save(self.world)
                 return
             if adverts.should_make():
                 adverts.make(self.world)

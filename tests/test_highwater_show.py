@@ -493,3 +493,17 @@ def test_one_climber_bold_and_one_cautious_where_the_pool_allows():
         w.last_date = f"2026-11-{day:02d}"
         cs = hs.climbers(w)
         assert cs[0]["bold"] != cs[1]["bold"]
+
+
+def test_the_harbourmasters_round_is_booked_from_the_towns_lore(monkeypatch):
+    """The town's lore (newsroom/lore.py): a draw of its own each night, for the Harbourmaster's round."""
+    from newsroom import lore
+
+    w = _town()
+    seen = _stub(monkeypatch, _booking())
+    hs.commission(w)
+    system, user = seen[0][2], seen[0][3]
+    past = user.split("THE TOWN'S PAST (for the Harbourmaster's round):\n", 1)[1]
+    drawn = lore.draw(w, hs.HARBOUR_LORE, "highwater")
+    assert len(drawn) == hs.HARBOUR_LORE and all(f"  - {x}" in past for x in drawn)
+    assert "THE TOWN'S PAST and the BRIEFING (the answer must be stated there)" in system

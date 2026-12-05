@@ -306,6 +306,9 @@ class World:
     # The nightly documentary: what each one established (its research timeline and sections), so the
     # canon it invents outlives the 400 characters the archive keeps; and the day markers.
     documentaries: list[dict] = field(default_factory=list)
+    # The town's lore as it grows (lore.py): {year, fact, added, source}; the approved seed is newsroom/lore.toml.
+    lore: list[dict] = field(default_factory=list)
+    lore_grown: str = ""                     # the day lore.grow last read a week of the annals
     last_documentary_date: str = ""          # the broadcast day one was last commissioned
     last_documentary_aired: str = ""         # the day one last aired
     last_documentary_hash: str = ""          # the last one to air (its cache key), for the overnight repeat,

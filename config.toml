@@ -243,7 +243,10 @@ base_url = "https://api.deepseek.com"
 api_key_env = "DEEPSEEK_API_KEY"
 model = "deepseek-flash"
 extra_body = { thinking = { type = "enabled" }, reasoning_effort = "high" }
-max_tokens = 16000                 # a desk plan took 6400 (5600 of them reasoning) at about 170/s
+# A desk plan took 6400 (5600 of them reasoning) at about 170/s. 16,000 until 2026-12-05: the Kettle's On's booking
+# (2026-11-24) and Tideline's (2026-12-04) thought through all of it and answered nothing. Only what's used is paid
+# for, and 32,000 at 170/s is about 190 s, inside the timeout (the user's choice, 2026-12-05).
+max_tokens = 32000
 timeout_s = 240
 max_retries = 0
 # A call it fails goes to Sonnet once. Worst case a Flash timeout then a slow Sonnet call holds the

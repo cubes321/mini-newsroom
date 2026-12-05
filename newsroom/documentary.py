@@ -420,13 +420,20 @@ def notes_for_prompt(seg: Segment) -> str:
 def record(world: World, seg: Segment, outline) -> None:
     """What the finished documentary established, kept in the world for later pieces."""
     r = DocumentaryResearch.model_validate(seg.work["research"])
+    from . import lore
+
     world.record_special(outline.title, seg.thread_id, cooldown=False)
-    world.record_documentary({
+    entry = {
         "title": outline.title, "date": world.last_date, "thread_id": seg.thread_id,
         "subject": seg.work.get("subject", "thread"), "standfirst": outline.standfirst,
         "timeline": [t.model_dump() for t in r.timeline],
         "sections": [{"heading": s.heading, "beats": s.beats, "guest": s.guest_name} for s in outline.sections],
-    })
+    }
+    world.record_documentary(entry)
+    try:
+        lore.from_documentary(world, entry)        # the history it established, into the town's lore
+    except Exception:  # noqa: BLE001
+        log.exception("lore: nothing kept from %r", outline.title)
 
 
 # -------------------------------------------------------------------- the slot

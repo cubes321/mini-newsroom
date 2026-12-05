@@ -10,7 +10,7 @@ import pytest
 
 import entertainment
 from entertainment import oche, quiz
-from newsroom import assets, channel as channel_mod, continuity, darts, llm, logo, player, scenes, schedule, world as world_mod, writers
+from newsroom import assets, channel as channel_mod, continuity, darts, llm, logo, lore, player, scenes, schedule, world as world_mod, writers
 from newsroom.models import Segment, SegmentType as T
 
 
@@ -804,12 +804,9 @@ def test_the_local_round_has_the_clubs_and_a_different_draw_of_old_stories_each_
     assert len(olds) == quiz.PAST_STORIES
     w.last_date = "2026-12-11"
     assert [l for l in quiz._past(w) if l.startswith("Old Story")] != olds
-    w.documentaries = [{"date": "2026-11-20", "title": "The Bell", "timeline": [
-        {"date": "1910", "event": "Background: the boathouse bell is first rung for the Ellen Vance."},
-        {"date": "2026-10-30", "event": "Thread t250 opens: the bell is sent for a new pin."}]}]
     past = quiz._past(w)
-    assert "1910: the boathouse bell is first rung for the Ellen Vance." in past
-    assert not any("Thread t250" in l for l in past)
+    drawn = lore.draw(w, quiz.PAST_FACTS, "wits")
+    assert len(drawn) == quiz.PAST_FACTS and all(l in past for l in drawn)
 
 
 def test_the_editor_hears_how_many_who_said_that_lines_were_real():

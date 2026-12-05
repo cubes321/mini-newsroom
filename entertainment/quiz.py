@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta
 
 from pydantic import BaseModel, Field
 
-from newsroom import darts, llm, schedule, sport
+from newsroom import darts, llm, lore, schedule, sport
 
 from . import creative, oche
 from newsroom.config import CONFIG
@@ -55,7 +55,7 @@ HEADLINES = 30
 # Flash thought through its whole 16,000 and replied with nothing in one of four replays of the booking (2026-12-05)
 BOOK_TOKENS = 32000
 PAST_STORIES = 15                      # stories closed before this week, for the local round, a draw each night
-PAST_FACTS = 20                        # and the documentaries' background facts
+PAST_FACTS = 20                        # and facts from the town's lore (newsroom/lore.py), a draw each night
 TOLD_CHARS = 220                       # what was said with each of the week's headlines
 TOKEN = re.compile(r"\{(open|r[1-7]|close|chat[12])\}")
 
@@ -198,8 +198,9 @@ def _week(world: World) -> list[str]:
 
 
 def _past(world: World) -> list[str]:
-    """The town's past for the local round: its founding and landmarks, its clubs, the history the documentaries
-    told, and a draw (seeded on the date) of stories closed before this week. Until 2026-12-05 it was the last
+    """The town's past for the local round: its founding and landmarks, its clubs, a draw of the town's lore (lore.py:
+    the approved seed and what the town has added since), and a draw of stories closed before this week, both seeded
+    on the date. Until 2026-12-05 it was the last
     fifteen stories to close, which were this week's news: the local round asked about councillors' wards and
     the Tides' league place, and the creative editor's "keep to the town's places and past" went unheeded twice."""
     since = (date.fromisoformat(world.last_date) - timedelta(days=7)).isoformat()
@@ -207,17 +208,7 @@ def _past(world: World) -> list[str]:
     rows += [f"{sport.CLUB} are {sport.NICK}; they play at {sport.GROUND}; manager {sport.MANAGER}, captain "
              f"{sport.SQUAD[0][0]}", f"other sport: {sport.OTHER_SPORT}",
              f"the darts league is the {darts.LEAGUE}; its pubs: " + ", ".join(p[0] for p in darts.PUBS)]
-    facts, seen = [], set()
-    for d in world.documentaries:
-        for e in d.get("timeline", []):
-            event = re.sub(r"^(?:background|context|history)\s*:\s*", "", e.get("event", ""), flags=re.I)
-            key = " ".join(re.findall(r"[a-z']+", event.lower())[:6])
-            year = re.match(r"\D*(\d{4})", e.get("date") or "")     # history from before the station's day only:
-            if (event and not e.get("on_record") and key not in seen   # not "2026-10-30: Thread t250 opens"
-                    and year and year.group(1) < d["date"][:4]):
-                seen.add(key)
-                facts.append(f"{e.get('date', '')}: {event[:160]}")
-    rows += facts[-PAST_FACTS:]
+    rows += lore.draw(world, PAST_FACTS, "wits")       # the town's lore (newsroom/lore.py), a draw each night
     done = [t for t in world.threads if t.phase in ("resolving", "closed", "faded") and not t.merged_into
             and (t.updated or "") < since]
     rng = random.Random(f"wits-past-{world.last_date}")

@@ -313,3 +313,17 @@ def test_a_keepsake_is_not_somebody_saying_hello(tmp_paths):
     seg = Segment(slot_id=1, type=SegmentType.call, lines=[hello, point])
     assert documentary._clip_line(seg) is point
     assert documentary._clip_line(Segment(slot_id=1, type=SegmentType.call, lines=[hello])) is hello   # better than none
+
+
+def test_the_weeks_quiet_days_are_named_not_stretched_over():
+    """A day with only Channel 8 on air moves no story (2026-11-24's page has none): the review names the quiet days
+    (the user's choice, 2026-12-05), and a page with pieces but no story is one of them."""
+    today = date(2026, 11, 29)
+    ps = [{"date": f"2026-11-{d}", "stories": [] if d == 24 else [{"thread_id": "t1"}], "pieces": 89}
+          for d in (23, 24, 25, 27, 28)]
+    days = review.quiet_days(ps, review.WEEK, today)
+    assert days == [date(2026, 11, 24), date(2026, 11, 26)]                  # the empty page, and no page at all
+    line = review._quiet_line(days, review.WEEK)
+    assert line.startswith("Quiet days, with nothing reported: Tuesday 24 November, Thursday 26 November.")
+    assert review._quiet_line([], review.WEEK) == ""
+    assert review._quiet_line(days, review.YEAR).startswith("Quiet days, with nothing reported: 2 days.")

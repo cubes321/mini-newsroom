@@ -1,5 +1,49 @@
 # Handover
 
+## Four open decisions taken (2026-12-05)
+
+The user chose all four recommendations.
+
+- **A saved Coast Road route the map turns down is mended, not replaced.**
+  - `travelogue._mend` is one call (the route planner's, Sonnet). It is shown the saved route and the map's
+    complaints, and told to change as little as it can.
+  - The result is checked as a new route is, then kept beside the saved one as `<host>.mended.json` for the user to
+    read. If it can't be mended, a new route is planned as before.
+  - Tried live on Lorna's saved route, which still fails three legs: the mend left no trouble and kept every leg's
+    title and nearly all its people. Leg 1's first two stops swapped so she reaches the ferry last, leg 3 crosses
+    back on the ferry first, and three stops' places moved.
+- **DeepSeek Flash thinking gets 32,000 tokens for every call** (`config.toml`, from 16,000). The per-booking
+  overrides on Wits, The Slipway and Tideline are now no-ops.
+- **The Sunday review names the quiet days.**
+  - `review.quiet_days` gives the days before tonight with no page in the annals, or one that moved no story.
+  - Their names go first in the details, with "Say the week had its quiet days, in a line; don't stretch the other
+    days' stories over them". No extra calls.
+- **A town lore bank, approved and growing** (`newsroom/lore.py`).
+  - **The seed:** `newsroom/lore.toml`, 40 facts that agree with the canon, with nothing about living residents or
+    the station. Approved by the user on 12-05; change it only with their say.
+  - **What the town adds** is kept in the world (`World.lore`, each dated and sourced):
+    - a documentary's timeline entries from before its year that aren't on record, when it is recorded
+      (`documentary.record`);
+    - once a week, a back-office idle pass (`lore.due`/`grow`, one Flash call on the story_desk route) over the
+      week's annals pages, keeping at most 3: a first, a record, a tradition begun, a story's end. `lore_grown`
+      is marked before the call, so a failure waits a week.
+  - **Who draws on it:** Wits' local round (`quiz._past`, 20 a night) and High Water's Harbourmaster's round (12 a
+    night, "THE TOWN'S PAST" in the booking). Each draw is seeded on the date and the programme.
+  - **The command line:** `uv run python -m newsroom.lore [--world PATH]` lists the bank; `--drop N` takes the town's
+    Nth addition out, and is refused while a station holds the town.
+  - **Not kept twice:** a fact is already known if it has a kept fact's first eight words, or 60% of its words in
+    one (40% if of the same year). None of the seed's 40 counts as another. A documentary's entries about itself or
+    the archive ("the documentary's framing dates ...") are skipped, and so is anything from 2026 on
+    (`ON_AIR_YEAR`), so January's documentaries don't make December's news lore. The 16 documentaries made so far
+    add nothing: their background is the founding and the cheese wheel, both in the seed.
+  - **Live tries** (an in-memory copy of the town, the real annals). The first prompt kept 2 a week, including "Ivy
+    Marchetti signed off Bernard Moss's red spinnaker trial" and "2026: In 2026, ...". The prompt now asks "would a
+    pub quiz ask it in 2036?", bars routine sign-offs, trials, inspections, meetings and sales, and the year is cut
+    from the sentence. The weeks to 21 and 24 Nov then kept nothing; the week to 5 Dec kept "The Saltby Wreck came
+    home to the Tidewater in Port Wexley" on one try and nothing on another.
+  - **Tonight:** the real town has no `lore_grown`, so the first station run makes the weekly call at its first
+    idle moment (one Flash call, about 4k in).
+
 ## The film's ad breaks filled to their seconds (2026-12-05)
 
 Quorum's breaks on 12-04 ran 80-95 s of the 120 asked. Dead Reckoning's on 11-24 ran 182-187 s of 240.
@@ -119,7 +163,7 @@ the same. The town has only two history facts from before the station (1871, 189
 circle until it has more.
 
 Open:
-- The local round's small pool. Possibly a bank of town lore, which would be canon and needs the user's say.
+- The local round's small pool: met by the lore bank (12-05, at the top).
 - Who Said That stays bank filler until a week of `line`s is kept. The digest tells the editor how many lines
   were real.
 - Watch the next real Wits.

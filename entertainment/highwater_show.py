@@ -22,7 +22,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
-from newsroom import llm, schedule
+from newsroom import llm, lore, schedule
 from newsroom.config import CONFIG
 from newsroom.models import SegmentType as T
 from newsroom.schedule import Item as I, Show
@@ -42,6 +42,7 @@ HOST, HOST_NAME = "hw_host", "Des Kneebone"
 REST_DAYS = 60                          # a climber doesn't climb again within this
 CHANNEL8_DAYS = 14                      # nor if they were on Channel 8 in another show this lately
 SPARE = 2                               # questions asked for beyond what the played game needs, of each kind
+HARBOUR_LORE = 12                       # facts from the town's lore (newsroom/lore.py) for the Harbourmaster's round
 MOST_ASKED = 30                         # a night needs at most 15 easy and 19 hard (5,000 played games, three turns)
 TOKEN = re.compile(r"\{(open|meet[12]|r[1-4]|hm|chat[12]|sofar|spring|close)\}")
 
@@ -109,8 +110,8 @@ tide. Book:
 Check every answer: it must be right beyond argument, as asked. "The longest river in the British Isles" is the
 Shannon, not the Severn (2026-11-20, marked right on air): ask about Great Britain, or don't ask it.
 - harbour: {harbour} quick-fire questions about PORT WEXLEY itself, for the Harbourmaster's round, ONLY from facts in
-  the BRIEFING (the answer must be stated there): its places, clubs, people, landmarks and doings. Short, a word or two
-  to answer.
+  THE TOWN'S PAST and the BRIEFING (the answer must be stated there): its history, places, clubs, landmarks and
+  traditions; THE TOWN'S PAST first. Short, a word or two to answer.
 Each with its answer and one plausible wrong answer someone would give with confidence. Short, as Des would ask them
 aloud; no multiple choice; nothing about living people's private lives, no politics, nothing after 2020; none from
 RECENT SHOWS again; none giving away another's answer; never say where a fact came from. Vary the shapes as well as
@@ -233,6 +234,8 @@ def commission(world: World) -> dict:
             f"{cs[1]['name']}, {cs[1]['role']}.\nTHEIR RECORD (what the town already knows of them):\n"
             + "\n".join(f"  - {c['name']}: {_record_of(world, c['name'])}" for c in cs)
             + "\n\nTHE DONORS, in order: " + "; ".join(ds)
+            + "\n\nTHE TOWN'S PAST (for the Harbourmaster's round):\n"
+            + "\n".join(f"  - {x}" for x in lore.draw(world, HARBOUR_LORE, "highwater"))
             + ("\n\nRECENT SHOWS (don't ask these again):\n" + "\n".join(f"  - {q}" for q in recent) if recent else "")
             + creative.for_planner(world, SHOW))
     system = (_SYSTEM.replace("{paddle}", str(need[hw.PADDLE] + SPARE)).replace("{swim}", str(need[hw.SWIM] + SPARE))

@@ -1,0 +1,169 @@
+# Port Wexley's lore: the town's past, for the programmes to draw on (Wexley Wits' local round first).
+#
+# Approved by the user on 2026-12-05, and canon from then: change it only with their say. Written to agree with what
+# the town already holds (the charter of 14 March 1871, Harrow Street market's cheese wheel of 1890, the Ellen Vance in
+# 1910, the cannery's last shift on 25 September 1981, the calendar's traditions, the map's places). Nothing about a
+# living resident, the station's own history (that waits on The History of Wexley TV), a real organisation or person.
+#
+# The seed is this file; the town's own additions as it goes are kept in the world (the bank grows: the user,
+# 2026-12-05). One fact a line, with the year it belongs to ("" for a standing fact).
+
+[[lore]]
+year = "1871"
+fact = "Port Wexley got its charter on 14 March 1871; the charter itself hangs in a glass case in the Town Hall's entrance hall."
+
+[[lore]]
+year = "1871"
+fact = "The first pilchards were salted on the harbour the summer the town was founded, in a shed where the old cannery now stands."
+
+[[lore]]
+year = "1874"
+fact = "The Town Hall was finished in 1874, three years late, because the granite for its steps came round from Polgrey by cart."
+
+[[lore]]
+year = "1874"
+fact = "The Town Hall clock has run slow since the day it was first wound; the clockmaker's bill was never paid in full."
+
+[[lore]]
+year = "1879"
+fact = "The Greymouth lighthouse was first lit on New Year's Eve 1879, with paraffin, and went electric in 1952."
+
+[[lore]]
+year = "1883"
+fact = "The foot ferry from the Quay Steps to the Saltby slip has run since 1883; the first ferryman charged a penny, or a fish."
+
+[[lore]]
+year = "1886"
+fact = "The cannery's tall chimney went up in 1886 and was a mark for the fishing boats coming home until it was taken down in 1983."
+
+[[lore]]
+year = "1890"
+fact = "Harrow Street market began in 1890 with eleven stalls; the cheese wheel was rolled down Harrow Street to open it, and still is on Market Day."
+
+[[lore]]
+year = "1894"
+fact = "Wexley Rowing Club was founded in 1894 by the pilot gig crews, and its oldest gig, the Constant, still races."
+
+[[lore]]
+year = "1898"
+fact = "The lifeboat station opened on the harbour in 1898; its first boat, the Mary Treloar, was pulled by ten oars."
+
+[[lore]]
+year = "1902"
+fact = "The bandstand on the seafront was put up in the summer of 1902, and blew down and was put back in 1954."
+
+[[lore]]
+year = "1905"
+fact = "The fish market hall on the quay was built in 1905, with a roof of Welsh slate and a weathervane shaped like a herring."
+
+[[lore]]
+year = "1910"
+fact = "On 9 December 1910 the lifeboat brought 22 people off the barque Ellen Vance on the Kessick rocks; it is the Mariner's Gale the town remembers."
+
+[[lore]]
+year = "1910"
+fact = "The Ellen Vance was carrying timber from the Baltic; her figurehead, a woman holding a lantern, washed up at Saltby in the spring."
+
+[[lore]]
+year = "1912"
+fact = "Polgrey Bridge was opened in 1912; until then the only way across the Grey without the ferry was a day's walk inland."
+
+[[lore]]
+year = "1919"
+fact = "The war memorial on the seafront carries forty-one names from the First World War, eleven of them from the cannery."
+
+[[lore]]
+year = "1923"
+fact = "Tidewater Town Football Club was founded in 1923 by the cannery's workers, who called the team the Tides after the shift times."
+
+[[lore]]
+year = "1927"
+fact = "Port Wexley Rugby Club were first called the Wreckers by a Greymouth newspaper after a muddy 3-0 win in 1927, and kept the name."
+
+[[lore]]
+year = "1931"
+fact = "The Herring Supper began in 1931, a hard year, when the fishing families shared the first catch of the season in the fish market hall."
+
+[[lore]]
+year = "1937"
+fact = "A fin whale stranded on the harbour beach in March 1937; its jawbone stood as an arch on the Salting until the gale of 1962."
+
+[[lore]]
+year = "1938"
+fact = "Tidewater Stadium was built in 1938 on the old rope walk; the Tides had played on the Quarry Field until then."
+
+[[lore]]
+year = "1947"
+fact = "In the hard winter of 1947 the harbour froze at its edges for nine days, and the ferry ran on a rope across the Grey."
+
+[[lore]]
+year = "1950"
+fact = "The Pancake Race down Harrow Street began in 1950, when the baker's boy raced the butcher's boy for a bet of a shilling."
+
+[[lore]]
+year = "1953"
+fact = "The cannery at its busiest, in 1953, had three hundred and twelve people on its books, most of them women on the packing line."
+
+[[lore]]
+year = "1953"
+fact = "The cannery girls wore green headscarves on the packing line, and the colour is still the cannery walk's lantern ribbon."
+
+[[lore]]
+year = "1956"
+fact = "The Crabbing Championship began in 1956 with six children and a bucket; the rule that every crab goes back is from the first year."
+
+[[lore]]
+year = "1958"
+fact = "The Ferry Oar, the Ferry Oar race's trophy, is a real oar from the first ferry boat, painted with every winning crew since 1958."
+
+[[lore]]
+year = "1962"
+fact = "The gale of 1962 took the end off the harbour wall and the whalebone arch off the Salting on the same night."
+
+[[lore]]
+year = "1966"
+fact = "The Blessing of the Fleet came back in 1966 after thirty years without it, at the asking of the fishing families."
+
+[[lore]]
+year = "1971"
+fact = "For the town's centenary in 1971 the whole of Harrow Street sat down to one long tea, and the photograph hangs in the Cannery Tap."
+
+[[lore]]
+year = "1972"
+fact = "The Halloween Cannery Walk began as a dare in 1972, the year after the night watchman said he saw the shift bell swing on its own."
+
+[[lore]]
+year = "1977"
+fact = "The Regatta's fireworks off the harbour wall began in 1977; before that Regatta Saturday ended with a tug-of-war across the quay."
+
+[[lore]]
+year = "1981"
+fact = "The cannery closed on 25 September 1981; the last tin off the line was kept, unopened, by the shift that packed it."
+
+[[lore]]
+year = "1984"
+fact = "The Saltby Show's tug-of-war against Port Wexley has been won by Saltby more often than not since records were kept in 1984."
+
+[[lore]]
+year = "1990"
+fact = "Greymouth Academy opened in 1990, when Port Wexley's secondary school and Greymouth's were put together."
+
+[[lore]]
+year = "1999"
+fact = "The Harbour of Lights began in 1999, when three skippers strung their boats with lights for the millennium and the rest followed."
+
+[[lore]]
+year = ""
+fact = "The Quay Steps have thirty-nine steps from the top to the waterline at low tide; at high water you can count about twelve."
+
+[[lore]]
+year = ""
+fact = "The Grey is the river that runs out between Port Wexley and Saltby; the foot ferry crosses at its mouth."
+
+[[lore]]
+year = ""
+fact = "The Salting is the low ground at the town end of the estuary, where the bonfire is on Bonfire Night and the lifeboat tin goes round."
+
+[[lore]]
+year = ""
+fact = "Kessick Bay, round the point from the harbour, is where the seals haul out, and the rocks off it are why the lighthouse is there."
