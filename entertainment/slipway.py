@@ -332,10 +332,11 @@ def _recent(world: World) -> list[dict]:
     return [k for k in world.slipways if since <= k.get("date", "") < world.last_date]
 
 
-def _people(world: World) -> list:
-    """Young residents the town knows, the most seen first: the feature guest may be one."""
+def _people(world: World, busy=()) -> list:
+    """Young residents the town knows, the most seen first, none `busy` on Channel 7 (creative.busy): the feature
+    guest may be one."""
     return sorted((p for p in world.people if p.kind in ("resident", "worthy") and p.age == "young"
-                   and not _teen(p.role)), key=lambda p: -p.appearances)[:30]
+                   and not _teen(p.role) and p.name not in busy), key=lambda p: -p.appearances)[:30]
 
 
 def _teen(role: str | None) -> bool:
@@ -354,8 +355,10 @@ def commission(world: World) -> dict:
     recent = _recent(world)
     day = date.fromisoformat(world.last_date)
     today = f"{day:%A} {day.day} {day:%B}"
+    busy = creative.busy(world)
     user = (f"BRIEFING\n{world.summary_for_editor()}\n\nPEOPLE (young residents):\n"
-            + "\n".join(f"  - {p.name}, {p.role}" for p in _people(world))
+            + "\n".join(f"  - {p.name}, {p.role}" for p in _people(world, busy))
+            + creative.busy_line(busy)
             + f"\n\nLAST TIME'S CHALLENGE: {last_challenge(world)}"
             + ("\n\nRECENT SHOWS (none of these again):\n" + "\n".join(
                 f"  - the feature {k['feature']['name']}; how to {k['howto']['what']}; Academy Corner "

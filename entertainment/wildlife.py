@@ -236,9 +236,10 @@ def _met_lately(world: World, today: date) -> set[str]:
             if 0 <= (today - date.fromisoformat(ep["date"])).days < CONTRIBUTOR_REST_DAYS for m in ep["meets"]}
 
 
-def _people(world: World, today: date) -> list:
-    """Residents with something to say about the coast's wildlife, the most seen first, not met lately."""
-    lately = _met_lately(world, today)
+def _people(world: World, today: date, busy=()) -> list:
+    """Residents with something to say about the coast's wildlife, the most seen first, not met lately, and none
+    `busy` on Channel 7 (creative.busy)."""
+    lately = _met_lately(world, today) | {n.lower() for n in busy}
 
     def tier(p) -> int:
         said = " ".join(m.get("said", "") for m in p.memories)
@@ -283,7 +284,8 @@ def commission(world: World) -> dict:
     lead, near = pick(world, today)
     n = count_for(lead, today)
     season = seasons.in_season(today.month)
-    people = _people(world, today)
+    busy = creative.busy(world)
+    people = _people(world, today, busy)
     near_at = SEQUENCES - 1                               # the neighbour's sequence: the third of four
     started = time.monotonic()
     # What the planner is asked, apart from the town's briefing: the creative editor reads this much of it too.
@@ -294,7 +296,7 @@ def commission(world: World) -> dict:
                 "\n\nTHE NEIGHBOUR: none tonight; every sequence is about THE SIGHT.")
              + "\n\nTHE SEASON (what is about this month):\n" + "\n".join(f"  - {s.what}" for s in season)
              + "\n\nPEOPLE:\n" + ("\n".join(f"  - {p.name}, {p.role}{_said(p)}" for p in people) or "  (nobody yet)")
-             + _earlier(world, lead) + creative.for_planner(world, SHOW))
+             + creative.busy_line(busy) + _earlier(world, lead) + creative.for_planner(world, SHOW))
     user = f"BRIEFING\n{world.summary_for_editor()}\n\n{asked}\n\nToday is {today:%A %d %B}."
     system = _SYSTEM.format(seq=SEQUENCES, near=near_at, meets=MEETS, backups=BACKUPS)
 

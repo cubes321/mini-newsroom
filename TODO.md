@@ -637,10 +637,20 @@ bottom with the date.
   - No two questions in a night share a shape.
 
   The skipped question was the asked-again path, which already worked.
-- [ ] **The Kettle's booking clashed with Channel 7's stories** (2026-12-04): Dev Ramachandran, the cook, is in
+- [x] **The Kettle's booking clashed with Channel 7's stories** (2026-12-04): Dev Ramachandran, the cook, is in
   three of Channel 7's threads (the winter market, the mayor's loaf, the smoked-chip offcuts). The editors' meeting
   caught it after the booking and kept him off Channel 8 for two weeks. Should a Channel 8 booking see Channel 7's
-  people first?
+  people first? **Yes, done 2026-12-05.** The Kettle's PEOPLE was its forty most-seen residents, which is Channel
+  7's busiest. `creative.busy` now lists everyone in Channel 7's open stories or booked on it tonight, plus whoever
+  a meeting of the last week asked to keep off Channel 8 (`meeting.kept_off`, read from the actions' words).
+  - The Kettle, The Slipway and Tideline leave them out of PEOPLE and name them, without reasons.
+  - A Kettle booking of one is asked once more, then the stand-in takes over.
+  - The Coast Road leaves them out of PEOPLE only, since a route runs for weeks.
+  - High Water's draw leaves them out unless that leaves fewer than two.
+
+  On the real town, 65 people are busy, 22 of them from the Kettle's top 40. A live booking chose a pub cook and
+  a harbour-office tide reader. Left alone: Wits' teams (the darts pubs' fixed regulars) and saved Coast Road
+  routes, which keep whom they meet.
 - [ ] **The film's ad breaks ran short** (2026-12-04): Quorum's three breaks were 95, 80 and 94 s, where the 11-24
   film's were 182-187 s (180 asked). Probably the adverts the pool had to choose from; check before it matters.
 - [ ] **Watch the 2026-12-04 recordings** (`E:\recordings\2026-12-04 *.mp4`): High Water's round 3 (about 9 min into

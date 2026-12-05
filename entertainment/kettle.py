@@ -408,10 +408,17 @@ def _recent(world: World) -> list[dict]:
     return [k for k in world.kettles if since <= k.get("date", "") < world.last_date]
 
 
-def _people(world: World) -> list:
-    """Residents and worthies the town knows, the most seen first: the cook and the sofa guest may be one."""
-    return sorted((p for p in world.people if p.kind in ("resident", "worthy")),
+def _people(world: World, busy=()) -> list:
+    """Residents and worthies the town knows, the most seen first, none of them `busy` on Channel 7
+    (creative.busy): the cook and the sofa guest may be one."""
+    return sorted((p for p in world.people if p.kind in ("resident", "worthy") and p.name not in busy),
                   key=lambda p: -p.appearances)[:40]
+
+
+def _clash(b: KettleBooking, busy) -> list[str]:
+    """The booked cook and sofa guest who are busy on Channel 7."""
+    low = {n.lower() for n in busy}
+    return [n for n in (b.dish.cook, b.sofa.name) if n.strip().lower() in low]
 
 
 def commission(world: World) -> dict:
@@ -421,17 +428,27 @@ def commission(world: World) -> dict:
     month = date.fromisoformat(world.last_date).strftime("%B")
     day = date.fromisoformat(world.last_date)
     today = f"{day:%A} {day.day} {month}"           # a notice said "missing since Monday 16 November" on the 14th
+    busy = creative.busy(world)
     user = (f"BRIEFING\n{world.summary_for_editor()}\n\nPEOPLE:\n"
-            + "\n".join(f"  - {p.name}, {p.role}" for p in _people(world))
+            + "\n".join(f"  - {p.name}, {p.role}" for p in _people(world, busy))
+            + creative.busy_line(busy)
             + f"\n\nTHE EXPERT tonight: {ex['name']}, {ex['role']} ({ex['topic']})."
             + ("\n\nRECENT SHOWS (none of these again):\n" + "\n".join(
                 f"  - {k['dish']['dish']} by {k['dish']['cook']}; on the sofa {k['sofa']['name']}; the phones: "
                 f"{k['question']}" for k in recent) if recent else "")
             + creative.for_planner(world, SHOW))
+    system = _SYSTEM.replace("{month}", month).replace("{today}", today).replace("{calls}", str(CALLS_ASKED))
     try:
-        b = llm.complete_json(TASK, KettleBooking,
-                              _SYSTEM.replace("{month}", month).replace("{today}", today)
-                              .replace("{calls}", str(CALLS_ASKED)), user)
+        b = llm.complete_json(TASK, KettleBooking, system, user)
+        if b and (clash := _clash(b, busy)):          # asked once more, told who; still busy, the stand-in
+            log.info("kettle: booked %s, busy on Channel 7 (%s); asking once more", ", ".join(clash),
+                     "; ".join(busy[n] if n in busy else "busy" for n in clash))
+            b = llm.complete_json(TASK, KettleBooking, system, user + (
+                f"\n\nNOT {' OR '.join(clash).upper()}: busy on Channel 7 tonight. Book someone else, from PEOPLE or "
+                "a new resident."))
+            if b and (clash := _clash(b, busy)):
+                log.warning("kettle: booked %s again, busy on Channel 7; the stand-in takes tonight", ", ".join(clash))
+                b = None
     except llm.LLMError as e:
         log.warning("kettle: no booking (%s); the stand-in takes tonight", e)
         b = None

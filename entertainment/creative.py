@@ -495,6 +495,35 @@ def _apply(world: World, e: Entry, day: str, r: Review, words: bool) -> None:
 
 # ------------------------------------------------------------------ into the planners' prompts
 
+def busy(world: World) -> dict[str, str]:
+    """Who a Channel 8 booking leaves alone, each with why (for the log, never a prompt: what is in a prompt gets
+    used): everyone in Channel 7's open stories (the board and the pool) or booked on it tonight, and whoever the
+    editors' meetings of the last week asked to keep off Channel 8. On 2026-12-04 the Kettle's On booked Dev
+    Ramachandran, the cook, out of its forty most-seen residents while he was in three of Channel 7's stories; the
+    meeting asked for him off Channel 8 after the booking. {} if it can't be worked out: a booking goes on without."""
+    try:
+        from newsroom import meeting
+
+        out = dict(meeting.news_people(world))
+        for t in world.open_threads():
+            for pid in t.people:
+                if p := world.person(pid):
+                    out.setdefault(p.name, f"in Channel 7's news ({t.id})")
+        for name, why in meeting.kept_off(world, SEAT).items():
+            out.setdefault(name, why)
+        return out
+    except Exception:  # noqa: BLE001
+        log.exception("creative editor: no list of Channel 7's busy people")
+        return {}
+
+
+def busy_line(names) -> str:
+    """The busy people's names for a planner's prompt (not why), "" for none."""
+    names = sorted(names)
+    return ("\n\nBUSY ON CHANNEL 7 (never book any of them tonight, in any part, nor bring them in):\n  "
+            + ", ".join(names)) if names else ""
+
+
 def for_planner(world: World, show_id: str, *, series: bool = False) -> str:
     """The editor's standing word to a planner, to end its prompt with: "" if there is none. `series` is the long
     plan's (an arc, a route). Never for a live writer: what is in every item's prompt is said in every item."""

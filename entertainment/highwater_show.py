@@ -174,6 +174,12 @@ def climbers(world: World) -> list[dict]:
     out = _lately_on_channel8(world)
     pool = sorted((p for p in world.people if p.kind == "resident" and not world_mod.is_teen(p.role)
                    and p.name not in out and p.role and p.role != "resident"), key=lambda p: p.name)
+    busy = creative.busy(world)                   # nobody busy on Channel 7, unless that leaves fewer than two
+    free = [p for p in pool if p.name not in busy]
+    if len(free) >= 2:
+        pool = free
+    else:
+        log.warning("highwater: %d climbers not busy on Channel 7; the draw is from all %d", len(free), len(pool))
     rng = random.Random(f"highwater-{world.last_date}")
     # One bold and one cautious where the pool allows: two bold climbers on 2026-12-04 swam every turn, every question
     # was hard, and the creative editor wanted the two temperaments to clash.

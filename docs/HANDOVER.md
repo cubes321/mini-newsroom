@@ -1,5 +1,33 @@
 # Handover
 
+## Channel 8 books nobody busy on Channel 7 (2026-12-05)
+
+On 12-04 the Kettle's On booked Dev Ramachandran as its cook while he was in three of Channel 7's stories. The
+editors' meeting asked for him off Channel 8 only after the booking. The Kettle's PEOPLE was its forty most-seen
+residents, which is Channel 7's busiest.
+
+**The busy list.** `creative.busy(world)` gives each name with a reason, and the reason goes to the log only. It
+covers:
+- the people in Channel 7's open stories, both the board and the pool;
+- whoever is booked on Channel 7 tonight (`meeting.news_people`, what the senior editor brings to the meeting);
+- whoever a meeting in the last week asked to keep off Channel 8 (`meeting.kept_off`). This is read from the
+  actions' words ("Keep … off", "Book … on no Channel 8 programme", "Not … on the sofa"), so "Promise no figures
+  for …" doesn't count.
+
+On an error it returns `{}` and the booking goes on.
+
+**Where it applies:**
+- The Kettle, The Slipway and Tideline leave the busy out of PEOPLE, and name them (no reasons) as BUSY ON
+  CHANNEL 7.
+- A Kettle booking of a busy cook or sofa guest is asked once more with the name, then the stand-in takes over.
+- The Coast Road leaves them out of PEOPLE only, since a route runs for weeks.
+- High Water's draw leaves them out, falling back to everyone (logged) if that leaves fewer than two.
+- Wits' teams are the darts pubs' fixed regulars and are left alone. Saved Coast Road routes keep whom they meet.
+
+**On a copy of the real town:** 65 people are busy, and 22 of them came out of the Kettle's top 40 (Dev, Brenda
+Fisk, Dolores Finch, Marjorie Pell …). Two cooks were still on the list. One live booking chose Bridie Kellaway,
+who cooks at the Crown at Saltby, with Oscar Lindqvist, a harbour-office tide reader, on the sofa. Neither is busy.
+
 ## High Water's prizes and climbers (2026-12-05): the game was right, the briefs didn't say why
 
 The creative editor's 12-04 remarks said the tide narration "contradicted the game": Sybil "washed off step five" and

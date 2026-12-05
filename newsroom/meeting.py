@@ -378,6 +378,38 @@ def actions(world: World, to: str) -> tuple[str, list[tuple[str, str]]]:
     return m["date"], [(a.get("about") or "", a["what"]) for a in m["minutes"]["actions"] if a["to"] == to]
 
 
+KEPT_OFF_DAYS = 7                  # a meeting's "keep them off" is read for a week, however long it said
+# "Keep Helen Strand and Brenda Fisk off all light programmes", "Book Dev Ramachandran on no Channel 8 programme":
+# "Not Ivy Marchetti on the sofa this week"; not "Promise no figures or decisions for Bea Kowalczyk", which is about
+# what's said, not who's booked.
+_KEEP_OFF = re.compile(r"^\s*not\b|\bkeep\b.*\boff\b|\bbook\b.*\bon no\b|\bnot? (?:on|book\w*) (?:any )?channel \d\b", re.I)
+
+
+def kept_off(world: World, to: str) -> dict[str, str]:
+    """The people the meetings of the last KEPT_OFF_DAYS asked seat `to` to keep off its programmes, each with the
+    meeting's date. Read from the actions' words: a programme booked before the meeting that asked it (as the
+    Kettle's On booked Dev Ramachandran on 2026-12-04) can only be kept to it the next time."""
+    since = (date.fromisoformat(world.last_date) - timedelta(days=KEPT_OFF_DAYS)).isoformat()
+    out: dict[str, str] = {}
+    for m in world.meetings:
+        if not m.get("minutes") or not since <= m["date"] <= world.last_date:
+            continue
+        for a in m["minutes"]["actions"]:
+            if a["to"] != to or not _KEEP_OFF.search(a["what"]):
+                continue
+            said = a["what"].lower()
+            for p in world.people:
+                if p.name and p.name.lower() in said:
+                    out.setdefault(p.name, f"kept off by the editors' meeting of {m['date']}")
+    return out
+
+
+def news_people(world: World) -> dict[str, str]:
+    """Who is in Channel 7's news (on the board) or booked on it tonight, each with why: what the senior editor
+    brings to the meeting, and what a Channel 8 booking leaves alone (entertainment/creative.busy)."""
+    return _news_people(world)
+
+
 def canon(world: World) -> list[str]:
     m = latest(world)
     return list(m["minutes"]["canon"]) if m else []

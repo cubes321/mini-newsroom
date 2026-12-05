@@ -195,9 +195,13 @@ town or landmark. No real organisations or people. Return ONLY JSON.
 
 
 def _people(world: World) -> list:
-    """Residents the town knows, the most seen first, to meet along the way."""
+    """Residents the town knows, the most seen first, to meet along the way: none busy on Channel 7 as the route is
+    planned (creative.busy). A route runs for weeks, so the busy aren't named to the planner as tonight's; a saved
+    route keeps whom it meets."""
+    busy = creative.busy(world)
     return sorted((p for p in world.people if p.kind in ("resident", "worthy") and p.name != HOST
-                   and all(w[:1].isupper() for w in p.name.split())), key=lambda p: -p.appearances)[:50]
+                   and p.name not in busy and all(w[:1].isupper() for w in p.name.split())),
+                  key=lambda p: -p.appearances)[:50]
 
 
 def _check(route: Route, world: World) -> None:
