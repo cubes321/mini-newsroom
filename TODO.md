@@ -553,11 +553,38 @@ bottom with the date.
   mended than the round asked again); High Water had two wrong steps (round 2 "on step seven" when Doris started on
   five, round 4 "twelve" for eleven) and no false ones, now asked once more and then let stand, logged
   (`highwater_show.step_slips`: before a climber's question the step the turn starts from, after it where it left
-  them). Not yet replayed with the model.
+  them). Not yet replayed with the model. 2026-12-05 (b843727, 411eeee): round 3 of the 12-04 night aired with
+  Sybil Marr a step low throughout after the re-ask, so Des's verdicts ("you slip down to step three") are read too,
+  a re-ask is told each climber's start, and a step still wrong after it is put right in code (`mend_steps`).
+  Watch the next High Water for "put right in code" in the log.
 - [ ] **Two open decisions from the 2026-11-24 night** (HANDOVER, "What went wrong" 3 and 4): whether a saved
   Coast Road route that the map now turns down (Lorna's, probably since the 18 places added on 2026-11-21) is mended
   rather than replaced; and the Kettle's On booking, where DeepSeek Flash spent 15,601 of its 16,000 tokens on
-  reasoning and Sonnet had to book it.
+  reasoning and Sonnet had to book it. Again on 2026-12-04, Tideline's booking: 15,913 of 16,000 on reasoning,
+  failed validation, good on the second ask (45 s, 8,751 reasoning).
+- [ ] **Channel 8's shows repeat what they didn't plan** (the 2026-12-04 night, HANDOVER): the creative editor's
+  verdicts all point at items past the plan. Tideline (weak) swelled to fifteen items, the heron fishing the lip
+  five times, and its booked December sequence never aired; The Slipway's unplanned items invented town facts and
+  brought back the paper boat and the sourdough; Marina Row's brought back the banned quiet-pub weather chat and the
+  photograph box. No Channel 8 show sets `Show.remembers` (the Christmas fix, 5b3dd7c); they have only the "SO FAR
+  TONIGHT" titles. Look at why the orders run past their plans (items short of their targets?) and whether
+  `remembers`, or a loop of open subjects, fits each show. A scratch Channel 8 evening would show it.
+- [ ] **Wexley Wits ignores the creative editor's notes** (2026-12-04, "weak"): "the plan ignored most of last
+  week's notes a second time": the week's news questions still vague, Who Said That still summaries rather than
+  sayings, pub-card general knowledge, no tiebreak booked. Check the notes reach Wits' planner and how its prompt
+  weighs them.
+- [ ] **High Water beyond the steps** (the creative editor, 2026-12-04, "fair"): the tide narration lost track of
+  prizes as well as steps, both climbers' histories drifted within the half hour "as they did last time", and the
+  questions repeated a shape ("longest river in…" twice). Prizes in hand and made fast are in the game, like the
+  steps: a check could hold them too. The round's first ask also skipped a question outright.
+- [ ] **The Kettle's booking clashed with Channel 7's stories** (2026-12-04): Dev Ramachandran, the cook, is in
+  three of Channel 7's threads (the winter market, the mayor's loaf, the smoked-chip offcuts). The editors' meeting
+  caught it after the booking and kept him off Channel 8 for two weeks. Should a Channel 8 booking see Channel 7's
+  people first?
+- [ ] **The film's ad breaks ran short** (2026-12-04): Quorum's three breaks were 95, 80 and 94 s, where the 11-24
+  film's were 182-187 s (180 asked). Probably the adverts the pool had to choose from; check before it matters.
+- [ ] **Watch the 2026-12-04 recordings** (`E:\recordings\2026-12-04 *.mp4`): High Water's round 3 (about 9 min into
+  its file) to hear how the wrong steps played; Quorum, its first time on air; Tideline for the repeats.
 
 ## Engineering
 
