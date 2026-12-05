@@ -411,3 +411,72 @@ def test_making_fast_over_a_smaller_prize_says_the_swap():
     said = hs._turn(k, t, 5, before=4)
     assert "banks the step-8 prize, a fish supper from Gull's Rest, IN PLACE OF the step-4 prize, a mixer tap" in said
     assert "IN PLACE OF" not in hs._turn(k, t, 5, before=0)
+
+
+_PRIZES_1204 = {"4": {"business": "Loveday Carpets and Floors", "prize": "a fireside rug"},
+                "8": {"business": "Kit's Coffee Stall", "prize": "coffee and a bun every morning for a fortnight"},
+                "11": {"business": "Ramachandran's Bakery", "prize": "a celebration cake"}}
+
+
+def test_a_slip_below_a_prize_in_hand_says_it_is_let_go():
+    """2026-12-04: Sylvie Penrose held the step-11 cake, slipped to step 10 and took home the step-8 prize. The game was
+    right; Des was never told the slip let the cake go, and the creative editor heard the game go wrong."""
+    k = {"prizes": _PRIZES_1204}
+    t = {"who": "Sylvie Penrose", "choice": hw.SWIM, "right": False, "from": 11, "to": 10, "banked": 0, "in_hand": 8,
+         "question": {"q": "Which river?", "a": "the Shannon", "wrong": "the Liffey"}}
+    said = hs._turn(k, t, 6, held=11)
+    assert "Slipping below step 11, they LET GO of the step-11 prize, a celebration cake" in said
+    assert "in hand now: the step-8 prize, coffee and a bun" in said
+    kept = dict(t, **{"from": 9, "to": 8})                     # 9 to 8 keeps the step-8 prize
+    assert "LET GO" not in hs._turn(k, kept, 6, held=8)
+
+
+def test_a_round_brief_carries_what_each_climber_held_into_the_slips(monkeypatch):
+    w = _town()
+    _stub(monkeypatch, _booking())
+    k = hs.commission(w)
+    for n, r in enumerate(k["game"]["rounds"]):                # wherever the played game drops a prize, it is said
+        held = {a["who"]: a["in_hand"] for a in k["game"]["rounds"][n - 1]["after"]} if n else {}
+        drops = 0
+        for t in r["turns"]:
+            drops += t["right"] is False and t["in_hand"] < held.get(t["who"], 0)
+            held[t["who"]] = t["in_hand"]
+        assert hs._round(k, n).count("they LET GO of") == drops
+
+
+def test_washed_off_onto_a_higher_step_says_why():
+    """2026-12-04: "washed clean off step five ... start again on step eight" read as the game contradicting itself."""
+    k = {"prizes": _PRIZES_1204, "game": {"rounds": [{
+        "turns": [], "roll": 2, "tide": 7, "after": [],
+        "washed": [{"who": "Sybil Marr", "ring": False, "lost": 4, "kept": 0, "from": 5, "to": 8}]}]}}
+    said = hs._round(k, 0)
+    assert "The water now covers every step up to 7, so they climb out onto step 8, the first dry step, higher than " \
+           "they were: the wave carried them, but it took the step-4 prize, a fireside rug" in said
+
+
+def test_each_climber_has_a_booked_fact_sheet_every_item_keeps_to(monkeypatch):
+    """2026-12-04: Sybil Marr's twenty years hiring ladders became eleven in the chat before the spring tide."""
+    w = _town()
+    cs = hs.climbers(w)
+    w.remember_guest(cs[0]["name"], "Coastwide", "Talked about the new crab pots.", None)
+    b = _booking()
+    b.climbers = [hs.Sheet(name=cs[0]["name"], facts=["twenty years in the job", "known for her crab pots"]),
+                  hs.Sheet(name=cs[1]["name"].upper(), facts=["came back to town in 2019", "climbing for a bet"])]
+    seen = _stub(monkeypatch, b)
+    k = hs.commission(w)
+    assert f"{cs[0]['name']}: {cs[0]['role']}; on Coastwide, {w.last_date}: Talked about the new crab pots." in seen[0][3]
+    assert k["facts"] == {cs[0]["name"]: ["twenty years in the job", "known for her crab pots"],
+                          cs[1]["name"]: ["came back to town in 2019", "climbing for a bet"]}
+    assert "twenty years in the job; known for her crab pots" in hs._meet(k, 0)
+    assert "THEIR FACTS, fixed for the whole show" in hs.for_prompt(w) and "climbing for a bet" in hs.for_prompt(w)
+
+
+def test_one_climber_bold_and_one_cautious_where_the_pool_allows():
+    w = _town()
+    for name, role in (("Tom Kitto", "harbour pilot"), ("Rose Jago", "florist, Fore Street"),
+                       ("Ann Pike", "chandler"), ("Ned Bray", "net mender")):
+        w.ensure_person(name, role, "resident")
+    for day in range(1, 29):
+        w.last_date = f"2026-11-{day:02d}"
+        cs = hs.climbers(w)
+        assert cs[0]["bold"] != cs[1]["bold"]

@@ -620,10 +620,23 @@ bottom with the date.
 - [ ] **Who Said That is bank filler until a week of guests' own lines is kept** (from 2026-12-05). The user chose
   the filler over a one-off backfill from the cached scripts (2026-12-05). Check the digest's "N of 6" on the next
   real Wits.
-- [ ] **High Water beyond the steps** (the creative editor, 2026-12-04, "fair"): the tide narration lost track of
+- [x] **High Water beyond the steps** (the creative editor, 2026-12-04, "fair"): the tide narration lost track of
   prizes as well as steps, both climbers' histories drifted within the half hour "as they did last time", and the
   questions repeated a shape ("longest river in…" twice). Prizes in hand and made fast are in the game, like the
   steps: a check could hold them too. The round's first ask also skipped a question outright.
+  **Done 2026-12-05.** Des had the prizes right where the brief told him. The game itself was right: Sylvie slipping
+  from 11 to 10 does let the cake go, and Sybil washed off 5 with the water at 7 does start again on 8. The briefs
+  never said why, so the editor heard the game contradict itself. A slip below a prize in hand now says it is let go
+  and what is in hand instead. A soaking onto a higher step now says the water covers the steps below. No prize
+  check: nothing Des said was wrong.
+
+  Also done:
+  - Each climber has a fact sheet, booked with the questions from their record and kept by every item (THEIR
+    FACTS). A live booking gave "Thirty-one years at the cobbler's bench on Main Street".
+  - One climber is bold and one cautious where the pool allows.
+  - No two questions in a night share a shape.
+
+  The skipped question was the asked-again path, which already worked.
 - [ ] **The Kettle's booking clashed with Channel 7's stories** (2026-12-04): Dev Ramachandran, the cook, is in
   three of Channel 7's threads (the winter market, the mayor's loaf, the smoked-chip offcuts). The editors' meeting
   caught it after the booking and kept him off Channel 8 for two weeks. Should a Channel 8 booking see Channel 7's

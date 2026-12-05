@@ -74,8 +74,19 @@ class Prize(BaseModel):
     prize: str = Field(min_length=3, max_length=80, description="what it is, as Des would say it: 'a fish supper for two'")
 
 
+class Sheet(BaseModel):
+    name: str = Field(min_length=3, max_length=40, description="the climber's name, exactly as given")
+    facts: list[str] = Field(min_length=2, max_length=4,
+                             description="short facts about them, fixed for the whole show: how long in their job or "
+                                         "the town (one number), one thing they're known for, why they've come to "
+                                         "climb; nothing against THEIR RECORD")
+
+
 class HighWaterBooking(BaseModel):
     """Tonight's questions and prizes for High Water (entertainment/highwater_show.py)."""
+    # Each climber's facts, booked once so every item keeps to them: on 2026-12-04 Sybil Marr's twenty years hiring
+    # ladders became eleven in the chat before the spring tide (the creative editor: "one fixed fact sheet").
+    climbers: list[Sheet] = Field(default_factory=list, max_length=2)
     # As many as the night's played game needs, asked for by number; a short list is topped up from the stand-in's.
     paddle: list[Q] = Field(min_length=1, max_length=MOST_ASKED)
     swim: list[Q] = Field(min_length=1, max_length=MOST_ASKED)
@@ -102,7 +113,11 @@ Shannon, not the Severn (2026-11-20, marked right on air): ask about Great Brita
   to answer.
 Each with its answer and one plausible wrong answer someone would give with confidence. Short, as Des would ask them
 aloud; no multiple choice; nothing about living people's private lives, no politics, nothing after 2020; none from
-RECENT SHOWS again; none giving away another's answer; never say where a fact came from.
+RECENT SHOWS again; none giving away another's answer; never say where a fact came from. Vary the shapes as well as
+the subjects: no two questions in a night of the same shape ("the longest river in..." twice).
+- climbers: for each of TONIGHT'S CLIMBERS, two to four short facts every item will keep to: how long they've done
+  their job or lived in the town (one number), one thing they're known for, why they've come to climb. Keep to THEIR
+  RECORD where it says something; invent the rest, small-town and plain.
 - prizes: for each of THE DONORS, in the order given, the prize it gives, a few words, as Des would announce it: the
   first three get bigger ({steps}: a treat, a good prize, a big one), and the last is the STAR PRIZE,
   a weekend away the donor gives or pays for. Real things a local business could give.
@@ -160,7 +175,12 @@ def climbers(world: World) -> list[dict]:
     pool = sorted((p for p in world.people if p.kind == "resident" and not world_mod.is_teen(p.role)
                    and p.name not in out and p.role and p.role != "resident"), key=lambda p: p.name)
     rng = random.Random(f"highwater-{world.last_date}")
-    two = rng.sample(pool, 2)
+    # One bold and one cautious where the pool allows: two bold climbers on 2026-12-04 swam every turn, every question
+    # was hard, and the creative editor wanted the two temperaments to clash.
+    first = rng.choice(pool)
+    rest = [p for p in pool if p is not first]
+    other = [p for p in rest if _nature(p.name)[1] != _nature(first.name)[1]] or rest
+    two = [first, rng.choice(other)]
     return [{"name": p.name, "role": p.role, "ability": _nature(p.name)[0], "bold": _nature(p.name)[1],
              "gender": (p.voice or "")[1:2]} for p in two]                  # a resident's gender is in their voice
 
@@ -182,6 +202,15 @@ def _recent_questions(world: World) -> list[str]:
     return [q["q"] for k in world.highwaters[-6:] if k.get("date") != world.last_date for q in k.get("asked", [])]
 
 
+def _record_of(world: World, name: str) -> str:
+    """What the town knows of a climber: their role and what they said when last on air."""
+    p = world.person_by_name(name)
+    if p is None:
+        return "nothing yet"
+    said = [f"on {m.get('show', '?')}, {m['date']}: {m['said']}" for m in p.memories[-3:] if m.get("said")]
+    return "; ".join([p.role or "resident", *said])
+
+
 def needs(game: dict) -> dict[str, int]:
     """How many easy and hard questions the played game takes."""
     return {k: sum(t["choice"] == k for r in game["rounds"] for t in r["turns"]) for k in (hw.PADDLE, hw.SWIM)}
@@ -195,7 +224,9 @@ def commission(world: World) -> dict:
     need = needs(game)
     recent = _recent_questions(world)
     user = (f"BRIEFING\n{world.summary_for_editor()}\n\nTONIGHT'S CLIMBERS: {cs[0]['name']}, {cs[0]['role']}; "
-            f"{cs[1]['name']}, {cs[1]['role']}.\n\nTHE DONORS, in order: " + "; ".join(ds)
+            f"{cs[1]['name']}, {cs[1]['role']}.\nTHEIR RECORD (what the town already knows of them):\n"
+            + "\n".join(f"  - {c['name']}: {_record_of(world, c['name'])}" for c in cs)
+            + "\n\nTHE DONORS, in order: " + "; ".join(ds)
             + ("\n\nRECENT SHOWS (don't ask these again):\n" + "\n".join(f"  - {q}" for q in recent) if recent else "")
             + creative.for_planner(world, SHOW))
     system = (_SYSTEM.replace("{paddle}", str(need[hw.PADDLE] + SPARE)).replace("{swim}", str(need[hw.SWIM] + SPARE))
@@ -244,8 +275,10 @@ def _record(world: World, cs: list[dict], ds: list[str], game: dict, b: HighWate
     prizes = [{"business": d, "prize": p.prize} for d, p in zip(ds, b.prizes)]       # the donors as given, always
     asked = ([t["question"] for r in game["rounds"] for t in r["turns"] if "question" in t]
              + [row["question"] for row in game["harbour"]["questions"]] + game["spring"]["questions"])
+    sheets = {s.name.strip().lower(): s.facts for s in b.climbers}
+    facts = {c["name"]: [f.strip() for f in sheets[c["name"].lower()]][:4] for c in cs if c["name"].lower() in sheets}
     entry = {"date": world.last_date, "stand_in": stand_in, "climbers": cs, "game": game, "asked": asked,
-             "prizes": {str(s): p for s, p in zip(hw.PRIZE_STEPS, prizes)}, "star": prizes[-1]}
+             "prizes": {str(s): p for s, p in zip(hw.PRIZE_STEPS, prizes)}, "star": prizes[-1], "facts": facts}
     for c in cs:
         world.ensure_person(c["name"], c["role"], "resident")
     with world.lock:
@@ -280,8 +313,9 @@ def _where(tide: int) -> str:
     return "still below the bottom step" if tide < hw.START else f"up to step {tide}"
 
 
-def _turn(k: dict, t: dict, n: int, before: int = 0) -> str:
-    """One turn, as given. `before`: the prize step the climber had made fast before it, if any."""
+def _turn(k: dict, t: dict, n: int, before: int = 0, held: int = 0) -> str:
+    """One turn, as given. `before`: the prize step the climber had made fast before it, if any; `held`, the one they
+    had in hand."""
     who, frm, to = t["who"], t["from"], t["to"]
     head = f"{n}. {who.upper()}, on step {frm}"
     if t["choice"] == hw.OUT:
@@ -302,7 +336,12 @@ def _turn(k: dict, t: dict, n: int, before: int = 0) -> str:
     else:
         move = (f"WRONG, saying \"{q['wrong']}\" (the answer: {q['a']}); "
                 + ("they stay on step " + str(to) if to == frm else f"they slip down to step {to}"))
-        got = ""
+        # A prize in hand is the best one at or below where they stand: slipping below its step lets it go. Untold,
+        # on 2026-12-04 Sylvie Penrose held the step-11 cake, slipped to step 10, and took home the step-8 prize,
+        # which the creative editor heard as the game going wrong.
+        got = (f". Slipping below step {held}, they LET GO of {_prize_said(k, held)}: it's back on its step; in hand "
+               f"now: {_prize_said(k, t['in_hand']) if t['in_hand'] else 'nothing'}. Des says so"
+               if held and t["in_hand"] < held else "")
     return f"{head}: {kind}. Des asks: \"{q['q']}\" (the answer: {q['a']}). {who} answers: {move}{got}."
 
 
@@ -315,10 +354,11 @@ def _stand(k: dict, after: list[dict]) -> str:
 def _round(k: dict, n: int) -> str:
     r = k["game"]["rounds"][n]
     banked = ({a["who"]: a["banked"] for a in k["game"]["rounds"][n - 1]["after"]} if n else {})
+    held = ({a["who"]: a["in_hand"] for a in k["game"]["rounds"][n - 1]["after"]} if n else {})
     rows = []
     for i, t in enumerate(r["turns"]):
-        rows.append(_turn(k, t, i + 1, banked.get(t["who"], 0)))
-        banked[t["who"]] = t["banked"]
+        rows.append(_turn(k, t, i + 1, banked.get(t["who"], 0), held.get(t["who"], 0)))
+        banked[t["who"]], held[t["who"]] = t["banked"], t["in_hand"]
     asked = sum("question" in t for t in r["turns"])
     # Told only the turn's parts, rounds two and four of the 2026-11-20 evening came back at 18 lines (151 s and 145 s
     # of a 220 s target) and the loop filled the gap with four chats; round one, each turn in full, ran 33.
@@ -330,10 +370,17 @@ def _round(k: dict, n: int) -> str:
             tide += (f" It reaches {w['who']} on step {w['from']}: {w['who']} THROWS THE LIFE RING: saved, staying on "
                      f"step {w['from']} with all they have" + (", and no ring left." if not w["rings_left"] else "."))
             continue
+        # Why they start again higher, said: "washed off step five ... start again on step eight" read to the creative
+        # editor as the game contradicting itself (2026-12-04). The steps below the water are under it.
+        up = (f" The water now covers every step up to {r['tide']}, so they climb out onto step {w['to']}, the first "
+              "dry step" + (f", higher than they were: the wave carried them, but it took {_prize_said(k, w['lost'])}"
+                            if w["to"] > w["from"] and w["lost"] else
+                            ", higher than they were: the wave carried them" if w["to"] > w["from"] else "")
+              + ". Des says why")
         tide += (f" It reaches {w['who']} on step {w['from']}: WASHED OFF, losing "
                  f"{_prize_said(k, w['lost']) if w['lost'] else 'nothing in hand'} "
                  f"(keeping {_prize_said(k, w['kept']) if w['kept'] else 'nothing made fast'}), and starts again on "
-                 f"step {w['to']}, sitting out their next turn.")
+                 f"step {w['to']}, sitting out their next turn.{up}.")
     if not r["washed"]:
         tide += " It reaches nobody."
     # Told only "turn by turn", round four of the fourth rehearsal (2026-11-19) dropped a turn and its question.
@@ -379,8 +426,10 @@ def _meet(k: dict, i: int) -> str:
     # Told only that the other "listens", the rehearsal's first meet introduced both, and the second said it again.
     rest = (f"ONLY {c['name']} is met in this item: {other['name']} is met in the next, so Des doesn't introduce them or "
             "ask them anything yet" if i == 0 else f"{other['name']}, met already, gets a line in")
-    return (f"{c['name']}, {c['role']}: who they are in Port Wexley, why they've come to climb, and how they'll play it "
-            f"({how}). {rest}")
+    facts = (k.get("facts") or {}).get(c["name"])
+    who = (f"who they are, from THEIR FACTS, which hold for the whole show ({'; '.join(facts)})" if facts else
+           "who they are in Port Wexley, why they've come to climb")
+    return f"{c['name']}, {c['role']}: {who}, and how they'll play it ({how}). {rest}"
 
 
 def _so_far(k: dict) -> str:
@@ -462,11 +511,15 @@ def for_prompt(world: World) -> str:
         aired = [e for e in world.archive if e["date"] == world.last_date and e.get("show") == SHOW
                  and e["type"] != T.ad_break.value]
     cs = k["climbers"]
+    facts = k.get("facts") or {}
+    sheet = ("\nTHEIR FACTS, fixed for the whole show: every item keeps to them, the same years, job and reasons, and "
+             "adds nothing against them:\n" + "\n".join(f"  - {n}: {'; '.join(f)}" for n, f in facts.items())
+             ) if facts else ""
     done = ("\nSO FAR TONIGHT (don't do these again):\n" + "\n".join(
         f"  - {e['type'].replace('_', ' ')}: {e['headline']}" for e in aired)) if aired else ""
     return (f"THE GAME: High Water, on the harbour steps. THE CLIMBERS (each speaks as speaker \"guest\" with "
             f"guest_name their exact name): {cs[0]['name']}, {cs[0]['role']}; {cs[1]['name']}, {cs[1]['role']}. "
-            "Every question, answer, step and wave is fixed: keep to them exactly." + done)
+            "Every question, answer, step and wave is fixed: keep to them exactly." + sheet + done)
 
 
 # ------------------------------------------------------------------ the checks

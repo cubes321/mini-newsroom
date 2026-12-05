@@ -1,5 +1,29 @@
 # Handover
 
+## High Water's prizes and climbers (2026-12-05): the game was right, the briefs didn't say why
+
+The creative editor's 12-04 remarks said the tide narration "contradicted the game": Sybil "washed off step five" and
+restarted "on step eight", and Sylvie held the step-11 prize, then took home the step-8 one. Played out of
+`world.highwaters`, the game had done exactly that.
+- A prize in hand is the best one at or below the climber's step, so slipping from 11 to 10 lets the cake go.
+- A soaked climber starts on the first dry step, so with the water at 7, Sybil restarted on 8.
+
+The round briefs said neither, and Des's own summaries ("on step ten, with the step-eight coffee and bun prize in
+hand") were right.
+
+What changed (`highwater_show.py`):
+- `_turn`: a slip below a prize in hand says it is let go and what is in hand now.
+- `_round`: a soaking onto a higher step says the water covers the steps below and the wave carried them.
+- **The climbers' fact sheet.** The booking now books two to four facts per climber (`Sheet`), from THEIR RECORD
+  (`_record_of`: role and memories). The meet items use them, and every item gets them as THEIR FACTS, fixed for
+  the show. On 12-04 Sybil's twenty years became eleven. A live booking on a copy of the town gave "Thirty-one
+  years at the cobbler's bench on Main Street." and "Known for mending the lifeboat crew's boots for nothing."
+- **Climbers.** `climbers` pairs a bold climber with a cautious one where the pool allows. Both were bold on 12-04,
+  so every question was hard.
+- **Question shapes.** No two questions in a night share a shape.
+
+Not aired yet.
+
 ## Wexley Wits and the editor's notes (2026-12-05): the rules said the opposite
 
 The creative editor marked Wits "weak" on 11-24 and again on 12-04: its notes were ignored. The notes reached the
