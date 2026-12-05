@@ -120,3 +120,90 @@ def test_a_wrong_step_is_asked_again_once_and_then_stands(monkeypatch):
         hs.check(seg, unasked, None)
     with pytest.raises(llm.AskAgain, match="weren't asked"):     # a question still unasked is asked for again
         hs.check(seg, unasked, None)
+
+
+# 2026-12-04's round 3, asked again and aired: Sybil Marr 5->4->6->5, then washed off five to eight; Sylvie Penrose
+# 7->9->11->10. The script started Sybil a step low and every verdict of hers followed.
+HW_1204 = {"climbers": [{"name": "Sylvie Penrose"}, {"name": "Sybil Marr"}],
+           "game": {"rounds": [
+               {"turns": [], "after": []}, {"turns": [], "after": []},
+               {"turns": [_turn("Sybil Marr", 5, 4, "Which artist made the woodblock print The Great Wave off Kanagawa?"),
+                          _turn("Sylvie Penrose", 7, 9, "Which sea lies between Sweden and Finland?"),
+                          _turn("Sybil Marr", 4, 6, "What is a sounding lead used for?"),
+                          _turn("Sylvie Penrose", 9, 11, "In sailing, what does tacking mean?"),
+                          _turn("Sybil Marr", 6, 5, "Which fruit gives marmalade its name and its bitterness?"),
+                          _turn("Sylvie Penrose", 11, 10, "Which two metals make the alloy brass?")],
+                "after": [{"who": "Sylvie Penrose", "step": 10}, {"who": "Sybil Marr", "step": 8}],
+                "washed": [{"who": "Sybil Marr", "from": 5, "to": 8}]}]}}
+G = "guest"
+ROUND3_1204 = [
+    "Right, Sylvie, it's your go, and you're on step seven. Water's up to your knees on the stairs, so tell me, do you "
+    "swim for it?", ("I swim for it, Des.", G),
+    "Bold as brass, that one. Which sea lies between Sweden and Finland?", ("The Gulf of Bothnia.", G),
+    "Right on the nose, Sylvie! You're up to step nine, and the step-eight prize, coffee and a bun every morning for a "
+    "fortnight, is now in hand.",
+    "Sybil, it's your go, and you're on step four. Nerve is running high, so do you swim for it?",
+    ("I swim for it, Des.", G),
+    "Confidence, I like that. Which artist made the woodblock print The Great Wave off Kanagawa?", ("Hiroshige.", G),
+    "Oh, I'm sorry, Sybil, that's wrong. The answer was Hokusai, and you slip down to step three. Mind the weed!",
+    "Sylvie, it's your go again, and you're on step nine. Still cold out there, so do you swim for it?",
+    ("I swim for it.", G),
+    "Plenty of steam, Sylvie. In sailing, what does tacking mean?", ("Turning the bow through the wind.", G),
+    "That's right! You're up to step eleven, and the prize is now in hand.",
+    "Sybil, it's your go, and you're on step three. Tricky stretch, so do you swim for it?", ("I swim for it.", G),
+    "Good spirit. What is a sounding lead used for?", ("Measuring the depth of water.", G),
+    "Spot on, Sybil! You climb up to step five.",
+    "Sybil, it's your go again, and you're on step five. Hard question coming, so do you swim for it?",
+    ("I swim for it, Des.", G),
+    "Right you are. Which fruit gives marmalade its name and its bitterness?", ("The lemon.", G),
+    "Oh dear, that's wrong. The answer was the Seville orange, and you slip down to step four. Steady as she goes!",
+    "Sylvie, it's your go once more, and you're on step eleven. Almost there, so do you swim for it?",
+    ("I swim for it, Des.", G),
+    "Ha! Which two metals make the alloy brass?", ("Copper and tin.", G),
+    "Oh, so close, Sylvie, but no. The answer was copper and zinc, and you slip down to step ten.",
+    "And now the tide, folks. Here it comes, two steps up to step seven. Sybil, you're on step five, and that water "
+    "is rising fast.",
+    "Oh, Sybil, the tide has washed you clean off step five! You start again on step eight, sitting out your next "
+    "turn."]
+
+
+def _round3_1204():
+    return [_l(*x) if isinstance(x, tuple) else _l(x) for x in ROUND3_1204]
+
+
+def test_a_verdict_is_held_to_where_the_turn_took_the_climber():
+    slips = hs.step_slips(_round3_1204(), HW_1204, 2)
+    assert len(slips) == 6                  # three "on step"s and three verdicts, all Sybil's, all a step low
+    assert all(s.startswith("Sybil Marr") for s in slips)
+    assert any("on step 4 there, not 3" in s and "slip down" in s for s in slips)
+    assert any("on step 6 there, not 5" in s and "climb up" in s for s in slips)
+    # Sylvie's verdicts were right, the tide's "up to step seven" is the water's, not a climber's
+    assert not any("seven" in s for s in slips)
+
+
+def test_a_step_still_wrong_after_asking_again_is_put_right_in_code(monkeypatch):
+    monkeypatch.setattr(hs, "booked", lambda world: HW_1204)
+    monkeypatch.setattr(hs, "_questions",
+                        lambda k, brief: [t["question"] for t in HW_1204["game"]["rounds"][2]["turns"]])
+    seg = types.SimpleNamespace(type=T.interview, brief="{r3}", work={}, slot_id=14)
+    script = types.SimpleNamespace(lines=_round3_1204())
+    with pytest.raises(llm.AskAgain, match="Sybil Marr on step 5, Sylvie Penrose on step 7"):
+        hs.check(seg, script, None)                               # asked again, told where each starts
+    hs.check(seg, script, None)                                   # the same back: put right, not the template
+    said = [l.text for l in script.lines]
+    assert "Sybil, it's your go, and you're on step five. Nerve is running high, so do you swim for it?" in said
+    assert any("you slip down to step four. Mind the weed!" in t for t in said)
+    assert "Spot on, Sybil! You climb up to step six." in said
+    assert any("you slip down to step five. Steady as she goes!" in t for t in said)
+    assert any("up to step seven. Sybil, you're on step five" in t for t in said)      # the tide's, and right
+    assert hs.step_slips(script.lines, HW_1204, 2) == []
+
+
+def test_putting_right_keeps_the_form_and_leaves_a_step_of_two_alone():
+    lines = [_l("Doris Penhallow, you're on step 7 and swimming."), _l("Which sea lies between Italy and the Balkans?")]
+    assert len(hs.mend_steps(lines, HW, 1)) == 1 and lines[0].text == "Doris Penhallow, you're on step 5 and swimming."
+    lines = [_l("Seven it is: Doris Penhallow, on step Seven."), _l("Which sea lies between Italy and the Balkans?")]
+    hs.mend_steps(lines, HW, 1)
+    assert lines[0].text == "Seven it is: Doris Penhallow, on step Five."
+    late = [*ROUND4[:7], _l("Lenny is back on step one, Doris on twelve.")]             # three or six: either could be
+    assert hs.mend_steps(late, HW, 3) == [] and late[-1].text == "Lenny is back on step one, Doris on twelve."

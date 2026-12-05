@@ -521,13 +521,30 @@ _NUMBERS = {w: n for n, w in enumerate("zero one two three four five six seven e
 _ON_STEP = re.compile(r"\b(?:on|at) step (\d+|" + "|".join(_NUMBERS) + r")\b", re.I)
 
 
-def step_slips(lines, k: dict, n: int) -> list[str]:
-    """Where Des puts a climber "on step N" in round `n + 1` (in his line, with their name) and they weren't there.
-    The 2026-11-24 rounds opened "Doris Penhallow, you're on step seven" (round 2: on five, seven where her first turn
-    took her) and "on step twelve" (round 4: on eleven, twelve after her first turn), so a step is held to the moment:
-    before a climber's question, the step that turn starts from; after it, where it left them; after their last,
-    where the round and its tide leave them. A climber whose question Des didn't ask can't be placed: any step of
-    theirs this round will do."""
+_TO_STEP = re.compile(r"\bto step (\d+|" + "|".join(_NUMBERS) + r")\b", re.I)
+_TIDE_WORDS = re.compile(r"\b(tide|water|wave|gauge|sea)\b", re.I)
+
+
+def _sentences(text: str):
+    """Each sentence of `text` with where it starts, so a step in it can be put right in place."""
+    starts = [0] + [m.end() for m in re.finditer(r"(?<=[.!?])\s+", text)]
+    return [(s, text[s:e]) for s, e in zip(starts, starts[1:] + [len(text)])]
+
+
+def _slips(lines, k: dict, n: int) -> list[dict]:
+    """Every step Des gives a climber in round `n + 1` that isn't where they are: {line, at (in the line's text),
+    said, steps (the ones right there), who, sentence}. Two kinds of step are read.
+
+    "On step N", in a sentence naming the climber: the 2026-11-24 rounds opened "Doris Penhallow, you're on step
+    seven" (round 2: on five, seven where her first turn took her) and "on step twelve" (round 4: on eleven, twelve
+    after her first turn), so a step is held to the moment: before a climber's question, the step that turn starts
+    from; after it, where it left them; after their last, where the round and its tide leave them. A climber whose
+    question Des didn't ask can't be placed: any step of theirs this round will do.
+
+    "To step N" in Des's verdict, the first line of his after a question is asked: where that turn took the climber.
+    The 2026-12-04 round 3 started Sybil Marr a step low ("you're on step four", on five) and every verdict after it
+    followed ("you slip down to step three", "you climb up to step five"); the opening steps alone were caught. A
+    sentence about the tide ("up to step seven") or naming the other climber is left alone."""
     r = k["game"]["rounds"][n]
     turns = r["turns"]
     asked = [t for t in turns if "question" in t]
@@ -535,11 +552,19 @@ def step_slips(lines, k: dict, n: int) -> list[str]:
     names = {c["name"]: c["name"].split()[0] for c in k["climbers"]}
     ends = {a["who"]: a["step"] for a in r.get("after", [])}
     washed = {w["who"]: {w["from"], w["to"]} for w in r.get("washed", [])}
+    host = [i for i, line in enumerate(lines) if getattr(line, "speaker", "") == HOST]
+    verdicts = {}                                    # a verdict's line -> the turn it gives the result of
+    for t in asked:
+        if at[id(t)] is not None:
+            nxt = min([j for j in at.values() if j is not None and j > at[id(t)]], default=len(lines))
+            v = next((i for i in host if at[id(t)] < i < nxt), None)
+            if v is not None:
+                verdicts[v] = t
     out = []
-    for i, line in enumerate(lines):
-        if getattr(line, "speaker", "") != HOST:
-            continue
-        for sentence in re.split(r"(?<=[.!?])\s+", line.text or ""):
+    for i in host:
+        text = lines[i].text or ""
+        for start, sentence in _sentences(text):
+            named = [(sentence.lower().rfind(first.lower()), who) for who, first in names.items()]
             for m in _ON_STEP.finditer(sentence):
                 before = [(sentence.lower().rfind(first.lower(), 0, m.start()), who) for who, first in names.items()]
                 pos, who = max(before)
@@ -559,26 +584,79 @@ def step_slips(lines, k: dict, n: int) -> list[str]:
                         allowed |= {ends.get(who)} | washed.get(who, set())
                 said = int(m.group(1)) if m.group(1).isdigit() else _NUMBERS[m.group(1).lower()]
                 if said not in allowed:
-                    out.append(f"{who} is on step {' or '.join(map(str, sorted(s for s in allowed if s is not None)))}"
-                               f" there, not {said} (\"{sentence.strip()[:90]}\")")
+                    out.append({"line": i, "at": start + m.start(1), "word": m.group(1), "said": said, "who": who,
+                                "steps": sorted(s for s in allowed if s is not None), "sentence": sentence})
+            t = verdicts.get(i)
+            if t is None or _TIDE_WORDS.search(sentence) or any(p >= 0 and who != t["who"] for p, who in named):
+                continue
+            for m in _TO_STEP.finditer(sentence):
+                said = int(m.group(1)) if m.group(1).isdigit() else _NUMBERS[m.group(1).lower()]
+                if said != t["to"]:
+                    out.append({"line": i, "at": start + m.start(1), "word": m.group(1), "said": said,
+                                "who": t["who"], "steps": [t["to"]], "sentence": sentence})
     return out
+
+
+def _told(s: dict) -> str:
+    return (f"{s['who']} is on step {' or '.join(map(str, s['steps']))} there, not {s['said']} "
+            f"(\"{s['sentence'].strip()[:90]}\")")
+
+
+def step_slips(lines, k: dict, n: int) -> list[str]:
+    """Where Des gives a climber a step in round `n + 1` that isn't theirs (_slips), as the writer is told it."""
+    return [_told(s) for s in _slips(lines, k, n)]
+
+
+def mend_steps(lines, k: dict, n: int) -> list[str]:
+    """Put right in place each step Des gets wrong in round `n + 1` where only one step is right there, in the form he
+    said it ("four" for "five", "Four" for "Five", 5 for 6): asked again, the 2026-12-04 round 3 still ran Sybil Marr
+    a step low, and aired so. The ones put right, as step_slips gives them; a step that could be one of two stands."""
+    fixed = []
+    for s in sorted(_slips(lines, k, n), key=lambda s: (s["line"], -s["at"])):
+        if len(s["steps"]) != 1:
+            continue
+        right = str(s["steps"][0]) if s["word"].isdigit() else _WORDS[s["steps"][0]]
+        if s["word"][:1].isupper():
+            right = right[:1].upper() + right[1:]
+        line = lines[s["line"]]
+        line.text = line.text[:s["at"]] + right + line.text[s["at"] + len(s["word"]):]
+        fixed.append(_told(s))
+    return fixed
+
+
+_WORDS = {n: w for w, n in _NUMBERS.items()}
+
+
+def _starts(k: dict, n: int) -> str:
+    """Where each climber starts round `n + 1`, for a round asked again."""
+    first = {}
+    for t in k["game"]["rounds"][n]["turns"]:
+        first.setdefault(t["who"], t["from"])
+    return ", ".join(f"{who} on step {step}" for who, step in first.items())
 
 
 def check(seg, script, world: World) -> None:
     """writers.CHECK_HOOKS: a round, or the spring tide, asks every question it was given, in order. A round puts each
-    climber on the step they're on (step_slips): asked once more, and a step still wrong after that stands (logged),
-    rather than give the round to the code's own script for a step."""
+    climber on the step they're on (step_slips): asked once more, told where each climber starts. A step still wrong
+    after that is put right in code where only one step is right there (mend_steps), and one that could be either of
+    two stands (logged), rather than give the round to the code's own script for a step."""
     if seg.type is not T.interview:
         return
     k = booked(world)
     gone = missing(script.lines, _questions(k, seg.brief or ""))
     m = re.search(r"\{r([1-4])\}", seg.brief or "")
-    slips = step_slips(script.lines, k, int(m.group(1)) - 1) if m else []
+    n = int(m.group(1)) - 1 if m else None
+    slips = step_slips(script.lines, k, n) if m else []
     if not gone and not slips:
         return
     if not gone and seg.work.get("steps_asked"):
-        log.warning("high water slot %s: steps still wrong after asking again; they stand: %s", seg.slot_id,
-                    "; ".join(slips))
+        fixed = mend_steps(script.lines, k, n)
+        if fixed:
+            log.warning("high water slot %s: steps still wrong after asking again; put right in code: %s",
+                        seg.slot_id, "; ".join(fixed))
+        if left := step_slips(script.lines, k, n):
+            log.warning("high water slot %s: steps still wrong after asking again; they stand: %s", seg.slot_id,
+                        "; ".join(left))
         return
     seg.work["steps_asked"] = True
     said = []
@@ -587,7 +665,10 @@ def check(seg, script, world: World) -> None:
                     + " / ".join(f"\"{q}\"" for q in gone))
     if slips:
         said.append("every climber is on the step THIS ITEM gives them at that moment (the step a turn starts from "
-                    "until Des asks its question); these were wrong: " + "; ".join(slips))
+                    "until Des asks its question, then the step it takes them to); these were wrong: "
+                    + "; ".join(slips))
+    if m:
+        said.append(f"This round starts with {_starts(k, n)}: keep every step Des gives to THIS ITEM's")
     raise llm.AskAgain(". ".join(said))
 
 

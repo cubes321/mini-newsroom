@@ -29,9 +29,13 @@ The first real Channel 8 night since 2026-11-24. `data/night_channel8.cmd` (cloc
    Sybil's and started Sybil on step 4, not 5, then ran one step low all round ("you slip down to step three", "you're
    on step three", "up to step five", then "washed off step five"). `check` asked once more (`steps_asked`) and the
    still-wrong steps stood, as designed (logged at 19:13:16). The re-ask only named the missing question, not the
-   steps, and the out-of-order turns weren't flagged. The creative editor also marked the tide narration as losing
-   track of steps and prizes "as they did last time". To decide: correct the stated step in the flagged sentences in
-   code once the re-ask fails, and tell the re-ask the steps as well as the questions.
+   steps (Sylvie's turn first is fine: `asked_at` takes two climbers' turns in either order on purpose). The creative
+   editor also marked the tide narration as losing track of steps and prizes "as they did last time".
+   **Fixed 2026-12-05 (the user):** the check now also reads Des's verdicts ("you slip down to step three", the first
+   line of his after a question, not a sentence about the tide or naming the other climber); a re-ask is told where
+   each climber starts the round; and a step still wrong after the re-ask is put right in code where only one step is
+   right there (`highwater_show.mend_steps`, logged "put right in code"), so tonight's round would have aired 5, 4,
+   4, 6, 6, 5. Tests from the night's own round in `tests/test_game_facts.py`. Not yet on air.
 2. **Loops past the plan, as in the Christmas runs before `remembers`:** the creative editor's verdicts point at
    unplanned items repeating. Tideline (weak) "swelled to fifteen items", the heron fishing the lip five times, the
    booked December sequence never aired; The Slipway's "unplanned filler" invented town facts and brought back the
@@ -39,7 +43,7 @@ The first real Channel 8 night since 2026-11-24. `data/night_channel8.cmd` (cloc
    ignored last week's notes a second time.
 3. **Not tested tonight:** The Coast Road's check (`61b428b`) and Lorna's route (Tideline's week), the Late News.
 
-**Still to do:** decide on 1; look at 2 (no Channel 8 show sets `Show.remembers`; they have only the "SO FAR
+**Still to do:** 1 on air; look at 2 (no Channel 8 show sets `Show.remembers`; they have only the "SO FAR
 TONIGHT" titles in the prompt, which High Water's round had); watch the recordings (High
 Water's round 3 at about 19:13 in the log, 9 min into its file; Quorum).
 
