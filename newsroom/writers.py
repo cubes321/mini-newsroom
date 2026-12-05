@@ -1025,6 +1025,19 @@ REMEMBERS_ITS_SHOW = {"magazine": "COASTWIDE", "outabout": "OUT AND ABOUT", "roc
                       "quayside": "QUAYSIDE"}
 
 
+def _own_words(script, name: str | None) -> list[str]:
+    """What one guest said in a script, line by line: `name`'s lines (a line names its guest, or the script has
+    one), or with None the phone-in caller's, the guest lines that name nobody."""
+    out = []
+    for l in getattr(script, "lines", []):
+        if getattr(l, "speaker", "") != "guest":
+            continue
+        own = getattr(l, "guest_name", None)
+        if (own is None) if name is None else (own or getattr(script, "guest_name", None) or "").strip().lower() == name.strip().lower():
+            out.append(l.text)
+    return out
+
+
 def remembers(show: schedule.Show) -> str:
     """The show's title in its memory of today, or "" for a show without one: by id, or the version's own
     (Show.remembers: the Christmas programmes, christmas.py)."""
@@ -3375,7 +3388,7 @@ def _apply_to_world(seg: Segment, script, world: World, *, template: bool = Fals
                          seg.slot_id, *drift)
             world.remember_guest(script.guest_name, string.capwords(schedule.get(seg.show).title),
                                  None if drift else getattr(script, "guest_memory", None),
-                                 getattr(script, "ask_next_time", None))
+                                 getattr(script, "ask_next_time", None), words=_own_words(script, script.guest_name))
     if isinstance(script, ReviewScript):          # the verdict card; the town remembers the stars, not a canned one's
         seg.work["review"] = (outabout.record(world, script) if not template else
                               {"place": script.place, "stars": script.stars, "verdict": script.verdict})
@@ -3383,7 +3396,8 @@ def _apply_to_world(seg: Segment, script, world: World, *, template: bool = Fals
         world.ensure_person(script.caller_name, "resident", gender=script.caller_gender, age=script.caller_age,
                             accent=script.caller_accent)
         if not template:
-            world.remember_guest(script.caller_name, CALLED.get(seg.show, phonein.CALLED), script.caller_memory, None)
+            world.remember_guest(script.caller_name, CALLED.get(seg.show, phonein.CALLED), script.caller_memory, None,
+                                 words=_own_words(script, None))
     for l in getattr(script, "lines", []):
         if isinstance(l, VoxLine) and l.speaker == "guest" and l.guest_name:
             world.ensure_person(l.guest_name, "resident", gender=l.guest_gender, age=l.guest_age, accent=l.guest_accent)

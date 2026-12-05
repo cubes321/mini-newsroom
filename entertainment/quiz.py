@@ -25,11 +25,12 @@ from datetime import date, datetime, timedelta
 
 from pydantic import BaseModel, Field
 
-from newsroom import darts, llm, schedule
+from newsroom import darts, llm, schedule, sport
 
 from . import creative, oche
 from newsroom.config import CONFIG
 from newsroom.models import SegmentType
+from newsroom import world as world_mod
 from newsroom.world import World
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,11 @@ BONUS = 0.6                            # a bonus is harder: the first team's gue
 LOCAL_EDGE = 1.1                       # regulars know their own town
 REST_PAIRS = 5                         # a pairing doesn't come back within this many quizzes
 HEADLINES = 30
+# Flash thought through its whole 16,000 and replied with nothing in one of four replays of the booking (2026-12-05)
+BOOK_TOKENS = 32000
+PAST_STORIES = 15                      # stories closed before this week, for the local round, a draw each night
+PAST_FACTS = 20                        # and the documentaries' background facts
+TOLD_CHARS = 220                       # what was said with each of the week's headlines
 TOKEN = re.compile(r"\{(open|r[1-7]|close|chat[12])\}")
 
 # The darts regulars' genders, for their voices and looks (darts.PUBS names them, nothing more).
@@ -94,20 +100,33 @@ _SYSTEM = """\
 You set the questions for WEXLEY WITS, a pub quiz on a small-town TV station's second channel, in the
 FICTIONAL town in the briefing. Clive Ashdown asks them in a darts pub; two pub teams answer. Four
 rounds of SIX questions each:
-- general: general knowledge, the kind every pub quiz asks: well known and settled, with one short,
-  unambiguous answer. Nothing about living people's private lives, no politics, nothing after 2020.
-- local: Port Wexley and the coast, ONLY from facts in the BRIEFING and THE TOWN'S PAST below (its
-  founding, landmarks, clubs, councillors, people, past stories). The answer must be stated there.
-- news: this week's Port Wexley stories, ONLY from THIS WEEK'S HEADLINES. The answer must be in the
-  headline as given.
+- general: general knowledge with a strange, true fact behind the answer, for Clive to add once it is
+  answered: well known enough to get, but not the pub-quiz staples everyone has heard (capital cities,
+  who wrote the famous novel, the largest ocean, chemical symbols, collective nouns, famous battles'
+  dates). Settled facts with one short, unambiguous answer. Nothing about living people's private
+  lives, no politics, nothing after 2020.
+- local: Port Wexley and the coast themselves, from THE TOWN'S PAST below and the briefing's standing
+  facts (its founding, landmarks, clubs and their nicknames, anniversaries in the calendar, the
+  lighthouse, the harbour). NOT this week's stories, open stories, councillors' wards or the league
+  tables: those are news, and the news round's. The answer must be stated there.
+- news: this week's Port Wexley stories, from THIS WEEK'S HEADLINES. Every question names the place,
+  the people and the thing, so it makes sense to a viewer at eight in the evening who missed the
+  bulletins: never 'this morning', 'closed for a re-pour', 'heading for the stage' with nothing to say
+  what, where or whose. The question gives the story; the answer is one fact of it that the question
+  doesn't give away, stated in that headline or what was said with it. Never from the briefing's open
+  stories or their NEXT: those haven't happened on air. One story to one question.
 - potluck: lighter general knowledge to finish: food and drink, animals, the sea and ships, sport,
   words and sayings. Same rules as general, none the same as it.
 Rate each 1 (easy), 2 or 3 (hard), and mix them in every round. Give each two plausible wrong answers, the
-kind a pub regular would say with confidence, different from each other and from the answer. Then a TIEBREAK: a question whose answer
-is a whole number (a year, a height, a count), general or from the town's facts, with its unit.
+kind a pub regular would say with confidence, different from each other and from the answer. Then a TIEBREAK,
+always: a question whose answer is a whole number (a year, a height, a count), general or from the town's
+facts, with its unit.
 Questions as Clive would ask them aloud, short; no multiple choice; no question that gives away another's
-answer; none from RECENT QUIZZES again. Never name where a fact came from ("according to the town's
-past", "in the briefing"): Clive just asks. Return ONLY JSON.
+answer; no question from RECENT QUIZZES again, nor in general or pot luck any of their answers (the
+local round may come back to a place, with a new question). Never name where a fact came from ("according to
+the town's past", "in the briefing"): Clive just asks.
+THE CREATIVE EDITOR'S NOTES, at the end, are what went wrong with the last quiz: follow every one that
+touches the questions, before the rules above where they differ. Return ONLY JSON.
 """
 
 
@@ -152,23 +171,65 @@ def _cast(world: World, ts: list[dict]) -> None:
                                 gender=GENDER.get(name), accent="british")
 
 
+def _told(text: str) -> str:
+    """The start of what a piece said on air, at a sentence end, without the hand-over ("Thanks, Dana.")."""
+    text = re.sub(r"^\s*(?:thanks|thank you)\b[^.!?]*[.!?]\s*", "", text or "", flags=re.I)
+    if len(text) <= TOLD_CHARS:
+        return text.strip()
+    head = text[:TOLD_CHARS]
+    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", head)]
+    return (head[:ends[-1]] if ends else head.rsplit(" ", 1)[0] + " ...").strip()
+
+
 def _week(world: World) -> list[str]:
+    """This week's headlines, each with the start of what was said with it on air: the news round's answers come
+    from these. With the headlines alone it asked headlines with a hole in them; told to use the story in the
+    briefing, it took answers from stories' plans that hadn't happened (a replay, 2026-12-05: the juggling club
+    from a NEXT, a third mitten from a story not yet covered)."""
     since = (date.fromisoformat(world.last_date) - timedelta(days=7)).isoformat()
     with world.lock:
-        heads = [e["headline"] for e in world.archive if e["date"] >= since and e.get("headline")
-                 and e["type"] in ("bulletin", "field_report", "breaking")]
-    return list(dict.fromkeys(reversed(heads)))[:HEADLINES]
+        pieces = [(e["headline"], e.get("text", "")) for e in world.archive if e["date"] >= since
+                  and e.get("headline") and e["type"] in ("bulletin", "field_report", "breaking")]
+    out: dict[str, str] = {}
+    for head, text in reversed(pieces):
+        if head not in out:
+            out[head] = _told(text)
+    return [f"{h}: {t}" if t else h for h, t in list(out.items())[:HEADLINES]]
 
 
 def _past(world: World) -> list[str]:
-    done = [t for t in world.threads if t.phase in ("resolving", "closed", "faded")]
-    return [f"{t.title}: {t.status}" for t in done[-15:]]
+    """The town's past for the local round: its founding and landmarks, its clubs, the history the documentaries
+    told, and a draw (seeded on the date) of stories closed before this week. Until 2026-12-05 it was the last
+    fifteen stories to close, which were this week's news: the local round asked about councillors' wards and
+    the Tides' league place, and the creative editor's "keep to the town's places and past" went unheeded twice."""
+    since = (date.fromisoformat(world.last_date) - timedelta(days=7)).isoformat()
+    rows = [f"{world.town} was founded in {world.founded}"] + [f"landmark: {l}" for l in world.landmarks]
+    rows += [f"{sport.CLUB} are {sport.NICK}; they play at {sport.GROUND}; manager {sport.MANAGER}, captain "
+             f"{sport.SQUAD[0][0]}", f"other sport: {sport.OTHER_SPORT}",
+             f"the darts league is the {darts.LEAGUE}; its pubs: " + ", ".join(p[0] for p in darts.PUBS)]
+    facts, seen = [], set()
+    for d in world.documentaries:
+        for e in d.get("timeline", []):
+            event = re.sub(r"^(?:background|context|history)\s*:\s*", "", e.get("event", ""), flags=re.I)
+            key = " ".join(re.findall(r"[a-z']+", event.lower())[:6])
+            year = re.match(r"\D*(\d{4})", e.get("date") or "")     # history from before the station's day only:
+            if (event and not e.get("on_record") and key not in seen   # not "2026-10-30: Thread t250 opens"
+                    and year and year.group(1) < d["date"][:4]):
+                seen.add(key)
+                facts.append(f"{e.get('date', '')}: {event[:160]}")
+    rows += facts[-PAST_FACTS:]
+    done = [t for t in world.threads if t.phase in ("resolving", "closed", "faded") and not t.merged_into
+            and (t.updated or "") < since]
+    rng = random.Random(f"wits-past-{world.last_date}")
+    return rows + [f"{t.title}: {t.status}" for t in rng.sample(done, min(PAST_STORIES, len(done)))]
 
 
 def commission(world: World) -> dict:
     """Book tonight's quiz: the questions (the model, or the stand-in if it fails), then play it here."""
     ts = teams(world)
-    asked = [q["q"] for quiz in world.quizzes[-6:] for r in quiz["rounds"] for q in r.get("questions", [])]
+    # With their answers: the questions alone hid that a new one asked the same thing (the 12-04 plan's capital city)
+    asked = [f"{q['q']} ({q['a']})" for quiz in world.quizzes[-6:] for r in quiz["rounds"]
+             if r.get("kind") != "quotes" for q in r.get("questions", [])]
     user = (f"BRIEFING\n{world.summary_for_editor()}\n\nTHIS WEEK'S HEADLINES:\n"
             + "\n".join(f"  - {h}" for h in _week(world))
             + "\n\nTHE TOWN'S PAST:\n" + ("\n".join(f"  - {p}" for p in _past(world)) or "  (nothing yet)")
@@ -176,7 +237,7 @@ def commission(world: World) -> dict:
             + ("\n\nRECENT QUIZZES (don't ask these again):\n" + "\n".join(f"  - {q}" for q in asked) if asked else "")
             + creative.for_planner(world, SHOW))
     try:
-        booking = llm.complete_json(TASK, QuizBooking, _SYSTEM, user)
+        booking = llm.complete_json(TASK, QuizBooking, _SYSTEM, user, max_tokens=BOOK_TOKENS)
     except llm.LLMError as e:
         log.warning("quiz: no questions (%s); the stand-in quiz takes tonight", e)
         booking = None
@@ -191,10 +252,20 @@ def digest(world: World, day: str) -> str:
     ts, final = q["teams"], q["final"]
     rows = [f"At {q['venue']}: {ts[0]['name']} {final[0]}, {ts[1]['name']} {final[1]} (the result is played in code)."]
     for r in q["rounds"]:
-        if r.get("questions"):
+        if r.get("kind") == "quotes":
+            qs = r.get("questions", [])
+            real = sum(x["q"].startswith("Who said this") for x in qs)
+            rows.append(f"  {r['title']} (picked in code, not by the planner: {real} of {len(qs)} from the guests' "
+                        f"own lines on air, the rest the code's bank when the week had too few): "
+                        + " / ".join(f"{x['q']} ({x['a']})" for x in qs))
+        elif r.get("questions"):
             rows.append(f"  {r['title']}: " + " / ".join(f"{x['q']} ({x['a']})" for x in r["questions"]))
         else:
             rows.append(f"  {r['title']}: thrown in code")
+    tb = q.get("booked_tiebreak") or q.get("tiebreak")
+    if tb:
+        rows.append(f"  tiebreak (booked; {'asked' if q.get('tiebreak') else 'not needed'}): {tb['q']} "
+                    f"({tb['a']}{' ' + tb['unit'] if tb.get('unit') else ''})")
     return "\n".join(rows)
 
 
@@ -206,7 +277,8 @@ def enrol():
                "for, asks two pub teams seven rounds, two of them darts. Who answers, who is right and the score are "
                "played in code before a word is written; the writers give the teams their chat."),
         decides=("the questions of the four asked rounds (general, local, the week's news, pot luck), each with its "
-                 "answer and two wrong answers, and the tiebreak. Not the teams, the result, the darts or the chat"),
+                 "answer and two wrong answers, and the tiebreak. Not the teams, the result, the darts or the chat, "
+                 "nor Who Said That?, whose lines are picked in code from what the week's guests said on air"),
         digest=digest, books=should_commission)
 
 
@@ -286,7 +358,7 @@ def _play(booking: QuizBooking, ts: list[dict], seed: str, quotes: list | None =
     return rounds, score, tie
 
 
-QUOTE_CHARS = 170
+QUOTE_CHARS = world_mod.QUOTE_CHARS
 QUOTE_REACH = (7, 14, 28)          # days back Who Said That? looks for its lines, the week first
 
 
@@ -302,8 +374,10 @@ def _finished(said: str) -> str | None:
 
 
 def _quotes(world: World, ts: list[dict], booking: QuizBooking) -> list[Question]:
-    """Who Said That?: six lines the week's guests said on channel 7, as the town remembers them (Person.memories),
-    six different people, none of tonight's contestants, and never a line that names its speaker. A public
+    """Who Said That?: six lines the week's guests said on channel 7, in their own words (a memory's `line`,
+    world.quotable), six different people, none of tonight's contestants, and never a line that names its speaker.
+    Never the writer's note of the visit (`said`): read out as a saying, "Shows both the harbour log ... on the
+    title card" was a summary (the creative editor, 2026-11-24 and 2026-12-04). A public
     figure is easy, a resident heard twice middling, a once-heard caller hard. A thin week reaches back a fortnight,
     then a month, before the bank tops it up: the creative editor heard "prune" and "smallest prime" in Who Said That?
     at the 2026-11-16 rehearsal, where four of the week's lines were all it found ("find six real quotes")."""
@@ -317,15 +391,16 @@ def _quotes(world: World, ts: list[dict], booking: QuizBooking) -> list[Question
             if p.name in playing:
                 continue
             words = {w.lower() for w in re.findall(r"[A-Za-z']+", p.name) if len(w) > 2}
-            mine = [(m, said) for m in p.memories if m.get("date", "") >= since and m.get("said")
-                    and not words & {w.lower() for w in re.findall(r"[A-Za-z']+", m["said"])}
-                    and (said := _finished(m["said"]))]
+            mine = [(m, said) for m in p.memories if m.get("date", "") >= since and m.get("line")
+                    and not words & {w.lower() for w in re.findall(r"[A-Za-z]+", m["line"])}
+                    and (said := _finished(m["line"]))]
             if mine:
                 m, said = mine[-1]
+                said += "" if said.endswith(("!", "?")) else "."
                 level = 1 if p.kind == "official" else 2 if len(p.memories) > 1 else 3
                 when = date.fromisoformat(m["date"])
                 day = when.strftime("%A") if (today - when).days < 7 else f"{when:%A} {when.day} {when:%B}"
-                lines.append(Question(question=f"Who said this on {m['show']} on {day}: {said}",
+                lines.append(Question(question=f"Who said this on {m['show']} on {day}: \"{said}\"",
                                       answer=(f"{p.name}, {p.role}" if p.role and p.role != "resident" else p.name)[:80],
                                       difficulty=level))
         if len(lines) >= PER_ROUND:
@@ -346,7 +421,11 @@ def _record(world: World, ts: list[dict], booking: QuizBooking | None) -> dict:
     booking = booking or _stand_in(world)
     rounds, final, tie = _play(booking, ts, f"wits-play-{world.last_date}-{ts[0]['pub']}-{ts[1]['pub']}",
                                _quotes(world, ts, booking))
+    # The booked tiebreak, asked or not: "tiebreak" is None when it wasn't needed, and the creative editor, shown
+    # only that, told the planner twice to book one it had booked (2026-11-24, 2026-12-04).
     entry = {"date": world.last_date, "venue": ts[0]["name"], "teams": ts, "rounds": rounds, "tiebreak": tie,
+             "booked_tiebreak": {"q": booking.tiebreak.question, "a": booking.tiebreak.answer,
+                                 "unit": booking.tiebreak.unit},
              "final": final, "winner": 0 if final[0] > final[1] else 1, "stand_in": stand_in}
     _cast(world, ts)
     with world.lock:

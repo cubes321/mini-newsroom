@@ -1,5 +1,55 @@
 # Handover
 
+## Wexley Wits and the editor's notes (2026-12-05): the rules said the opposite
+
+The creative editor marked Wits "weak" on 11-24 and again on 12-04: its notes were ignored. The notes reached the
+booking, but three other things stopped them working.
+
+- **The prompt contradicted the notes.** General knowledge asked for "the kind every pub quiz asks". The news
+  round wanted "the answer in the headline as given", which made each question a headline with a hole in it.
+  THE TOWN'S PAST was the last fifteen stories to close, all of them that week's news. The rules are rewritten
+  (`quiz._SYSTEM`), and the editor's notes now come before them. THE TOWN'S PAST is now the founding, the
+  landmarks, the documentaries' history and stories closed before this week (`_past`). RECENT QUIZZES now
+  shows the answers.
+- **Who Said That couldn't be fixed by a note.** It is built in code from `memories[].said`, which holds the
+  writer's note of a visit ("Shows both the harbour log ... on the title card"). A memory now keeps a `line`:
+  one sentence the guest spoke on air. It comes from `world.quotable`, which takes a whole sentence of 6 to 28
+  words that isn't a greeting or a question and doesn't name the guest, nearest the note. Callers' lines are
+  picked by `writers._own_words`. The quiz reads only `line`. Memories before today have none, so the bank fills
+  the round until a week of lines builds up. Run over last week's cached scripts, the picker gives real lines,
+  such as "I hire out ladders for a living, I'm not going to climb down one."
+- **The editor never saw the tiebreak.** One was booked every night, but it was stored only when it was played.
+  It is now kept as `booked_tiebreak` and shown in the digest. The digest and `decides` also say that Who Said
+  That is code.
+
+**Replays.** I replayed the booking twice each, with the old prompt and the new one, on a copy of the town
+(nothing written).
+- The old prompt gave Canberra, Moby-Dick, "Which lights are still dark?" and councillors' wards.
+- The new one gave odd-fact general knowledge, news questions that name their place and people, and a local
+  round of landmarks.
+- But two news answers came from stories that hadn't aired: the juggling club came from a story's NEXT, and a
+  third mitten from a story not yet covered.
+- One of the four runs used all 16,000 tokens thinking and returned nothing, so the booking now gets 32,000.
+
+**Changes after the first replay:**
+- The news round gets the start of what was said on air with each headline (`_week`, `_told`), and is barred
+  from the open stories and their NEXT.
+- THE TOWN'S PAST adds the clubs, the darts league and its pubs, and the documentaries' history from before the
+  station's year. Its old stories are a draw seeded on the date.
+- RECENT QUIZZES bars answers only in general knowledge and pot luck.
+
+**Second replay**, a week on, with the first replay's questions as recent: the news answers were all from what
+aired (the cable under the Quay Steps, pigeons in the town-hall clock tower). The local round leaned on the
+clubs (Wexley Gulls, the rowing club, the Lugger "named after a small sailing boat"), and both runs asked much
+the same. The town has only two history facts from before the station (1871, 1890), so the local round will
+circle until it has more.
+
+Open:
+- The local round's small pool. Possibly a bank of town lore, which would be canon and needs the user's say.
+- Who Said That stays bank filler until a week of `line`s is kept. The digest tells the editor how many lines
+  were real.
+- Watch the next real Wits.
+
 ## Channel 8's shows past their plans (2026-12-05): bigger plans, booked backups, then trails
 
 From the 12-04 night's "loops past the plan" (below, What went wrong 2). Read in the log and the call log: Tideline's

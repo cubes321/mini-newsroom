@@ -536,13 +536,14 @@ def test_who_said_that_uses_the_weeks_guests_and_never_gives_the_name_away():
             ("Tam Buchanan", "lifeboat coxswain", "Tam Buchanan says the boat is ready."),         # names himself
             ("Gav Polglase", "darts captain", "Darts on Tuesday, quiz on Saturday."))):              # a contestant
         w.ensure_person(name, role)
-        w.remember_guest(name, "Coastwide", said, None)
+        w.remember_guest(name, "Coastwide", said, None,
+                         words=["Thanks for having me.", said.replace("Tam Buchanan says", "Tam Buchanan here, and")])
     ts = [{"pub": "the Lugger", "name": "The Lugger", "members": ["Gav Polglase", "Tracy Hendy"], "strength": 1.0},
           {"pub": "the Pilchard", "name": "The Pilchard", "members": ["Mick Jewell", "Lorraine Oates"], "strength": 1.0}]
     qs = quiz._quotes(w, ts, _booking())
     ours = [q for q in qs if "Coastwide" in q.question]
     assert len(qs) == quiz.PER_ROUND and [q.answer for q in ours] == ["Ruth Fairley, chandler"]
-    assert "crane is rebooked for the 17th" in ours[0].question
+    assert ours[0].question.endswith(': "The crane is rebooked for the 17th, so there is time to publish."')
 
 
 def test_who_said_that_reads_only_whole_sentences():
@@ -555,8 +556,10 @@ def test_who_said_that_reads_only_whole_sentences():
     assert quiz._finished(long) == "We open at six"
     w = world_mod.seed()
     w.ensure_person("Ruth Fairley", "chandler")
-    w.remember_guest("Ruth Fairley", "Coastwide", "The crane is rebooked for the 17th, so there is time.", None)
-    w.remember_guest("Ruth Fairley", "Morning Tide", "And the second crane wants to be pai…", None)
+    w.remember_guest("Ruth Fairley", "Coastwide", "Talked about the crane.", None,
+                     words=["The crane is rebooked for the 17th, so there is time."])
+    w.remember_guest("Ruth Fairley", "Morning Tide", "Talked about the second crane.", None,
+                     words=["And the second crane wants to be pai…"])
     ts = [{"pub": "the Lugger", "name": "The Lugger", "members": ["Gav Polglase"], "strength": 1.0},
           {"pub": "the Pilchard", "name": "The Pilchard", "members": ["Mick Jewell"], "strength": 1.0}]
     ours = [q for q in quiz._quotes(w, ts, _booking()) if q.answer.startswith("Ruth Fairley")]
@@ -673,3 +676,148 @@ def test_a_question_not_taken_up_doesnt_take_the_next_answer_as_its_bonus():
              line("clive", "Yes!")]
     steps = quiz._answers(lines, {"questions": qs}, [0, 0])
     assert steps == [[4, [quiz.OWN_POINTS, 0]], [6, [2 * quiz.OWN_POINTS, 0]]]
+
+
+def test_who_said_that_reads_what_guests_said_never_the_writers_note():
+    """2026-12-04: "Shows both the harbour log and the crew's ferry hour on the title card" went out as a saying: the
+    writer's note of a visit (guest_memory), not words anyone spoke. A memory keeps a line in the guest's own words
+    (world.quotable), and Who Said That? reads only that; a guest with none is left out."""
+    w = world_mod.seed()
+    w.ensure_person("Felix Ardagh", "actor")
+    w.remember_guest("Felix Ardagh", "The Inquiry", "Shows both the harbour log and the crew's ferry hour on the title card",
+                     None)                                          # no words: a template, or nothing quotable
+    w.ensure_person("Eileen Dray", "former lighthouse keeper")
+    w.remember_guest("Eileen Dray", "The Last Ferry", "Her theory on the March foghorn: salt crust", None,
+                     words=["Good evening, Dana.", "Is that right?",
+                            "It was salt, a crust of it right round the throat of the horn, and nobody had cleaned it.",
+                            "I kept that light for twenty years."])
+    ts = [{"pub": "the Lugger", "name": "The Lugger", "members": ["Gav Polglase"], "strength": 1.0},
+          {"pub": "the Pilchard", "name": "The Pilchard", "members": ["Mick Jewell"], "strength": 1.0}]
+    qs = quiz._quotes(w, ts, _booking())
+    assert not any("Felix" in q.answer or "title card" in q.question for q in qs)
+    ours = [q for q in qs if q.answer.startswith("Eileen Dray")]
+    assert len(ours) == 1 and "salt, a crust of it" in ours[0].question            # nearest the note, not the longest
+    assert len(qs) == quiz.PER_ROUND                                               # the bank tops up the round
+
+
+def test_a_guest_line_is_quotable_only_whole_unnamed_and_not_a_greeting():
+    q = world_mod.quotable
+    assert q(["Thank you for having me on the programme tonight."], "Ann Pike") is None
+    assert q(["Do you really think the ferry will be back by Monday?"], "Ann Pike") is None
+    assert q(["Ann Pike, chandler, and I've sold rope on this quay for years."], "Ann Pike") is None
+    assert q(["Yes.", "Short one."], "Ann Pike") is None
+    assert q(["We had nine boats out and every one came back before the tide turned!"], "Ann Pike") == \
+        "We had nine boats out and every one came back before the tide turned!"
+    long = "And " + "the rope goes round and round the bollard " * 6 + "again."
+    assert q([long], "Ann Pike") is None
+
+
+def test_the_writer_gives_the_memory_the_guests_own_lines_and_a_callers():
+    from newsroom import writers
+    from newsroom.models import CallLine, CallScript, InterviewScript, GuestLine
+    iv = InterviewScript(lines=[GuestLine(speaker="anchor", text="Welcome."),
+                                GuestLine(speaker="guest", text="Glad to be here, it's been a week.")],
+                         headline="A week on the quay", lower_third="Ann Pike, chandler", guest_name="Ann Pike")
+    assert writers._own_words(iv, "Ann Pike") == ["Glad to be here, it's been a week."]
+    call = CallScript(lines=[CallLine(speaker="host_a", text="Line one."),
+                             CallLine(speaker="guest", text="It's Joan, I'm ringing about the bins."),
+                             CallLine(speaker="guest", guest_name="Ivy Marchetti", text="The bins go out on Monday.")],
+                      headline="Bins", lower_third="Have Your Say", caller_name="Joan Tull", caller_from="Quay Lane")
+    assert writers._own_words(call, None) == ["It's Joan, I'm ringing about the bins."]
+    assert writers._own_words(call, "Ivy Marchetti") == ["The bins go out on Monday."]
+
+
+def test_the_local_round_gets_the_towns_past_not_this_weeks_news():
+    """2026-12-04: THE TOWN'S PAST was the last fifteen stories to close, all of them that week's news, and the local
+    round asked about councillors' wards and the Tides' league place."""
+    w = world_mod.seed()
+    w.last_date = "2026-12-04"
+    old = w.update_thread(None, "Bandstand Roof Mended", "Mended in time for the carols.")
+    new = w.update_thread(None, "Slipway Closed For Re-Pour", "Shut until Monday.")
+    for tid, day in ((old, "2026-11-20"), (new, "2026-12-03")):
+        t = w.thread(tid)
+        t.phase, t.updated = "closed", day
+    past = quiz._past(w)
+    assert past[0] == f"{w.town} was founded in {w.founded}" and any(l.startswith("landmark: ") for l in past)
+    assert any("Bandstand Roof Mended" in l for l in past) and not any("Slipway" in l for l in past)
+
+
+def test_the_editor_sees_the_booked_tiebreak_and_that_who_said_that_is_code():
+    w = world_mod.seed()
+    ts = [{"pub": "the Lugger", "name": "The Lugger", "members": ["Gav Polglase", "Tracy Hendy"], "strength": 1.0},
+          {"pub": "the Pilchard", "name": "The Pilchard", "members": ["Mick Jewell", "Lorraine Oates"], "strength": 1.0}]
+    q = quiz._record(w, ts, _booking())
+    text = quiz.digest(w, w.last_date)
+    assert q["booked_tiebreak"]["q"] == _booking().tiebreak.question
+    assert "tiebreak (booked; " in text and _booking().tiebreak.question in text
+    assert "picked in code, not by the planner" in text
+    old = dict(q)
+    old.pop("booked_tiebreak")
+    w.quizzes = [old]
+    quiz.digest(w, w.last_date)                                          # a quiz kept before 2026-12-05 still reads
+    from entertainment import creative
+    before = creative.SHOWS.get(quiz.SHOW)
+    quiz.enrol()
+    try:
+        assert "nor Who Said That?" in creative.SHOWS[quiz.SHOW].decides
+    finally:
+        creative.SHOWS.pop(quiz.SHOW, None)
+        if before:
+            creative.SHOWS[quiz.SHOW] = before
+
+
+def test_a_quote_never_names_its_speaker_even_as_a_possessive_and_keeps_mrs_and_decimals_whole():
+    q = world_mod.quotable
+    assert q(["That was Tessa's sponsor sheet, and every name on it paid up."], "Tessa Brannock") is None
+    assert q(["I took it to Mrs. Pell and she knew the boat at once."], "Ann Pike") == \
+        "I took it to Mrs. Pell and she knew the boat at once."
+    assert q(["The tide came in 3.5 metres higher than the board said it would."], "Ann Pike") == \
+        "The tide came in 3.5 metres higher than the board said it would."
+
+
+def test_the_news_round_gets_what_was_said_with_each_headline():
+    """A replay on 2026-12-05 took news answers from the briefing's stories' plans (the juggling club, from a NEXT
+    not yet aired): the round now has what was said on air with each headline, and nothing else."""
+    w = world_mod.seed()
+    w.last_date = "2026-12-04"
+    w.archive += [{"date": "2026-12-03", "type": "bulletin", "headline": "Slipway Closed For Re-Pour",
+                   "text": "Thanks, Dana. The slipway on the harbour is shut until Monday, and the Saltby ferry "
+                           "lands at the east stairs. " + "More on that later. " * 20},
+                  {"date": "2026-12-03", "type": "interview", "headline": "A Chat About Knitting", "text": "Hello."}]
+    week = quiz._week(w)
+    assert len(week) == 1 and week[0].startswith("Slipway Closed For Re-Pour: The slipway on the harbour is shut")
+    told = week[0].split(": ", 1)[1]
+    assert len(told) <= quiz.TOLD_CHARS and told.endswith("later.") and "Dana" not in told
+    assert "Never from the briefing's open\n  stories or their NEXT" in quiz._SYSTEM
+
+
+def test_the_local_round_has_the_clubs_and_a_different_draw_of_old_stories_each_night():
+    w = world_mod.seed()
+    w.last_date = "2026-12-04"
+    for i in range(30):
+        t = w.thread(w.update_thread(None, f"Old Story Number {i}", "Done."))
+        t.phase, t.updated = "closed", "2026-11-01"
+    past = quiz._past(w)
+    assert any("the Tides" in l and "Tidewater Stadium" in l for l in past)
+    assert any(darts.LEAGUE in l for l in past)
+    olds = [l for l in past if l.startswith("Old Story")]
+    assert len(olds) == quiz.PAST_STORIES
+    w.last_date = "2026-12-11"
+    assert [l for l in quiz._past(w) if l.startswith("Old Story")] != olds
+    w.documentaries = [{"date": "2026-11-20", "title": "The Bell", "timeline": [
+        {"date": "1910", "event": "Background: the boathouse bell is first rung for the Ellen Vance."},
+        {"date": "2026-10-30", "event": "Thread t250 opens: the bell is sent for a new pin."}]}]
+    past = quiz._past(w)
+    assert "1910: the boathouse bell is first rung for the Ellen Vance." in past
+    assert not any("Thread t250" in l for l in past)
+
+
+def test_the_editor_hears_how_many_who_said_that_lines_were_real():
+    w = world_mod.seed()
+    ts = [{"pub": "the Lugger", "name": "The Lugger", "members": ["Gav Polglase", "Tracy Hendy"], "strength": 1.0},
+          {"pub": "the Pilchard", "name": "The Pilchard", "members": ["Mick Jewell", "Lorraine Oates"], "strength": 1.0}]
+    w.ensure_person("Eileen Dray", "former lighthouse keeper")
+    w.remember_guest("Eileen Dray", "The Last Ferry", "The foghorn", None,
+                     words=["It was salt, a crust of it right round the throat of the horn."])
+    quiz._record(w, ts, _booking())
+    assert f"1 of {quiz.PER_ROUND} from the guests' own lines on air" in quiz.digest(w, w.last_date)

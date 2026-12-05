@@ -286,7 +286,8 @@ def test_who_said_that_reaches_back_before_the_bank():
     for i, first in enumerate(("Agnes", "Bernard", "Cyril", "Dora", "Edna", "Fred")):
         p = w.ensure_person(f"{first} Tester", "resident")
         p.memories = [{"date": "2026-11-12" if i > 2 else "2026-11-21", "show": "Coastwide",
-                       "said": f"The quay was busy and the tea was strong, number {i}."}]
+                       "said": f"Talked about the quay, number {i}.",
+                       "line": f"The quay was busy and the tea was strong, number {i}."}]
     booking = NS(general=[], news=[], potluck=[])
     qs = quiz._quotes(w, [{"members": []}, {"members": []}], booking)
     assert sum(q.question.startswith("Who said this") for q in qs) == quiz.PER_ROUND

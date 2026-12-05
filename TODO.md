@@ -585,10 +585,41 @@ bottom with the date.
   trails opened on the programme card; the editor marked Tideline and The Slipway "fair". Fixed after them: the
   residents retold Tideline's backups (now told only to the backups, booked free of the tide and the light), and
   The Slipway's try-it gave a wrong result (the bits now book the right answer). Watch the next real Channel 8 night.
-- [ ] **Wexley Wits ignores the creative editor's notes** (2026-12-04, "weak"): "the plan ignored most of last
+- [x] **Wexley Wits ignores the creative editor's notes** (2026-12-04, "weak"): "the plan ignored most of last
   week's notes a second time": the week's news questions still vague, Who Said That still summaries rather than
-  sayings, pub-card general knowledge, no tiebreak booked. Check the notes reach Wits' planner and how its prompt
-  weighs them.
+  sayings, pub-card general knowledge, no tiebreak booked. **Done 2026-12-05.** The notes did reach the planner (at
+  the end of a 31k-character prompt). Three things kept them from landing:
+  - Wits' own rules said the opposite. General knowledge asked for "the kind every pub quiz asks", and news
+    for "the answer in the headline as given". THE TOWN'S PAST was this week's closed stories, so the local
+    round was news too.
+  - Who Said That is built in code from `memories[].said`. That field holds the writer's note of a visit, not
+    the guest's words, so no note to the planner could fix it.
+  - The tiebreak was booked every time, but it was stored only when it was played, so the editor never saw it.
+
+  Fixed:
+  - The rules are rewritten: a strange true fact behind each answer, no staples, news questions that name
+    the place and the people, and the editor's notes overriding the rules.
+  - THE TOWN'S PAST is now the founding, the landmarks, the documentaries' history and stories closed before
+    this week. RECENT QUIZZES now carries the answers.
+  - A memory now keeps a `line` in the guest's own words (`world.quotable`, from `writers._own_words`).
+    Who Said That reads only that, and the bank tops up the round until a week of lines is kept.
+  - The booked tiebreak is stored and shown in the digest. The editor is told that Who Said That is code.
+  - The booking gets 32,000 tokens: one replay of four thought through 16,000 and replied with nothing.
+
+  Replayed twice each, old prompt against new, on a copy of the town. Old: Canberra, Moby-Dick, murder of
+  crows, "Which lights are still dark?", councillors' wards. New: wombat droppings, Plimsoll line, ketchup as
+  medicine; "Iris Tregenza is building a driftwood heron in Port Wexley. Which group's stage in Saltby is it
+  heading for?"; a local round of landmarks and the Mariner's Gale.
+
+  Two news answers came from stories not yet aired. The news round now gets what was said with each headline,
+  and its answers come only from that. A second replay a week on: grounded news; a local round of the clubs.
+  See HANDOVER.
+- [ ] **Wits' local round has a small pool** (2026-12-05): the town has two history facts from before the
+  station (1871, 1890), so the local round circles the clubs, landmarks and the calendar. A bank of town lore
+  would be canon: the user's say.
+- [ ] **Who Said That is bank filler until a week of guests' own lines is kept** (from 2026-12-05). The user chose
+  the filler over a one-off backfill from the cached scripts (2026-12-05). Check the digest's "N of 6" on the next
+  real Wits.
 - [ ] **High Water beyond the steps** (the creative editor, 2026-12-04, "fair"): the tide narration lost track of
   prizes as well as steps, both climbers' histories drifted within the half hour "as they did last time", and the
   questions repeated a shape ("longest river in…" twice). Prizes in hand and made fast are in the game, like the

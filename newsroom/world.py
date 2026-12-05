@@ -26,7 +26,7 @@ under it, so the player waits milliseconds at most.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 import json
 import logging
 import random
@@ -79,6 +79,10 @@ HISTORY_DOCS = 5                # the documentaries the desk and editors are sho
 HISTORY_PER_DOC = 4             # with this many background facts each;
 HISTORY_FACTS = 6               # the writers, this many of the newest background facts
 GUEST_MEMORIES = 4              # what a guest said on air, the last few appearances
+QUOTE_CHARS = 130               # a line kept in their own words (quotable): Who Said That? reads it after its question
+QUOTE_WORDS = (6, 28)
+_NOT_QUOTES = ("thanks", "thank you", "cheers", "yes", "no", "oh", "well", "right", "hello", "morning",
+               "good morning", "good afternoon", "good evening", "evening", "afternoon", "hi")
 RETURN_RIPE_S = 12 * 3600       # a loose end waits this long (air time) before the guest is offered back
 RETURN_EXPIRE_S = 7 * 86400     # and is forgotten after this
 
@@ -192,6 +196,33 @@ class Thread:
     waits_until: str = ""           # ISO date: in the running-stories pool until its NEXT is due (pool_threads)
     closes_on: str = ""             # ISO date: closed with its ending still to come, held till then (desk._held)
     covered_ts: float = 0.0         # when a piece on it was last written, on the broadcast clock (desk._held)
+
+
+def quotable(words: Sequence[str], name: str, about: str = "") -> str | None:
+    """One sentence a guest said on air, as they said it, for Who Said That? (entertainment/quiz.py): whole, of
+    QUOTE_WORDS words and at most QUOTE_CHARS, not a greeting or a question, and never naming them. The one
+    nearest what the writer noted of the visit (`about`), then the longest. None if no sentence will do: the
+    quiz used the writer's note itself until 2026-12-05, and the creative editor heard summaries read out as
+    sayings ("Shows both the harbour log ... on the title card")."""
+    own = {w.lower() for w in re.findall(r"[A-Za-z]+", name) if len(w) > 2}
+    topic = {w for w in re.findall(r"[a-z']{4,}", about.lower())}
+    best, key = None, None
+    for text in words:
+        # "Mrs. Pell" and "3.5" aren't sentence ends: held as a middle dot while the sentences are cut
+        text = re.sub(r"\b(Mr|Mrs|Ms|Dr|St)\.", "\\1\u00b7", (text or "").replace("\n", " "))
+        text = re.sub(r"(\d)\.(\d)", "\\1\u00b7\\2", text)
+        for s in re.findall(r"[^.!?]+[.!?]+", text):
+            s = s.strip().replace("\u00b7", ".")
+            ws = re.findall(r"[A-Za-z0-9']+", s)
+            low = s.lower()
+            if (not QUOTE_WORDS[0] <= len(ws) <= QUOTE_WORDS[1] or len(s) > QUOTE_CHARS or s.endswith("?")
+                    or any(low == o or low.startswith((o + " ", o + ",", o + ".", o + "!")) for o in _NOT_QUOTES)
+                    or own & {w.lower() for w in re.findall(r"[A-Za-z]+", s)}):     # "Tessa's" names Tessa
+                continue
+            k = (len(topic & {w.lower() for w in ws}), len(ws))
+            if key is None or k > key:
+                best, key = s, k
+    return best
 
 
 def named_in(people, text: str) -> list[str]:
@@ -972,15 +1003,19 @@ class World:
 
     @_locked
     def remember_guest(self, name: str, show: str, said: str | None, ask: str | None,
-                       now: float | None = None) -> None:
+                       now: float | None = None, words: Sequence[str] = ()) -> None:
         """Keep what a guest said on air and anything to ask them next time. A guest chat is not
-        news: this is where it goes instead of a thread."""
+        news: this is where it goes instead of a thread. `said` is the writer's note of it; `words`, the guest's
+        own lines, give the memory one sentence as they said it (quotable), for Who Said That?."""
         p = self.person_by_name(name)
         if p is None:
             return
         now = now or schedule.now()
         if said and said.strip():
-            p.memories = (p.memories + [{"date": self.last_date, "show": show, "said": said.strip()}])[-GUEST_MEMORIES:]
+            memory = {"date": self.last_date, "show": show, "said": said.strip()}
+            if line := quotable(words, name, said):
+                memory["line"] = line
+            p.memories = (p.memories + [memory])[-GUEST_MEMORIES:]
         if ask and ask.strip():
             keep = [e for e in p.loose_ends if now - e["ts"] < RETURN_EXPIRE_S][-1:]
             p.loose_ends = keep + [{"ts": now, "date": self.last_date, "show": show, "ask": ask.strip()}]
