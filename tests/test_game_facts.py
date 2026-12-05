@@ -207,3 +207,13 @@ def test_putting_right_keeps_the_form_and_leaves_a_step_of_two_alone():
     assert lines[0].text == "Seven it is: Doris Penhallow, on step Five."
     late = [*ROUND4[:7], _l("Lenny is back on step one, Doris on twelve.")]             # three or six: either could be
     assert hs.mend_steps(late, HW, 3) == [] and late[-1].text == "Lenny is back on step one, Doris on twelve."
+
+
+def test_the_tide_after_a_verdict_in_the_same_line_is_left_alone():
+    lines = _round3_1204()
+    brass = next(i for i, l in enumerate(lines) if "copper and zinc" in l.text)
+    lines[brass].text += " And now, folks: here it comes, two steps up to step seven."   # no tide word in it
+    assert hs.step_slips(lines, HW_1204, 2)[1:] and not any("seven" in s for s in hs.step_slips(lines, HW_1204, 2))
+    hs.mend_steps(lines, HW_1204, 2)
+    assert lines[brass].text.endswith("you slip down to step ten. And now, folks: here it comes, two steps up to step "
+                                      "seven.")

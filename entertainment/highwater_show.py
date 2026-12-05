@@ -543,8 +543,9 @@ def _slips(lines, k: dict, n: int) -> list[dict]:
 
     "To step N" in Des's verdict, the first line of his after a question is asked: where that turn took the climber.
     The 2026-12-04 round 3 started Sybil Marr a step low ("you're on step four", on five) and every verdict after it
-    followed ("you slip down to step three", "you climb up to step five"); the opening steps alone were caught. A
-    sentence about the tide ("up to step seven") or naming the other climber is left alone."""
+    followed ("you slip down to step three", "you climb up to step five"); the opening steps alone were caught. Only
+    the verdict's first "to step" is read, and none from a sentence about the tide on, so the tide's "two steps, up to
+    step seven" in the same line is left alone; nor one in a sentence naming the other climber."""
     r = k["game"]["rounds"][n]
     turns = r["turns"]
     asked = [t for t in turns if "question" in t]
@@ -563,6 +564,7 @@ def _slips(lines, k: dict, n: int) -> list[dict]:
     out = []
     for i in host:
         text = lines[i].text or ""
+        verdict_read = False                         # only a verdict's first "to step" is the climber's
         for start, sentence in _sentences(text):
             named = [(sentence.lower().rfind(first.lower()), who) for who, first in names.items()]
             for m in _ON_STEP.finditer(sentence):
@@ -587,13 +589,21 @@ def _slips(lines, k: dict, n: int) -> list[dict]:
                     out.append({"line": i, "at": start + m.start(1), "word": m.group(1), "said": said, "who": who,
                                 "steps": sorted(s for s in allowed if s is not None), "sentence": sentence})
             t = verdicts.get(i)
-            if t is None or _TIDE_WORDS.search(sentence) or any(p >= 0 and who != t["who"] for p, who in named):
+            if t is None or verdict_read:
                 continue
-            for m in _TO_STEP.finditer(sentence):
-                said = int(m.group(1)) if m.group(1).isdigit() else _NUMBERS[m.group(1).lower()]
-                if said != t["to"]:
-                    out.append({"line": i, "at": start + m.start(1), "word": m.group(1), "said": said,
-                                "who": t["who"], "steps": [t["to"]], "sentence": sentence})
+            if _TIDE_WORDS.search(sentence):
+                verdict_read = True                  # the tide has come in: no step after it is the climber's
+                continue
+            m = _TO_STEP.search(sentence)
+            if m is None:
+                continue
+            verdict_read = True
+            if any(p >= 0 and who != t["who"] for p, who in named):
+                continue                             # the other climber named: "Doris goes to step eight too"
+            said = int(m.group(1)) if m.group(1).isdigit() else _NUMBERS[m.group(1).lower()]
+            if said != t["to"]:
+                out.append({"line": i, "at": start + m.start(1), "word": m.group(1), "said": said,
+                            "who": t["who"], "steps": [t["to"]], "sentence": sentence})
     return out
 
 
