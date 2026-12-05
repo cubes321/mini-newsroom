@@ -85,9 +85,9 @@ def _stub(monkeypatch, scene=None, fail=False):
 def test_marina_row_follows_wits_bare_and_never_wraps_onto_a_scene(channel):
     assert schedule.show_at(_at(20, 25)).id == "marina" and schedule.show_end(_at(20, 25)) == _at(20, 40)
     sh = schedule.get("marina")
-    loop = [sh.item(pos) for pos in range(soap.SCENES, soap.SCENES + 16)]         # the spare minutes, four laps
+    loop = [sh.item(pos) for pos in range(soap.SCENES, len(sh.pattern))]          # the spare minutes, once
     briefs = [it.brief for it in loop if it.type is T.interview]
-    assert all(b.startswith("{x") for b in briefs) and len(set(briefs)) == len(briefs) == 12   # never one twice
+    assert briefs == ["{x%d}" % k for k in range(1, soap.SPARES + 1)] and sh.trails    # never one twice, no wrap
     assert [it.type for it in loop[:4]] == [T.interview] * 3 + [T.ad_break]           # three side scenes, a break
     assert sh.closing[0].brief == "{s%d}" % soap.SCENES                   # the cliffhanger lands at the end
     assert "marina" in player.BARE_SHOWS and "marina" in writers.FICTION_SHOWS and player.SEATS["marina"] == 3
@@ -368,22 +368,54 @@ def test_tidy_keeps_answers_auxiliaries_and_the_planned_last_line():
     assert mend(said, keep="Sal reads the letter twice.") == [t for _, t in said]   # the planned last line stays
 
 
-def test_a_long_night_never_airs_the_same_quiet_moment_twice(channel, monkeypatch):
-    """2026-11-16, the first real Channel 8 evening: the plan gave five spares, Marina Row had four quiet moments,
-    and the tenth spare came round to the first: "the weather and the boats" at The Mermaid aired twice."""
-    assert len(M.quiet) >= soap.QUIET_NEEDED
+def test_tonights_order_has_the_plans_side_scenes_and_no_quiet_moment(channel, monkeypatch):
+    """2026-12-04: the plan booked seven side scenes, and the stock quiet moments after them brought back the
+    weather at The Mermaid and the photograph box, both banned by the editor. The order now has as many side scenes as
+    the plan booked, then the channel's trails (Show.trails)."""
     w = world_mod.seed()
     _stub(monkeypatch)
     soap.commission(w, M)
     ep = soap.booked(w, M)
     assert len(ep["spares"]) == soap.SPARES_MIN                                # the fewest a plan gives
-    briefs = [b for item in soap.show(M).pattern if getattr(item, "brief", None) and isinstance(item.brief, tuple)
-              for b in item.brief]
-    scenes = [soap._scene(ep, M, b) for b in briefs]
-    quiet = [sc for sc, key, _ in scenes if int(key[1:]) >= len(ep["spares"])]          # past the plan's own
-    assert len(quiet) == 3 * soap.SPARE_LAPS - soap.SPARES_MIN
-    assert len({q["beats"] for q in quiet}) == len(quiet)
-    assert not any("earlier tonight" in q["beats"] for q in quiet)
+    monkeypatch.setattr(world_mod, "current", lambda: w)
+    sh = schedule.TONIGHT[M.id](schedule.SHOWS[M.id])
+    briefs = [schedule.as_item(e).brief for e in sh.pattern]
+    assert [b for b in briefs if b.startswith("{x")] == ["{x%d}" % k for k in range(1, soap.SPARES_MIN + 1)]
+    assert sh.trails and sh.whole_order and sh.closing[0].brief == "{s%d}" % soap.SCENES
+    scenes = [soap._scene(ep, M, b) for b in briefs if b.startswith("{x")]
+    assert not any("quiet moment" in sc["beats"] for sc, _, _ in scenes)
+    assert [schedule.as_item(e).type for e in sh.pattern][-1] is T.interview      # no break before the trails
+    # Not booked yet as the show starts: the order as it stands, nine side scenes, a quiet moment for any past the plan
+    w.soaps[M.id]["episodes"] = []
+    assert schedule.TONIGHT[M.id](schedule.SHOWS[M.id]) is schedule.SHOWS[M.id]
+    assert len(M.quiet) >= soap.QUIET_NEEDED
+
+
+def test_marina_row_ends_on_its_cliffhanger_at_twenty_to_nine_with_trails_before_it(channel, monkeypatch):
+    """At the lengths of 2026-12-04 (scenes 33-95 s, side scenes about 50), the plan's seven side scenes, the
+    trails, and the cliffhanger scene by 20:40."""
+    from newsroom.buffer import Buffer
+    from newsroom.producer import Producer
+
+    w = world_mod.seed()
+    _stub(monkeypatch)
+    soap.commission(w, M)
+    ep = soap.booked(w, M)
+    ep["spares"] = (ep["spares"] * 2)[:7]
+    monkeypatch.setattr(world_mod, "current", lambda: w)
+    p = Producer(Buffer(), 600, start_ts=_at(20, 20))
+    segs, ended = [], None
+    for _ in range(60):
+        ts = p.cursor_ts
+        seg = p.plan_one()
+        if seg.show != M.id:
+            ended = ts
+            break
+        segs.append(seg)
+        p.cursor_ts = ts + {T.bumper: 6, T.ad_break: seg.target_s}.get(seg.type, 66 if seg.brief.startswith("{s") else 50)
+    assert ended is not None and abs(ended - _at(20, 40)) <= 60
+    assert [s.brief for s in segs if s.brief.startswith("{x")] == ["{x%d}" % k for k in range(1, 8)]
+    assert [s for s in segs if s.part == "trails"] and segs[-1].brief == "{s%d}" % soap.SCENES
 
 
 def test_a_series_with_few_quiet_moments_asks_the_one_that_comes_round_to_differ(channel, monkeypatch):

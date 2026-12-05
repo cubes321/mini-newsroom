@@ -42,6 +42,8 @@ def _plan(meets=("Gwen Tarrant", "Eamon Trask", "Ruth Hallam")):
                     for k in range(1, wildlife.SEQUENCES + 1)],
         "meets": [{"name": n, "role": "counter on the estuary", "gender": "f", "age": "old",
                    "talk": "thirty winters of counting"} for n in meets],
+        "backups": [{"angle": f"backup {k}: a subject of its own", "shot": "close"}
+                    for k in range(1, wildlife.BACKUPS + 1)],
         "close": "Go at dawn on a falling tide, and stay on the path."})
 
 
@@ -70,14 +72,80 @@ def test_tideline_follows_marina_row_at_twenty_to_nine_and_undo_takes_it_off():
     assert "tideline" not in schedule.SHOWS and "hide" not in scenes.SCENES and "tideline" not in player.AIRED_HOOKS
 
 
-def test_spare_minutes_go_to_new_notebook_moments_never_a_planned_item_again():
+def test_the_order_airs_once_with_its_booked_backups_last_then_trails_and_the_close():
+    """2026-12-04: past the plan the loop went round notebook angles chosen in code; "what it eats" retold the fishing
+    sequence and "where to watch" was a second close. Now every item is booked, and the order never wraps."""
     sh = wildlife.show_def()
-    planned = {sh.item(k).brief for k in range(sh.loop_from)} - {""}          # the bumper and the break have none
-    spares = [sh.item(k).brief for k in range(sh.loop_from, sh.loop_from + 4 * (len(sh.pattern) - sh.loop_from))]
-    assert not planned & set(spares)
-    notebook = [b for b in spares if b.startswith("{x")]
-    assert len(notebook) == len(set(notebook)) == wildlife.SPARES
+    briefs = [schedule.as_item(e).brief for e in sh.pattern]
+    assert sh.trails and not sh.once
+    assert [b for b in briefs if b.startswith("{w")] == ["{w%d}" % k for k in range(1, wildlife.SEQUENCES + 1)]
+    assert briefs[-wildlife.BACKUPS:] == ["{x%d}" % k for k in range(1, wildlife.BACKUPS + 1)]
+    assert len(briefs) == len(set(briefs) - {""}) + briefs.count("")                # nothing twice
+    assert [schedule.as_item(e).type for e in sh.pattern].count(T.ad_break) == 1
     assert sh.closing[0].brief == "{close}"
+    # about the slot at the lengths items ran on 2026-12-04 (sequences 70 s, meetings 158 s, notebook moments 55 s)
+    ran = 10 + 32 + wildlife.SEQUENCES * 70 + wildlife.MEETS * 158 + 60 + wildlife.BACKUPS * 55 + 45
+    assert 1050 <= ran <= 1250
+
+
+def test_the_backups_are_the_plans_and_the_notebook_only_stands_in(channel, monkeypatch):
+    w = _world()
+    _stub(monkeypatch)
+    wildlife.commission(w)
+    x2 = wildlife.brief_for(w, "{x2}")
+    assert "backup 2: a subject of its own" in x2 and "late in the day" in x2
+    assert "backup 1" in x2 and "backup 2" not in x2.split("LEAVE TO THE OTHER ITEMS")[1]   # the others, not itself
+    _stub(monkeypatch, fail=True)
+    w2 = _world("2026-11-21")
+    ep = wildlife.commission(w2)
+    assert ep["stand_in"] and len(ep["backups"]) == wildlife.BACKUPS
+    assert not any("WHAT IT EATS" in n or "WHERE TO WATCH" in n for n in wildlife.NOTEBOOK)
+    del ep["backups"]                                       # an episode booked before backups: the notebook stands in
+    assert "FIELD-NOTEBOOK" in wildlife.brief_for(w2, "{x1}") and "{what}" not in wildlife.brief_for(w2, "{x1}")
+
+
+def test_a_sequence_is_told_what_the_other_items_tell():
+    """The planned December sequence retold sequence 2's fishing at the pool's edge and never said its own."""
+    ep = {"watches": [{"angle": f"Watch {k} is about thing {k}. More."} for k in range(1, 7)],
+          "backups": [{"angle": "Backup one."}], "meets": [{"talk": "Ruth reads the weather."}], "close": "Come at dawn."}
+    out = wildlife._others(ep, "w3")
+    assert "Watch 2 is about thing 2." in out and "Watch 3" not in out and "More." not in out
+    assert "Ruth reads the weather." in out and "Come at dawn." in out and "Backup one." in out
+
+
+def test_rowan_never_says_his_own_name_and_a_sentence_said_before_goes(channel, monkeypatch):
+    from newsroom.models import InterviewScript, LiveLine, BulletinScript
+    w = _world()
+    _stub(monkeypatch)
+    wildlife.commission(w)
+    seg = Segment(slot_id=5, type=T.links, show="tideline", brief="{w3}", target_s=75)
+    glass = BulletinScript(headline="The heron", lower_third="Tideline", lines=[
+        LiveLine(speaker="naturalist", text="Ruth looks to the heron."),
+        LiveLine(speaker="naturalist", text="When he's down at the lip, I'll put the kettle on. That's my glass, Rowan.")])
+    with pytest.raises(llm.AskAgain):
+        wildlife.check(seg, glass, w)
+    ok = BulletinScript(headline="The heron", lower_third="Tideline", lines=[
+        LiveLine(speaker="naturalist", text="Rowan's old hide is just there.")])
+    wildlife.check(seg, ok, w)
+    monkeypatch.setattr(wildlife.said, "today", lambda world, show: [
+        "Watch the head. It stays low, the eye fixed on the shallow edge, and a fish is gone."])
+    again = BulletinScript(headline="The heron", lower_third="Tideline", lines=[
+        LiveLine(speaker="naturalist", text="Watch the head. It stays low, the eye fixed on the shallow edge, and a "
+                                            "fish is gone. Then he waits."),
+        LiveLine(speaker="naturalist", text="The light is short now, and he feeds whenever the water lets him.")])
+    wildlife.check(seg, again, w)
+    assert [l.text for l in again.lines] == ["Watch the head. Then he waits.",                # short ones stay
+                                             "The light is short now, and he feeds whenever the water lets him."]
+    only = BulletinScript(headline="The heron", lower_third="Tideline", lines=[
+        LiveLine(speaker="naturalist", text="Watch the head. It stays low, the eye fixed on the shallow edge, and a "
+                                            "fish is gone.")])
+    with pytest.raises(llm.AskAgain):
+        wildlife.check(seg, only, w)
+
+
+def test_the_booking_has_room_to_think():
+    """2026-12-04: Flash spent 15,913 of its 16,000 tokens on reasoning and failed validation."""
+    assert wildlife.BOOK_TOKENS >= 32000
 
 
 # ------------------------------------------------------------------ the sight, in code
@@ -346,3 +414,23 @@ def test_the_opening_gives_no_count_and_a_resident_agrees_with_rowans(channel, m
     assert any("they give no number or count of it at all" in b for b in meets)    # told it, all three said "eight"
     assert str(ep["count"]) not in " ".join(meets)
     assert "never a new name for a pool" in writers.SHOW_SYSTEMS["tideline"][T.links]
+
+
+def test_the_counters_and_the_seals_match_and_a_shop_counter_doesnt():
+    """Until 2026-12-05 the \b around "counter" and "seals?" were backspace characters, and neither ever matched."""
+    assert wildlife.WILD_ROLE.search("volunteer counter for the county wader survey")
+    assert not wildlife.WILD_ROLE.search("hardware counter assistant, Fowle & Sons")
+    assert not wildlife.WILD_ROLE.search("encounter group leader")
+    assert wildlife.WILD_SAID.search("the seals were hauled out") and not wildlife.WILD_SAID.search("sealed it")
+    assert not any(ord(c) < 32 and c not in "\n\t" for c in open(wildlife.__file__, encoding="utf-8").read())
+
+
+def test_an_opening_or_close_may_say_rowan_polglase(channel, monkeypatch):
+    from newsroom.models import BulletinScript, LiveLine
+    w = _world()
+    _stub(monkeypatch)
+    wildlife.commission(w)
+    for tok, text in (("{close}", "From me, Rowan Polglase, goodbye."), ("{w2}", "There he goes, Rowan Polglase's heron.")):
+        seg = Segment(slot_id=5, type=T.links, show="tideline", brief=tok, target_s=45)
+        wildlife.check(seg, BulletinScript(headline="The heron", lower_third="Tideline",
+                                           lines=[LiveLine(speaker="naturalist", text=text)]), w)

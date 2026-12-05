@@ -44,7 +44,7 @@ from newsroom.schedule import Item as I, Show
 from newsroom.sprites import Look
 from newsroom.world import World
 
-from . import creative
+from . import creative, said
 
 log = logging.getLogger(__name__)
 
@@ -457,24 +457,8 @@ def _place(backdrop: str) -> str:
 
 
 def _said_today(world: World) -> list[str]:
-    """Each item written today, in order, in full: from its cache entry, since the archive keeps only its first 400
-    characters (and an item's later lines are where a meeting establishes things: the brakes tested on the hill)."""
-    from newsroom.config import CONFIG
-
-    with world.lock:
-        entries = [a for a in world.archive if a["date"] == world.last_date and a.get("show") == SHOW
-                   and a["type"] != T.ad_break.value]
-    out = []
-    for a in entries:
-        words = ""
-        if a.get("hash"):
-            try:
-                seg = json.loads((CONFIG.paths.cache / f"{a['hash']}.json").read_text(encoding="utf-8"))
-                words = " ".join(l.get("text", "") for l in seg.get("lines", []) if l.get("text"))
-            except (OSError, ValueError):
-                pass
-        out.append(words or a.get("text") or "")
-    return out
+    """Each item written today, in order, in full (said.today): the archive keeps only its first 400 characters."""
+    return said.today(world, SHOW)
 
 
 ORDER_STEPS = ("open", *(t for k in range(1, STOPS + 1) for t in (f"m{k}",) + ((f"r{k}",) if k < STOPS else ())),
@@ -766,24 +750,14 @@ def _no_goodbye(script) -> None:
     script.lines = kept
 
 
-def _words_of(sentence: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9']+", sentence.lower()))
+_words_of = said.words_of
 
 
 def _not_again(world: World, script) -> None:
-    """A sentence said word for word in an earlier item today goes: told not to, the meeting at the Crown still
-    opened with the arrival's "Right, I've made it to the back room of the Crown" (rehearsal, 2026-11-16). Only
-    sentences of five words or more, so "Thank you." and "Right." may come round. Each earlier item in full
-    (`_said_today`): the archive's own text stops at 400 characters."""
-    said = {_words_of(x) for text in _said_today(world) for x in re.split(r"(?<=[.!?])\s+", text)}
-    kept = []
-    for l in script.lines:
-        sentences = re.split(r"(?<=[.!?])\s+", l.text.strip())
-        left = [x for x in sentences if len(_words_of(x).split()) < 5 or _words_of(x) not in said]
-        if left:
-            l.text = " ".join(left)
-            kept.append(l)
-    script.lines = kept
+    """A sentence said word for word in an earlier item today goes (said.not_again): told not to, the meeting at the
+    Crown still opened with the arrival's "Right, I've made it to the back room of the Crown" (rehearsal,
+    2026-11-16). Only sentences of five words or more, so "Thank you." and "Right." may come round."""
+    said.not_again(world, script, SHOW)
 
 
 def check(seg, script, world: World) -> None:

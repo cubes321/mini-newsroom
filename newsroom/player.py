@@ -249,8 +249,8 @@ class Player:
         self.wait_until = None
         if seg.type not in GAP:
             self.ads_in_row = self.gap_n = 0
-        if (seg.work.get("continuity") or {}).get("kind") == "programmes":
-            self.programmes_at = now
+        if (seg.work.get("continuity") or {}).get("kind") == "programmes" or seg.work.get("programmes"):
+            self.programmes_at = now                     # a show's trails open on the programme card
         if not replay and seg.type not in GAP:
             self.buffer.mark(seg, SegmentState.playing)
             if (seg.headline and seg.show not in BARE_SHOWS and seg.show not in TICKER_AFTER
@@ -579,7 +579,9 @@ class Player:
                 if card is not None:
                     self._start(card, now)
                     return
-            if seg.type is SegmentType.ad_break and not seg.lines:
+            if seg.type is SegmentType.ad_break and not seg.lines and seg.part == "trails":
+                seg = continuity.trails_break(seg, self._trails_s(seg, now), self.ads, self.cont, now)
+            elif seg.type is SegmentType.ad_break and not seg.lines:
                 seg = adverts.break_segment(seg, self.ads)     # its adverts are picked as it airs
             if (not seg.work.get("at_ts") and seg.lines
                     and (pin := self._pin_within(now, seg.lines[0].duration_s or 0.0)) is not None):
@@ -608,6 +610,17 @@ class Player:
             log.info("filler: slot %d is %s", self.next_slot, state.value if state else "unknown")
         elif now - self.filler_since > REPLAY_AFTER_S and self.last_weather is not None:
             self._start(self.last_weather, now, replay=True)
+
+    def _trails_s(self, seg: Segment, now: float) -> float:
+        """How long a show's trails (Show.trails) run, worked out as they come on: to the show's end, less what is
+        left of the show after them (its closing), so the closing ends on the hour however the items before ran;
+        at most producer.TRAILS_MAX_S."""
+        from .producer import TRAILS_MAX_S
+
+        fill_to = seg.work.get("fill_to")
+        if not fill_to:
+            return seg.target_s
+        return min(TRAILS_MAX_S, fill_to - now - self.buffer.after_s(seg.slot_id, seg.show))
 
     def _gap_item(self, now: float) -> Segment | None:
         """The next thing in continuity.GAP_PATTERN that there is one of: an advert (while under
@@ -850,7 +863,10 @@ class Player:
             self._on_location(seg, v)
         if seg.type is SegmentType.continuity:
             v.continuity = dict(seg.work.get("continuity") or {})
-        if seg.type in (SegmentType.advert, SegmentType.ad_break):
+        if seg.type is SegmentType.ad_break and (cues.get("advert") or {}).get("card"):
+            v.continuity = dict(cues["advert"]["card"])        # a show's trails: the card on now, as in a gap
+            v.mode = "ident" if v.continuity.get("kind") == "ident" else "notice"
+        elif seg.type in (SegmentType.advert, SegmentType.ad_break):
             v.advert = dict(cues.get("advert") or seg.work.get("advert", {}))     # a break: the advert airing now
             owner = self.world.presenter_named(v.advert.get("owner"))
             v.advert["owner_id"] = owner.id if owner else "guest"     # Gordon's ghost tours: Gordon

@@ -57,12 +57,15 @@ TASK = "soap" if "soap" in CONFIG.llm.routes else "senior_editor"     # Sonnet, 
 PREVIOUSLY = 3                     # aired episodes the planner and the writers are reminded of
 WRITTEN_CHARS = 700                # each scene written so far tonight, as the later scenes see it
 TOKEN = re.compile(r"\{([sx])([0-9]+)\}")        # {s3}: the plan's third scene; {x2}: its second spare
-SPARES = 9                         # short side scenes for the minutes the plan leaves (the loop: three, then adverts):
-                                   # nine asked since 2026-11-19 (six before), so the series' stock quiet moments (the
-                                   # editor's banned weather and photographs) are reached less; the rehearsal gave eight
+SPARES = 9                         # short side scenes for the minutes the plan leaves (three, then adverts): nine
+                                   # asked since 2026-11-19 (six before); the rehearsal gave eight, 2026-12-04's plan seven
 SPARES_MIN = 5                     # the fewest accepted: a plan with fewer isn't thrown away for a second Sonnet call
-SPARE_LAPS = 4                     # the loop's laps, three spares each: x1 to x12
-QUIET_NEEDED = 3 * SPARE_LAPS - SPARES_MIN   # quiet moments a series gives, so a plan with its fewest spares never repeats one
+SPARES_PER_BREAK = 3
+# The order has as many side scenes as tonight's plan booked (schedule.TONIGHT), then the channel's trails
+# (Show.trails): the stock quiet moments, which the editor had banned (the weather at The Mermaid, the photograph
+# box), aired after the plan's seven on 2026-12-04. A quiet moment now stands in only for a side scene the order was
+# planned for before the episode was booked.
+QUIET_NEEDED = SPARES - SPARES_MIN
 
 
 @dataclass(frozen=True)
@@ -375,9 +378,10 @@ def _scene(ep: dict, series: Series, brief: str) -> tuple[dict, str, bool] | Non
     spares = ep.get("spares") or []
     if n < len(spares):
         return spares[n], f"x{n}", False
-    # In turn, so the plan running out doesn't put the same two at the same bar three times (the first model run).
-    # A series gives enough for the slot (QUIET_NEEDED); past them the list comes round again, asked to differ: on
-    # 2026-11-16 Marina Row's four came round and "the weather and the boats" at The Mermaid aired twice.
+    # Only for an order planned before the episode was booked (tonights_order): in turn, so the plan running out
+    # doesn't put the same two at the same bar three times (the first model run). A series gives enough
+    # (QUIET_NEEDED); past them the list comes round again, asked to differ: on 2026-11-16 Marina Row's four came
+    # round and "the weather and the boats" at The Mermaid aired twice.
     i = n - len(spares)
     sid, who, about = series.quiet[i % len(series.quiet)]
     again = ("a different moment from the one on this set earlier tonight, nothing in it said again; "
@@ -530,18 +534,21 @@ def template(seg_type, world, rng: random.Random, part: str, work: dict, brief: 
 
 # ------------------------------------------------------------------ the show
 
-def show(series: Series) -> Show:
-    """Titles, the scenes, adverts for any spare minutes, and the cliffhanger scene last, at the end of the slot."""
+def show(series: Series, spares: int = SPARES) -> Show:
+    """Titles, the scenes, the plan's side scenes for spare minutes (three, then a break), the channel's trails for
+    any minutes left, and the cliffhanger scene last, at the end of the slot. The order airs once (Show.trails)."""
     scenes = tuple(I(T.interview, brief="{s%d}" % (k + 1), target_s=SCENE_S) for k in range(SCENES - 1))
-    # The spare minutes: three side scenes, then a break, as a lap; each lap's spares are new ones (x1-x3, x4-x6,
-    # then quiet moments), so the order never wraps onto a planned scene or airs a spare twice.
-    spares = tuple(I(T.interview, brief=tuple("{x%d}" % (k + 1 + 3 * lap) for lap in range(SPARE_LAPS)), target_s=SPARE_S)
-                   for k in range(3))
+    side: list = []
+    for k in range(1, spares + 1):
+        side.append(I(T.interview, brief="{x%d}" % k, target_s=SPARE_S))
+        if k % SPARES_PER_BREAK == 0 and k < spares:
+            side.append(T.ad_break)       # none after the last: the trails are the break there
     return Show(
         series.id, series.title.upper(), series.title.upper(), series.colour,
-        pattern=(T.bumper, *scenes, *spares, T.ad_break),
-        loop_from=SCENES,                 # the spares and the break
+        pattern=(T.bumper, *scenes, *side),
+        loop_from=SCENES,                 # the side scenes: the closing may come any time after the planned scenes
         whole_order=True,                 # every planned scene airs, however long they ran
+        trails=True,
         closing=(I(T.interview, brief="{s%d}" % SCENES, target_s=SCENE_S),),
         target_s={T.bumper: 10.0, T.interview: SCENE_S, T.ad_break: 60.0},
         cast=("guest",), lead="guest", cast_by_type={T.interview: ("guest",)},
@@ -568,6 +575,25 @@ headline = what happens in the scene, under 10 words. lower_third = "{title}".
 """
 
 
+_unbooked: set[tuple[str, str]] = set()           # (series, date) logged as not booked when its order was asked
+
+
+def tonights_order(series: Series, sh: Show) -> Show:
+    """schedule.TONIGHT: the order with as many side scenes as tonight's plan booked. The episode as booked, never
+    booked here (a Sonnet call in the producer's tick): not booked yet, the order keeps SPARES."""
+    from newsroom import world as world_mod
+
+    w = world_mod.current()
+    ep = tonight(w, series) if w is not None else None
+    if not ep:
+        if w is not None and (series.id, w.last_date) not in _unbooked:
+            _unbooked.add((series.id, w.last_date))
+            log.info("soap: %s isn't booked yet as its order is planned; %d side scenes until it is", series.title,
+                     SPARES)
+        return sh
+    return show(series, spares=max(1, len(ep.get("spares") or [])))
+
+
 def register(series: Series):
     """Put the series on air through the engine's registries. Returns an undo."""
     from newsroom import assets, continuity, locations, player, scenes, world as world_mod, workers, writers
@@ -576,6 +602,7 @@ def register(series: Series):
     sh = show(series)
     saved_marks, saved_ids = dict(locations.MARKS), dict(locations.BY_ID)
     schedule.SHOWS[sh.id] = sh
+    schedule.TONIGHT[sh.id] = lambda s: tonights_order(series, s)
     for sid, (name, blurb, marks) in series.sets.items():
         locations.BY_ID[sid] = locations.Location(sid, name, blurb, "studio", (40, 50, 80), (80, 60, 50))
         locations.MARKS[sid] = dict(marks)
@@ -616,6 +643,7 @@ def register(series: Series):
     def undo() -> None:
         undo_creative()
         schedule.SHOWS.pop(sh.id, None)
+        schedule.TONIGHT.pop(sh.id, None)
         locations.MARKS.clear(), locations.MARKS.update(saved_marks)
         locations.BY_ID.clear(), locations.BY_ID.update(saved_ids)
         for p in series.cast:

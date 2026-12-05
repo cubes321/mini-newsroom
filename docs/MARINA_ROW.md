@@ -86,7 +86,12 @@ Harriet's aprons.
   and who says it, and a summary. It answers the last aired cliffhanger first. A plan naming anyone outside the
   cast, or a set we don't have, gives way to the stand-in (the bible's first night).
 - **On air**, 20:20 to 20:40: the titles, five scenes, then the spare minutes as side scenes (three, then a break,
-  then quiet moments in turn), and the sixth scene, the cliffhanger, last, at the end of the slot. Each scene is
+  then quiet moments in turn), and the sixth scene, the cliffhanger, last, at the end of the slot. **Since
+  2026-12-05** the order has as many side scenes as tonight's plan booked (`schedule.TONIGHT`, asked as each item is
+  planned), then Channel 8's trails for any minutes left (`Show.trails`, docs/ENGINE.md), then the cliffhanger: on
+  2026-12-04 the stock quiet moments after the plan's seven side scenes brought back the weather at The Mermaid and
+  the photograph box, both banned by the creative editor. A quiet moment now stands in only for a side scene the
+  order was planned for before the episode was booked. Each scene is
   written live (Haiku) to its plan and to what the scenes before it say; every line is a character, and the
   writers are told the Kernicks' family ties. Before a scene airs `soap.tidy` mends its lines: a speaker's name
   written in front of a line goes, directions in brackets or as lines of their own are dropped, and a speaker

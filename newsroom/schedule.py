@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date
 
@@ -83,6 +84,12 @@ class Show:
                                      # its ten (the scratch Christmas Day, 2026-12-04), as a show wraps to the top
     then: str = ""                   # a show id: once the order up to loop_from is planned, the rest of the time is
                                      # that show's (producer.THEN_MIN_S): the news after a short film (2026-11-24)
+    trails: bool = False             # its order airs once, never going round again: the time left between its last
+                                     # item and its closing is one break of adverts and the channel's cards, the
+                                     # programme card first (player, continuity.trails_break). Past their plans,
+                                     # Channel 8's shows went round stock items that repeated and made up the town
+                                     # (the creative editor, 2026-12-04); the plans and their booked backups fill the
+                                     # slot now. Needs a closing.
     briefs: dict[T, tuple[str, ...]] = field(default_factory=dict, hash=False)   # angles, in turn, per type
     location: str = ""               # a backdrop id: the whole show is out there, no studio (a special night)
     fireworks: tuple[str, str] = ()  # ("19:30", "19:50"): fireworks overhead then, on location
@@ -123,6 +130,13 @@ class Show:
 
 def as_item(entry: T | Item) -> Item:
     return entry if isinstance(entry, Item) else Item(entry)
+
+
+# A show whose order depends on tonight's booking, by id: the producer asks as the show starts, and again as it plans
+# each item until the closing, so a booking made after the show started counts; tonight's order must agree with the
+# show's own up to where it has got to (Marina Row's side scenes: the plan books five to nine, and the order has as
+# many as were booked, a prefix of the nine).
+TONIGHT: dict[str, Callable[[Show], Show]] = {}
 
 
 I = Item

@@ -63,7 +63,7 @@ writers are told that it's a film made earlier, so nobody says "tonight" or "goo
 | Titles | the ident | the series' card |
 | Open | the warden to camera: where we are and what we're looking for | the presenter on a backdrop |
 | 4 sequences | narration over the creature, the first with the number; after each of the first three, a resident on what they've seen (a counter, a fisherman, the ferry crew) | **the hide view** (below), then a two-shot on the backdrop |
-| Spares | short "field notebook" moments for the minutes the plan leaves | the hide view, quiet narration |
+| Backups | three short "field notebook" moments booked with the plan, each on a subject no other item has, the first cut if time is short; any minutes left after them are Channel 8's trails (2026-12-05) | the hide view, quiet narration |
 | Close | what to look for this week and where; next time | the presenter in the last light |
 
 **Facts come from the booking, not the script**, as the quiz scores and the council votes do. The back office's plan
@@ -170,7 +170,13 @@ code was lifted out of `soap.py`: the soap assumes fiction, and only its shape c
   nobody met in the last fourteen days. A plan that breaks those gives way to a stand-in made in code.
 - **On air**, the episode runs: the ident, the open, then the first three sequences each followed by a meeting, the
   fourth (the neighbour's) and fifth sequences, the field notebook for spare minutes (three, then a break, round
-  again with new ones), and the close at dusk. The first sequence alone carries the sight's facts and its number,
+  again with new ones), and the close at dusk. **Since 2026-12-05** six sequences, a break after the third meeting,
+  three backups booked with the plan, then Channel 8's trails for any minutes left (`Show.trails`, docs/ENGINE.md),
+  and the close: the order airs once. On 2026-12-04 the notebook's angles chosen in code collided with the booking
+  ("what it eats" retold the fishing sequence, "where to watch" was a second close) and the edition ran to fifteen
+  items. Each sequence and backup is told what the other items tell, to leave it to them; a sentence said word for
+  word earlier goes (`said.not_again`, The Coast Road's); and Rowan never says "Rowan" in narration (he had voiced
+  Ruth Gull's "That's my glass, Rowan"). The booking has 32,000 tokens (Flash spent 15,913 of 16,000 thinking). The first sequence alone carries the sight's facts and its number,
   and every item sees everything said before it in full.
   - Every item is out on location by day (`seg.work["location"]`, `["tod"]`, `["filmed"]`), with no LIVE tag.
   - Narration is in the hide, through two small engine hooks: `player.VIEW_HOOKS` (a show's say over the view) and
@@ -270,6 +276,7 @@ building).
 - **The Coast Road's ident** is the toy arrangement (Rock Pool's), until one is chosen by ear.
 - **An advert break sits in the spare-minutes loop** (three notebook moments, then a break), as the soap's does. On
   the second model run the planned part filled 14½ minutes and only three notebook moments aired, so no break did.
+  Since 2026-12-05 the break is in the order, after the third meeting, and the trails are the second.
 - **No caption over the creature in the hide**, and on air its feet are 60% of the way down the frame. The approved
   sheet had 72%, before the lower third and ticker were drawn over it.
 - **The ticker runs over the film**, as on The Kettle's On.

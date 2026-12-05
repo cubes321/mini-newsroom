@@ -383,6 +383,63 @@ def bake_one(world=None, now: float | None = None) -> bool:
     return False
 
 
+# ------------------------------------------------------- a show's trails
+
+TRAILS_OVER_S = 15.0            # a piece that would take the break past its length by more than this is left out
+TRAILS_EVERY = 2                # adverts between two cards
+
+
+def trails_break(seg: Segment, length_s: float, ads_pool, cont_pool: Pool | None = None,
+                 now: float | None = None) -> Segment:
+    """Fill a show's trails (Show.trails, producer.py) to about `length_s`: the programme card ("Later on Channel 8")
+    first, then adverts, TRAILS_EVERY at a time, with a card (a trail, a notice, the tides) between, as a gap has them
+    (GAP_PATTERN) but joined into one segment like an ad break. A piece that would run it past `length_s` by more than
+    TRAILS_OVER_S is left out, so the closing comes on time; a break shorter than that has nothing in it, and the
+    player passes it straight over. Each piece is a cue: an advert's card as an ad break has it, a card's slide as
+    {"card": ...}."""
+    from .models import VisualCue
+
+    p, now = cont_pool or pool(), now or schedule.now()
+    pieces: list[Segment] = []
+    total, n = 0.0, 0
+    card = p.pick("programmes", seg.show, now)
+    while total < length_s - TRAILS_OVER_S and n < 40:
+        n += 1
+        piece = card if card is not None else ads_pool.pick(now)
+        card = None
+        if piece is None:
+            piece = p.pick("card", seg.show, now)            # no advert to be had: a card
+            if piece is None:
+                break
+        if total + piece.duration_s > length_s + TRAILS_OVER_S:
+            continue                                         # a shorter piece may fit
+        pieces.append(piece)
+        total += piece.duration_s
+        ads_since = 0
+        for x in reversed(pieces):
+            if x.type is not SegmentType.advert:
+                break
+            ads_since += 1
+        if ads_since >= TRAILS_EVERY:
+            card = p.pick("card", seg.show, now)
+    lines, cues, at = [], [], 0.0
+    for piece in pieces:
+        if piece.type is SegmentType.advert:
+            cues += [c.model_copy(update={"at_s": c.at_s + at}) for c in piece.cues]
+            cues.append(VisualCue(at_s=at, kind="advert", payload=piece.work.get("advert", {})))
+        else:
+            cues.append(VisualCue(at_s=at, kind="advert", payload={"card": piece.work.get("continuity", {})}))
+        lines += piece.lines
+        at += piece.duration_s
+    kinds = [x.work.get("continuity", {}).get("kind") or x.work.get("advert", {}).get("business", "?") for x in pieces]
+    seg.lines, seg.cues = lines, cues
+    seg.work = {**seg.work, "ads": sum(x.type is SegmentType.advert for x in pieces),
+                "programmes": any(x.work.get("continuity", {}).get("kind") == "programmes" for x in pieces)}
+    seg.state = SegmentState.ready
+    log.info("slot %d trails (%.0f s of %.0f): %s", seg.slot_id, at, length_s, ", ".join(kinds) or "nothing")
+    return seg
+
+
 # ------------------------------------------------------- promos (the model)
 
 TRAIL_LEAD_S = 600.0            # not worth a trail for something on in less than this

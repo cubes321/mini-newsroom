@@ -27,6 +27,12 @@ it. The player puts it on at that second (player.py): it cuts what overran, or h
 A show can hand over within its own time (Show.then): once its order up to the loop is planned, the rest of its time
 is the other show's, which opens on its bumper and closes as its own. Channel 8's film does it for the late news
 when the film is short (entertainment/movie_night.py). With less than THEN_MIN_S left, the first show carries on.
+
+A show with trails (Show.trails) airs its order once. When the order is planned, the time left before its closing is
+one break, an `ad_break` item of part "trails" sized to it (at least TRAILS_MIN_S, at most TRAILS_MAX_S), which the
+player fills as it airs with the channel's cards and adverts up to the show's end, less what is left of the show after
+it (`work["fill_to"]`); then the closing. A show whose order depends on tonight's booking is asked for it as it
+starts (schedule.TONIGHT).
 """
 from __future__ import annotations
 
@@ -46,6 +52,9 @@ log = logging.getLogger(__name__)
 _WEEKEND = re.compile(r"(?<!at )\bthe weekend\b", re.I)
 THEN_MIN_S = 300.0              # a handover (Show.then) with less of the show's time left than this doesn't happen
 PIN_LATE_S = 30.0               # a pinned item (Show.pinned) whose mark is further gone than this is left out
+TRAILS_MIN_S = 40.0             # less time than this after a show's order (Show.trails): straight to its closing
+TRAILS_MAX_S = 300.0            # the most of it a break takes; past that the closing airs early and the next show starts
+                                # early, as any show's does
 
 
 class Producer:
@@ -63,6 +72,8 @@ class Producer:
         self._ends = 0.0                   # when the current show's time in the schedule is up
         self._closing: list[schedule.Item] = []    # closing items still to plan
         self._closed = False               # the current show has planned its closing
+        self._tail = False                 # the current show (Show.trails) has planned its break after its order
+        self._base: schedule.Show | None = None    # the current show as the schedule has it, before schedule.TONIGHT
         self._briefs_given: dict = {}      # per type: how many of the show's briefs were handed out
         self._first_part = -1              # the last slot a "cont" part would carry on from
         self._keyed: dict[str, int] = {}   # this show's items by their key (schedule.Item.key): slot ids
@@ -91,6 +102,16 @@ class Producer:
         return cur
 
     @staticmethod
+    def _tonight(show: schedule.Show) -> schedule.Show:
+        """Tonight's order for `show`, from tonight's booking (schedule.TONIGHT), or the show as it stands."""
+        if hook := schedule.TONIGHT.get(show.id):
+            try:
+                return hook(show)
+            except Exception:                                     # the show as it stands rather than none
+                log.exception("schedule: %s's order for tonight failed; its order as it stands", show.id)
+        return show
+
+    @staticmethod
     def _closes_from(show: schedule.Show) -> int:
         """The first place in the order where the show may close: after its opening two, or, for a show whose
         whole order must air (a soap's scenes), not before the loop."""
@@ -115,8 +136,16 @@ class Producer:
         self._item_pos = None                     # the item's place in the show's order: None for the closing
         if self._closing:
             return self._closing.pop(0)
+        done = (show.once or show.trails) and self._pos >= len(show.pattern)     # its order airs once, and it has
+        if show.trails and done and show.closing and not self._closed and not self._tail:
+            self._tail = True
+            left = min(TRAILS_MAX_S, self._ends - self.cursor_ts - show.closing_s)
+            if left >= TRAILS_MIN_S:
+                log.info("schedule: %s has planned its order; %d s of trails from slot %d", show.id, left,
+                         self.next_slot)
+                return schedule.Item(schedule.T.ad_break, part="trails", brief="trails", target_s=round(left))
         if show.closing and not self._closed and self._pos >= self._closes_from(show) and (
-                self.cursor_ts >= self._ends or (show.once and self._pos >= len(show.pattern)) or (
+                self.cursor_ts >= self._ends or done or (
                 not self._continues(show, self._pos)           # a guest's second part is never cut
                 and self.cursor_ts + self._run_s(show) / 2 + show.closing_s >= self._ends)):
             log.info("schedule: %s closing from slot %d", show.id, self.next_slot)
@@ -173,7 +202,12 @@ class Producer:
                 log.info("schedule: %s -> %s from slot %d", self._show, show.id, self.next_slot)
             if not (self._on and show.id == self._on.then):     # a handover keeps the first show's end: the
                 self._ends = schedule.show_end(max(self.cursor_ts, self._ends))    # schedule never names the second
+            self._base = show
+            show = self._tonight(show)
             self._show, self._on, self._pos, self._closing, self._closed = show.id, show, 0, [], False
+            self._tail = False
+        elif show is self._on and not self._closed and show.id in schedule.TONIGHT:
+            show = self._on = self._tonight(self._base)            # a booking made since the show started counts
             self._briefs_given, self._keyed = {}, {}
         pinned = self._pin_due(show)
         if pinned:
@@ -193,6 +227,8 @@ class Producer:
         )
         if self._item_pos is not None:                    # tonight's running order is keyed by it (rundown.py)
             seg.work["order_pos"] = self._item_pos
+        if item.part == "trails":
+            seg.work["fill_to"] = self._ends              # the player fills it to the show's end, less its closing
         if show.location:                                 # a special night: the whole show out there
             seg.work["location"] = show.location
             if show.fireworks:

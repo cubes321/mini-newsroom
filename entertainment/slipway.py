@@ -10,11 +10,14 @@ Each night: THE FEATURE, a young person from town with something to show (and, l
 go at it with them); HOW TO, someone showing how to do one useful thing; ONE TO WATCH, a young person with an
 achievement; ACADEMY CORNER, a pupil from Greymouth Academy on something at school; YOU ASKED, a grown-up who knows
 something answering viewers' questions; viewers' messages, THE BIG QUESTION (a daft one the presenters take sides on),
-what's on for young people this week, and THE CHALLENGE: how last time's went and the next one. Five guests, each in
+what's on for young people this week, more messages, four studio bits of Tegan's and Elis's own (booked with the rest,
+the last two the first cut if time is short), and THE CHALLENGE: how last time's went and the next one. Five guests, each in
 their own item only (Have a Go is the feature guest's second): with three, the half hour ran out of booked things at
 a quarter to seven and its guests came round again, introduced afresh (the scratch evening, 2026-11-20). All booked by one
 back-office call from BOOK_FROM (The Chamber's route unless config.toml gives "slipway" its own), recorded in
-`world.slipways` and handed to every item; if the call fails, a stand-in booking is made in code.
+`world.slipways` and handed to every item; if the call fails, a stand-in booking is made in code. The order airs once
+(Show.trails): minutes left after it are the channel's trails. Until 2026-12-05 the pair went round stock bits there,
+which made up the town (a 4-0 win, a big screen at the Crown) and folded the same paper boat every week.
 
 Light, safe and kind: no news, no threads, nothing grim, nothing risky to copy at home (no harbour jumping, nothing in
 the water without a club). The guests join the town as residents; the pupil is a teenager (world.is_teen) and speaks
@@ -26,9 +29,9 @@ import logging
 import random
 import re
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from newsroom import llm, schedule
 from newsroom.config import CONFIG
@@ -46,10 +49,13 @@ TITLE = "The Slipway"
 AIRS_AT = "18:30"
 BOOK_FROM = "17:00"
 TASK = "slipway" if "slipway" in CONFIG.llm.routes else "chamber"
+BOOK_TOKENS = 32000                     # the booking grew four bits (2026-12-05); Flash's own ceiling is 16,000, and
+                                        # Tideline's ran out at 15,913 of them thinking (2026-12-04)
 REST_DAYS = 28                          # a feature guest, a how-to or a pupil isn't booked again within this
 SO_FAR_CHARS = 200
 TOKEN = re.compile(r"\{(feature|featured|first|howto|steps|pupil|watch|ask|askq|letters|more|question|whatson|challenge|"
-                   r"last)\}")
+                   r"last|bit[1-4])\}")
+BITS = ("try_it", "quick_fire", "explains", "would_you_rather")    # booked, one of each: the last two are the backups
 HOST_A, HOST_B = "Tegan Trevenna", "Elis Pengilly"
 
 # Its own set (assets/backdrops/studio_slipway.png, approved 2026-11-20), with marks for the pair and one guest as
@@ -90,28 +96,28 @@ _WHATSON = ("WHAT'S ON: Tegan and Elis go through what's on for young people thi
 _CHALLENGE = ("THE CHALLENGE: last time's challenge was {last}; Tegan and Elis say how viewers got on and how they did "
               "themselves (Tegan didn't finish it). Then this week's: {challenge}. Elis reads the rules")
 
-# The loop, until the close: Tegan and Elis on their own, a new bit each lap (only they speak in these).
-_ONLY = ". Only Tegan and Elis speak, to each other more than to camera; nothing a guest has said tonight"
-_BITS_A = tuple(b + _ONLY for b in (
-    "ELIS'S LIST: Elis reads out his top three of something (things to do in Port Wexley on a wet Saturday, ways to "
-    "save up for something, the best views in town), and Tegan argues with every one",
-    "TRY IT: Tegan tries something Elis has prepared for her (a tongue-twister, a card trick, folding a paper boat "
-    "that floats) while Elis reads the instructions out exactly",
-    "QUICK-FIRE: Elis puts six quick this-or-that questions to Tegan (sunrise or sunset, boat or bike), she answers "
-    "without thinking, then he answers them all the other way",
-    "THE PLAN: Elis unveils his plan for the weekend, to the quarter hour; Tegan takes it apart and says what she'll "
-    "actually do",
-    "ELIS EXPLAINS: Elis explains properly how one everyday thing works (why the tide comes in twice a day, how a "
-    "lighthouse lamp turns), and Tegan gives her own much shorter version",
-))
-_BITS_B = tuple(b + _ONLY for b in (
-    "MORE MESSAGES: Tegan and Elis read out more viewers' messages: {more}. A line or two on each",
-    "TEGAN'S WEEK: Tegan tells Elis about something she started this week and didn't finish, and Elis works out what "
-    "went wrong",
-    "WOULD YOU RATHER: Tegan and Elis take turns with would-you-rather questions about life in a seaside town, and "
-    "have to choose",
-    "WHO WON THE WEEK: Tegan and Elis go back over the arguments they've had this week, and decide who won each",
-))
+# Tegan and Elis on their own: more messages, and the four bits booked tonight (only they speak in these). Elis's
+# list, his weekend plan, Tegan's week and who won the week went on 2026-12-05: they had the pair telling the town's
+# news, fixtures, pubs and shops nobody booked.
+_ONLY = (". Only Tegan and Elis speak, to each other more than to camera; nothing a guest has said tonight, and nothing "
+         "about the town (no news, fixtures, results, pubs, shops, events or people) that TONIGHT doesn't give")
+_MORE = ("MORE MESSAGES: Tegan and Elis read out more viewers' messages: {more}. A line or two on each, nothing about "
+         "the town the messages don't say. Only Tegan and Elis speak; nothing a guest has said tonight")
+_BIT = {
+    "try_it": "TRY IT: Tegan tries what Elis has prepared for her, {what}, while Elis reads the instructions out exactly",
+    "quick_fire": ("QUICK-FIRE: Elis puts these this-or-that questions to Tegan, {what}; she answers without thinking, "
+                   "then he answers them all the other way"),
+    "explains": "ELIS EXPLAINS: Elis explains properly how {what}, and Tegan gives her own much shorter version",
+    "would_you_rather": "WOULD YOU RATHER: Tegan and Elis take turns with these, {what}, and each has to choose",
+}
+# A booking saved before the bits were booked (2026-12-05) has these, one of each kind.
+_BIT_STAND_INS = {
+    "try_it": "a tongue-twister, \"Six slim slipway seals sip slowly\", three times fast",
+    "quick_fire": "chips or crisps, morning or night, beach or woods, film or book, summer or winter, walk or bus",
+    "explains": "a lighthouse lamp turns and flashes, and why each lighthouse flashes differently",
+    "would_you_rather": ("live on a boat or in a lighthouse; always be sandy or always be damp; have a gull that "
+                         "follows you or a crab that pinches; swim in the sea every day or never again"),
+}
 
 SHOW_DEF = Show(
     SHOW, "THE SLIPWAY", "SLIPWAY", (40, 160, 190),
@@ -131,12 +137,13 @@ SHOW_DEF = Show(
         I(T.interview, brief=_ASK, target_s=130.0),
         I(T.interview, brief=_HAVE_A_GO, target_s=150.0),
         I(T.links, brief=_WHATSON, target_s=60.0),
-        # Wraps to here until the close: Tegan and Elis on their own, a new bit each lap. No guest comes back: the
-        # quick five each that stood here did, introduced afresh, and told their item again differently (2026-11-20).
-        I(T.links, brief=_BITS_A, target_s=90.0),
-        I(T.links, brief=_BITS_B, target_s=90.0),
+        # Then Tegan and Elis on their own. No guest comes back: the quick five each that stood here did, introduced
+        # afresh, and told their item again differently (2026-11-20). The last two bits are the backups.
+        I(T.links, brief=_MORE, target_s=70.0),
+        *(I(T.links, brief="{bit%d}" % k, target_s=80.0) for k in range(1, len(BITS) + 1)),
     ),
-    loop_from=13,
+    loop_from=17,
+    trails=True,                          # the order airs once; minutes left after it are the channel's trails
     closing=(I(T.links, brief=_CHALLENGE, target_s=80.0),
              # Not told, the rehearsal's goodbye (2026-11-19) said Marina Row was next "at twenty past".
              I(T.links, "close", brief="Tegan and Elis close The Slipway: thanks to tonight's guests, the challenge "
@@ -230,6 +237,22 @@ class Asked(BaseModel):
         min_length=3, description="viewers' questions for them: a first name, where from, and the question, one each")
 
 
+class Bit(BaseModel):
+    kind: Literal["try_it", "quick_fire", "explains", "would_you_rather"]
+    what: Annotated[str, _clip_words(300)] = Field(min_length=8, max_length=300, description=(
+        "its content in full: for try_it, what Tegan tries and how; for quick_fire, six this-or-that pairs; for "
+        "explains, what Elis explains (\"a lighthouse lamp turns\"); for would_you_rather, four questions"))
+
+
+def _one_of_each(bits: list[Bit]) -> list[Bit]:
+    """The first of each kind, in BITS's order. A kind left out isn't worth losing the whole booking for: its bit is
+    the stand-in's (brief_for)."""
+    first = {}
+    for b in bits:
+        first.setdefault(b.kind, b)
+    return [first[k] for k in BITS if k in first]
+
+
 class SlipwayBooking(BaseModel):
     """Tonight's The Slipway (entertainment/slipway.py)."""
     feature: Guest
@@ -243,6 +266,8 @@ class SlipwayBooking(BaseModel):
     whats_on: Annotated[list[str], creative._first(3)] = Field(
         min_length=2, description="things on for young people this week: what, when and where, one line each")
     challenge: str = Field(min_length=8, max_length=160, description="this week's challenge for viewers, safe and free")
+    bits: Annotated[list[Bit], AfterValidator(_one_of_each)] = Field(default_factory=list, max_length=6, description=(
+        f"one of each kind: {', '.join(BITS)}"))
 
 
 _SYSTEM = """\
@@ -268,6 +293,12 @@ FICTIONAL town in the briefing, presented by Tegan Trevenna and Elis Pengilly. B
   the briefing. Tonight is {today}: each on a day after tonight.
 - challenge: this week's challenge for viewers, safe, free and done at home or in town (learn three knots, find
   five kinds of seaweed on the beach with a grown-up, draw the harbour from memory).
+- bits: four studio bits for Tegan and Elis on their own, one of each kind, each with its content in full:
+  try_it (something Elis has prepared for Tegan to try in the studio, and how: a tongue-twister, a card trick, a
+  paper model, a magic square), quick_fire (six this-or-that pairs), explains (one everyday thing and how it really
+  works), would_you_rather (four would-you-rather questions about life in a seaside town). New ones, none like
+  RECENT SHOWS'; nothing about the town's news, fixtures, pubs, shops or people. The last two are the first to go if
+  the half hour is short.
 Five different guests, none of them in RECENT SHOWS: no feature, how-to, one to watch, pupil or YOU ASKED job from
 there, and no big question like theirs. Each thing tonight on its own subject: two of them on one (pasties four
 times in one half hour, 2026-11-20) is a repeat. Light, kind and safe; everything is
@@ -324,10 +355,12 @@ def commission(world: World) -> dict:
                 f"  - the feature {k['feature']['name']}; how to {k['howto']['what']}; Academy Corner "
                 f"{k['pupil']['name']}" + (f"; one to watch {k['watch']['name']}" if k.get("watch") else "")
                 + (f"; you asked {k['ask']['role']}" if k.get("ask") else "")
-                + f"; the big question: {k['question']}" for k in recent) if recent else "")
+                + f"; the big question: {k['question']}"
+                + "".join(f"; {b['kind'].replace('_', ' ')}: {b['what'][:80]}" for b in k.get("bits") or [])
+                for k in recent) if recent else "")
             + creative.for_planner(world, SHOW))
     try:
-        b = llm.complete_json(TASK, SlipwayBooking, _SYSTEM.replace("{today}", today), user)
+        b = llm.complete_json(TASK, SlipwayBooking, _SYSTEM.replace("{today}", today), user, max_tokens=BOOK_TOKENS)
     except llm.LLMError as e:
         log.warning("slipway: no booking (%s); the stand-in takes tonight", e)
         b = None
@@ -409,7 +442,7 @@ def _stand_in(world: World) -> SlipwayBooking:
         question=q,
         whats_on=["a beach clean on Saturday at ten, meeting at the lifeboat station",
                   "the library's games night on Friday from six"],
-        challenge=ch)
+        challenge=ch, bits=[{"kind": kind, "what": what} for kind, what in _BIT_STAND_INS.items()])
 
 
 # ------------------------------------------------------------------ on air
@@ -523,6 +556,10 @@ def brief_for(world: World, brief: str) -> str:
             return "; ".join(k["whats_on"])
         if tok == "challenge":
             return k["challenge"]
+        if tok.startswith("bit"):
+            kind = BITS[int(tok[3:]) - 1]
+            what = next((b["what"] for b in k.get("bits") or [] if b["kind"] == kind), _BIT_STAND_INS[kind])
+            return _BIT[kind].format(what=what.rstrip(". ")) + _ONLY
         return k.get("last") or last_challenge(world)
     return TOKEN.sub(part, brief or "")
 
@@ -559,7 +596,9 @@ def digest(world: World, day: str) -> str:
             + (f"You asked: {k['ask']['name']}, {k['ask']['role']}: {'; '.join(k['ask']['questions'])}\n"
                if k.get("ask") else "") +
             f"The messages: {'; '.join(k['letters'])}\nThe big question: {k['question']}\n"
-            f"What's on: {'; '.join(k['whats_on'])}\nThe challenge: {k['challenge']} (last time's: {k.get('last')})")
+            f"What's on: {'; '.join(k['whats_on'])}\nThe challenge: {k['challenge']} (last time's: {k.get('last')})"
+            + "".join(f"\nBit, {b['kind'].replace('_', ' ')}{' (a backup)' if b['kind'] in BITS[2:] else ''}: "
+                      f"{b['what']}" for b in k.get("bits") or []))
 
 
 def enrol():
@@ -570,10 +609,11 @@ def enrol():
                "nothing, and Elis Pengilly, who plans and reads the rules. A young person from town with something to "
                "show (and Tegan having a go at it), a how-to, one to watch, a pupil from Greymouth Academy, a grown-up "
                "answering viewers' questions, viewers' messages, a "
-               "daft big question, what's on, and a weekly challenge. Never news; talks with teenagers, not down to "
+               "daft big question, what's on, a weekly challenge, and four studio bits of the pair's own. Never news; "
+               "talks with teenagers, not down to "
                "them. The pair's ways clash, warmly: that is the show."),
         decides=("tonight's feature guest and what they show; the how-to and its steps; one to watch; the pupil and "
-                 "their school thing; who answers viewers' questions, and the questions; the viewers' messages; the big question; what's on; the challenge. Not the presenters' lines "
+                 "their school thing; who answers viewers' questions, and the questions; the viewers' messages; the big question; what's on; the challenge; the four bits. Not the presenters' lines "
                  "or how the half hour runs"),
         digest=digest, books=should_commission)
 

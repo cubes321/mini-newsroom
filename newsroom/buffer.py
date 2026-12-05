@@ -184,6 +184,15 @@ class Buffer:
                 if s.state in unplayed and s.type not in (SegmentType.documentary, SegmentType.breaking)
             )
 
+    def after_s(self, slot_id: int, show: str) -> float:
+        """Seconds of `show` still to play after `slot_id`, as pending_depth_s counts them: what follows a show's
+        trails (its closing), so the player fills the break to just that much before the show's end."""
+        unplayed = (SegmentState.planned, SegmentState.scripted, SegmentState.voiced, SegmentState.ready)
+        with self._lock:
+            return sum(s.duration_s if s.state is SegmentState.ready and s.lines else s.target_s
+                       for s in self._segments.values()
+                       if s.slot_id > slot_id and s.show == show and s.state in unplayed)
+
     def expected_depth_s(self, show: str) -> tuple[float, float]:
         """(pending_depth_s as it will air, the share of its target the show's written items run to). Unwritten items
         count at that share, not their whole target: Haiku writes about half (2026-12-04), and a pinned item placed by

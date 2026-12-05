@@ -12,14 +12,16 @@ back. A second sight on the same backdrop, if the list has one, is the episode's
 no rest.
 
 **The episode is planned in the back office** from BOOK_FROM, in one call (The Chamber's route unless config.toml
-gives "wildlife" its own): a title, five sequences on the sight (what we watch, close or wide), three residents met on
-location (the town's counters, its fishermen and its ferry crew first, or a new resident) and the close. If the call
-fails, a stand-in plan is made in code.
+gives "wildlife" its own): a title, six sequences on the sight (what we watch, close or wide), three residents met on
+location (the town's counters, its fishermen and its ferry crew first, or a new resident), three backups for spare
+minutes, each on a subject no other item has, and the close. If the call fails, a stand-in plan is made in code.
 
 **On air** it is filmed, not live: every item is out on location by day (`seg.work["location"]`, `["tod"]`), with
 no LIVE tag. Rowan's narration over a creature is the hide view (creatures.draw_hide, through scenes.SCENES and
-player.VIEW_HOOKS): a close-up at 4x with the place soft, or a wide at 2x. Spare minutes are field-notebook
-moments, three and then a break, and the close comes last, at the end of the slot.
+player.VIEW_HOOKS): a close-up at 4x with the place soft, or a wide at 2x. A break comes after the third meeting.
+The order airs once (Show.trails): the backups after the last sequence, then the channel's trails for any minutes
+left, and the close last, at the end of the slot. Until 2026-12-05 spare minutes went round field-notebook angles
+chosen in code, and on the 4th "what it eats" retold the fishing sequence and "where to watch" was a second close.
 
 **The wildlife log**: an episode is stamped aired when its first sequence, the one that gives the count, goes out
 (player.AIRED_HOOKS), since the archive keeps only about a night. Only aired episodes count for the rests, the
@@ -43,7 +45,7 @@ from newsroom.schedule import Item as I, Show
 from newsroom.world import World
 from newsroom.writers import _COMMON_RULES, _MIDDLE
 
-from . import creative, creatures, seasons
+from . import creative, creatures, said, seasons
 
 log = logging.getLogger(__name__)
 
@@ -52,9 +54,11 @@ TITLE = "Tideline"                       # the working title (docs/FACTUAL.md)
 AIRS_AT = "20:40"
 BOOK_FROM = "18:30"
 TASK = "wildlife" if "wildlife" in CONFIG.llm.routes else "chamber"
-SEQUENCES = 5                            # watch items; the first gives the count (four left the slot two-thirds spare)
+SEQUENCES = 6                            # watch items; the first gives the count (four left the slot two-thirds spare;
+                                         # five ran about 15 of its 20 minutes on 2026-12-04, with the meetings)
 MEETS = 3                                # residents met, after the first three sequences
-SPARES = 12                              # field-notebook moments the loop can take (three a lap, four laps)
+BACKUPS = 3                              # booked with the plan for the minutes after the last sequence, cut first
+BOOK_TOKENS = 32000                      # the booking's ceiling: on 2026-12-04 Flash spent 15,913 of 16,000 thinking
 CONTRIBUTOR_REST_DAYS = 14               # a resident isn't met again on Tideline within this
 RARE_CHANCE = 0.25                       # a rare sight in season and rested is the lead on one night in four
 KEEP = 200                               # episodes kept: rests run to sixty days, "once a winter" to four months
@@ -71,8 +75,10 @@ TOKEN = re.compile(r"\{(open|close|w[0-9]+|m[0-9]+|x[0-9]+)\}")
 # work the water (COAST). "harbour" alone matched half the town: the first stand-in met a net-loft landlord.
 # A first try matched "county", the bell ringers and the Salting Harmony Choir: a role says it (WILD_ROLE), or a memory
 # names a creature (WILD_SAID).
-WILD_ROLE = re.compile(r"counter|bird|ringing scheme|ringer and|warden|wader|naturalist|ecolog", re.I)
-WILD_SAID = re.compile(r"wader|redshank|curlew|heron|egret|brent|seals?|otter|starling|avocet|spoonbill|"
+# Until 2026-12-05 the \b around "counter" and "seals?" were backspace characters, so neither ever matched; "counter"
+# alone takes in the hardware shop's counter assistants.
+WILD_ROLE = re.compile(r"\bcounter\b(?!\s+assistant)|bird|ringing scheme|ringer and|warden|wader|naturalist|ecolog", re.I)
+WILD_SAID = re.compile(r"wader|redshank|curlew|heron|egret|brent|\bseals?\b|otter|starling|avocet|spoonbill|"
                        r"roost|oystercatcher", re.I)
 COAST = re.compile(r"lifeboat|ferry|lighthouse|keeper of the|fisherm|skipper|crabber|boatwoman|boatman", re.I)
 
@@ -162,11 +168,21 @@ class Meet(BaseModel):
     talk: str = Field(min_length=8, max_length=600, description="what they tell Rowan, in a sentence or two")
 
 
+class Backup(BaseModel):
+    angle: str = Field(min_length=8, max_length=400, description="what Rowan tells us in this notebook moment, in a "
+                                                                  "sentence or two: a subject no other item has")
+    shot: Literal["close", "wide"] = Field(description="close: one creature, filling the frame; wide: the place, a "
+                                                       "flock")
+    of: Literal["sight", "neighbour"] = Field(default="sight", description="whom we watch meanwhile: THE SIGHT, or "
+                                                                            "THE NEIGHBOUR if there is one")
+
+
 class WildEpisode(BaseModel):
     """Tonight's Tideline (entertainment/wildlife.py)."""
     title: str = Field(min_length=3, max_length=50, description="the episode's title, a few words")
     watches: list[Watch] = Field(min_length=SEQUENCES, max_length=SEQUENCES)
     meets: list[Meet] = Field(min_length=MEETS, max_length=MEETS)
+    backups: list[Backup] = Field(min_length=BACKUPS, max_length=BACKUPS)
     close: str = Field(min_length=8, max_length=600, description="what to look for this week, where and when, and "
                                                                   "how to keep your distance")
 
@@ -181,15 +197,22 @@ Plan this episode, about THE SIGHT and nothing else bigger than it:
 - watches: {seq} sequences of Rowan's narration over pictures of THE SIGHT, each a different angle on it (where it
   came from or why it's here, how it feeds or lives, what it does at this time of year and why, a detail you'd only
   see up close). Sequence {near} is about THE NEIGHBOUR instead, if there is one. Each says close or wide: close for
-  one creature filling the frame, wide for a flock or the place.
+  one creature filling the frame, wide for a flock or the place. They follow one day in order, the tide and the light
+  moving one way through them (the tide rising, high water, the tide dropping), never back.
 - meets: {meets} residents Rowan meets out there, after the first three sequences, each with something of their own
   to say about the sight: a counter's long record, a fisherman's or a ferry rower's view of it. People from PEOPLE
   first (their exact names); keep to what PEOPLE says of them: nothing new about their own lives (no spouses, gifts,
   family stories), only what they have seen of the sight. A new resident only if nobody there fits, with a job on the
   coast. Never Rowan, never a presenter, nobody twice.
-- close: what to look for this week, where and when, and how to watch without disturbing anything.
-Each watch and each meeting has its own fact or detail: the first watch gives THE SIGHT's facts and its number, and no
-other one repeats them.
+- backups: {backups} short notebook moments, Rowan alone, for spare minutes after the last sequence and before the
+  close; the first to go if time is short, so nothing depends on them. Late in the day, as the last sequence is: how
+  to tell THE SIGHT from what it might be mistaken for, a memory from his years on the reserve, a detail of THE SIGHT
+  or THE NEIGHBOUR no sequence has. "of" says whom we watch meanwhile.
+- close: what to look for this week, where and when, and how to watch without disturbing anything. It comes last.
+Every watch, meeting and backup has a subject of its own that no other item touches: the first watch gives THE SIGHT's
+facts and its number, and no other one repeats them; a meeting is only what that resident could say, never a
+sequence's subject; nothing tells what the close tells. (One night the heron fishing at the pool's edge was told in
+five items, and the planned sequence about its December never went out.)
 THE SEASON lists what is about this month: mention nothing outside it. Use THE SIGHT's facts as given, and its
 number exactly. No real organisations (no real charities, trusts or societies), no real people. Return ONLY JSON.
 """
@@ -271,13 +294,16 @@ def commission(world: World) -> dict:
              + "\n\nPEOPLE:\n" + ("\n".join(f"  - {p.name}, {p.role}{_said(p)}" for p in people) or "  (nobody yet)")
              + _earlier(world, lead) + creative.for_planner(world, SHOW))
     user = f"BRIEFING\n{world.summary_for_editor()}\n\n{asked}\n\nToday is {today:%A %d %B}."
-    system = _SYSTEM.format(seq=SEQUENCES, near=near_at, meets=MEETS)
+    system = _SYSTEM.format(seq=SEQUENCES, near=near_at, meets=MEETS, backups=BACKUPS)
+
+    def ask(text: str) -> WildEpisode:
+        return llm.complete_json(TASK, WildEpisode, system, text, max_tokens=BOOK_TOKENS)
     try:
-        plan = llm.complete_json(TASK, WildEpisode, system, user)
+        plan = ask(user)
         _check(plan, world, today)
         plan = creative.redraft(world, SHOW, "episode", plan, text=_plan_text, context=asked, started=started,
                                 check=lambda p: _check(p, world, today),
-                                again=lambda more: llm.complete_json(TASK, WildEpisode, system, user + more))
+                                again=lambda more: ask(user + more))
         entry, stand_in = plan.model_dump(), False
     except llm.LLMError as e:
         log.warning("tideline: no plan (%s); the stand-in takes tonight", e)
@@ -287,7 +313,9 @@ def commission(world: World) -> dict:
 
 def _plan_text(plan: WildEpisode) -> str:
     return (f"\"{plan.title}\"\n" + "\n".join(f"  Sequence {i + 1} ({w.shot}): {w.angle}" for i, w in enumerate(plan.watches))
-            + "\n" + "\n".join(f"  Meets {m.name}, {m.role}: {m.talk}" for m in plan.meets) + f"\n  Close: {plan.close}")
+            + "\n" + "\n".join(f"  Meets {m.name}, {m.role}: {m.talk}" for m in plan.meets)
+            + "".join(f"\n  Backup {i + 1} ({b.shot}, if time allows): {b.angle}" for i, b in enumerate(plan.backups))
+            + f"\n  Close: {plan.close}")
 
 
 def digest(world: World, day: str) -> str:
@@ -297,7 +325,7 @@ def digest(world: World, day: str) -> str:
     if not ep or ep.get("stand_in"):
         return ""
     try:
-        plan = _plan_text(WildEpisode.model_validate({k: ep[k] for k in WildEpisode.model_fields}))
+        plan = _plan_text(WildEpisode.model_validate({k: ep[k] for k in WildEpisode.model_fields if k in ep}))
     except (KeyError, ValueError):
         plan = f"\"{ep.get('title')}\""
     return (f"The sight (chosen in code): {ep['what']}"
@@ -320,6 +348,7 @@ _STAND_IN_ANGLES = (
     ("Where we are and what we're looking at: {what}.", "wide"),
     ("Up close: what to look for, the colour, the shape, the way it moves.", "close"),
     ("Why it's here at this time of year, and where it goes after.", "wide"),
+    ("How it spends the rest of the day, as the tide drops.", "wide"),
     ("{neighbour}", "close"),                            # the neighbour's sequence: SEQUENCES - 1
     ("One last look before the light goes.", "close"),
 )
@@ -343,8 +372,9 @@ def _stand_in(world: World, lead: seasons.Sight, people: list) -> dict:
                           "talk": f"what they have seen of {lead.what} over the years"})
     watches = [{"angle": a.format(what=lead.what, neighbour="Something else about here, while we wait."),
                 "shot": shot} for a, shot in _STAND_IN_ANGLES]
+    backups = [{"angle": a.format(what=lead.what), "shot": "close", "of": "sight"} for a in NOTEBOOK[:BACKUPS]]
     return {"title": lead.what[0].upper() + lead.what[1:][:49], "watches": watches, "meets": meets[:MEETS],
-            "close": f"Where to see {lead.what} this week, and how to keep your distance."}
+            "backups": backups, "close": f"Where to see {lead.what} this week, and how to keep your distance."}
 
 
 def _record(world: World, lead: seasons.Sight, near: seasons.Sight | None, n: int | None, plan: dict,
@@ -394,13 +424,12 @@ def _place(s: seasons.Sight) -> str:
     return locations.get(s.place[0]).name
 
 
-# The field notebook: the spare minutes, an angle at a time on tonight's sights, never the same one twice a night.
+# The field notebook: the stand-in's backups, and an episode booked before the plans had backups (2026-12-05). Only
+# angles no sequence or close has: "what it eats" retold a fishing sequence, and "where to watch" was a second close
+# that contradicted the first (2026-12-04).
 NOTEBOOK = (
     "HOW TO TELL IT: how to tell {what} from what it might be mistaken for",
-    "WHAT IT EATS: what it's after, and how it finds it",
-    "WHERE TO WATCH: the best spot and time of day this week, and how to keep your distance",
     "FROM THE WARDEN'S NOTEBOOK: one memory from Rowan's thirty years on the reserve, of {what}",
-    "THE WEATHER AND THE TIDE: how this week's weather and tides suit {what}",
     "A QUIET MOMENT: Rowan says almost nothing, three or four short lines while we watch {what}",
 )
 
@@ -420,11 +449,34 @@ def _item(ep: dict, token: str) -> dict:
     if kind == "m":
         return {"kind": "meet", "n": n, "sight": lead, "meet": ep["meets"][min(n, len(ep["meets"])) - 1],
                 "tod": "day"}
+    backups = ep.get("backups") or []
+    if 1 <= n <= len(backups):                            # booked with the plan
+        b = backups[n - 1]
+        s = near if (b.get("of") == "neighbour" and near) else lead
+        shot = "wide" if creatures.shot_for(s.creature) == "wide" else (b.get("shot") or "close")
+        return {"kind": "spare", "n": n, "sight": s, "shot": shot, "angle": b["angle"], "tod": s.tod}
     sights = [s for s in (lead, near) if s]
     s = sights[(n - 1) % len(sights)]
-    angle = NOTEBOOK[((n - 1) // len(sights)) % len(NOTEBOOK)]
+    angle = NOTEBOOK[((n - 1) // len(sights)) % len(NOTEBOOK)].format(what=s.what)
     return {"kind": "spare", "n": n, "sight": s, "shot": creatures.shot_for(s.creature), "angle": angle,
             "tod": s.tod}
+
+
+def _gist(text: str, n: int = 110) -> str:
+    """An item's subject in a few words: its first sentence, cut at a word."""
+    first = re.split(r"(?<=[.!?])\s+", text.strip())[0]
+    return first if len(first) <= n else first[:n].rsplit(" ", 1)[0] + "..."
+
+
+def _others(ep: dict, tok: str) -> str:
+    """What the episode's other items tell, for a sequence or a backup to leave alone: on 2026-12-04 the planned
+    December sequence retold the fishing at the pool's edge (sequence 2) and the residents' words, and never said its
+    own."""
+    items = ([(f"w{k}", w["angle"]) for k, w in enumerate(ep["watches"], 1)]
+             + [(f"x{k}", b["angle"]) for k, b in enumerate(ep.get("backups") or [], 1)]
+             + [("m", m["talk"]) for m in ep["meets"]] + [("close", ep["close"])])
+    return ("LEAVE TO THE OTHER ITEMS (each is told in its own; nothing of them here): "
+            + " / ".join(_gist(a) for t, a in items if t != tok))
 
 
 def _token(brief: str) -> str | None:
@@ -455,14 +507,16 @@ def brief_for(world: World, brief: str) -> str:
         n = (" The count is Rowan's, given already: they give no number or count of it at all"
              if ep.get("count") is not None and s.id == ep["sight"] else "")
         return (f"ROWAN MEETS {m['name']} ({m['role']}) out at {place}, about {s.what}: {m['talk']} They talk as "
-                f"people do outdoors, side by side, looking at the same thing.{n}")
+                f"people do outdoors, side by side, looking at the same thing.{n} What they say is theirs alone: "
+                f"{_others(ep, 'm')}")
     shot = "a close-up, one creature filling the frame" if it["shot"] == "close" else "a wide, the place and the flock"
     if it["kind"] == "spare":
-        return (f"A FIELD-NOTEBOOK MOMENT in the hide ({shot}), on {s.what}: "
-                + it["angle"].format(what=s.what) + ". Only Rowan speaks, four to six lines, about this and nothing "
-                "else: no fact, phrase or number from SAID ALREADY")
-    out = (f"SEQUENCE {it['n']} of {SEQUENCES}, in the hide ({shot}), on {s.what}: {it['angle']} Only Rowan speaks, "
-           "six to nine lines, low and unhurried: the pictures carry it")
+        return (f"A FIELD-NOTEBOOK MOMENT in the hide ({shot}), on {s.what}, late in the day after the last sequence: "
+                + it["angle"].rstrip(". ") + ". Only Rowan speaks, four to six lines, about this and nothing else: no "
+                f"fact, phrase or number from SAID ALREADY. {_others(ep, tok)}")
+    out = (f"SEQUENCE {it['n']} of {len(ep['watches'])}, in the hide ({shot}), on {s.what}: {it['angle']} Say what "
+           "this sequence is about, in your own words: not what an earlier item said. Only Rowan speaks, six to nine "
+           f"lines, low and unhurried: the pictures carry it. {_others(ep, tok)}")
     if it["n"] == 1:
         out += f". THE FACTS, said here and not again tonight: {s.note}"
         if ep.get("count") is not None:
@@ -509,13 +563,29 @@ def after(seg, world: World) -> None:
                             "shot": it["shot"], "facing": facing, "label": TITLE.upper()}
 
 
+# Someone calling him Rowan ("That's my glass, Rowan."), never "Rowan Polglase" (an opening or a close may say it).
+ROWAN_NAMED = re.compile(r",\s*Rowan\b(?!'s| Polglase)|^Rowan[,.!?]")
+
+
 def check(seg, script, world: World) -> None:
-    """Narration is Rowan's alone; a meeting is Rowan and the resident booked for it."""
+    """Narration is Rowan's alone; a meeting is Rowan and the resident booked for it. Rowan never says his own
+    name: on 2026-12-04 a sequence put Ruth Gull's "That's my glass, Rowan" in his mouth, retelling her meeting. A
+    sentence of five words or more said word for word in an earlier item tonight goes (said.not_again: a notebook
+    moment gave a sequence's back), and a script with nothing left is asked for again."""
     ep = tonight(world)
     tok = _token(seg.brief)
     if not ep or tok is None:
         return
     it = _item(ep, tok)
+    if it["kind"] in ("watch", "spare") and any(l.speaker == "naturalist" and ROWAN_NAMED.search(l.text)
+                                                 for l in script.lines):
+        raise llm.AskAgain("a line of Rowan's says \"Rowan\": he never says his own name, and never voices a "
+                           "resident's words; what they said is theirs, in their meeting")
+    if said.not_again(world, script, SHOW):
+        log.info("tideline: %s lost what an earlier item said word for word", seg.brief)
+        if not script.lines or (it["kind"] != "meet" and len(script.lines) < 2):
+            raise llm.AskAgain("nothing was left of it: every line said again, word for word, what an earlier item "
+                               "tonight said. Write THIS ITEM again with new lines on its own subject")
     if it["kind"] == "meet":
         name = it["meet"]["name"].strip().lower()
         top = (getattr(script, "guest_name", "") or "").strip().lower()
@@ -593,19 +663,22 @@ def template(seg_type, world, rng: random.Random, part: str, work: dict, brief: 
 # ------------------------------------------------------------------ the show
 
 def show_def() -> Show:
-    """The opening, SEQUENCES sequences (the first MEETS with a resident after), the field notebook for spare minutes
-    (three, then a break, as a lap), and the close at the end of the slot."""
+    """The opening, SEQUENCES sequences (the first MEETS with a resident after, then a break), the booked backups,
+    and the close at the end of the slot. The order airs once: minutes left after it are the channel's trails
+    (Show.trails), never notebook moments made up on the night."""
     seqs: list = []
     for k in range(1, SEQUENCES + 1):
         seqs.append(I(T.links, brief="{w%d}" % k, target_s=75.0))
         if k <= MEETS:
             seqs.append(I(T.interview, brief="{m%d}" % k, target_s=150.0))
-    spares = tuple(I(T.links, brief=tuple("{x%d}" % (k + 1 + 3 * lap) for lap in range(SPARES // 3)), target_s=60.0)
-                   for k in range(3))
+        if k == MEETS:
+            seqs.append(T.ad_break)
+    backups = tuple(I(T.links, brief="{x%d}" % k, target_s=60.0) for k in range(1, BACKUPS + 1))
     return Show(
         SHOW, TITLE.upper(), TITLE.upper(), (60, 110, 80),
-        pattern=(T.bumper, I(T.links, "open", brief="{open}", target_s=45.0), *seqs, *spares, T.ad_break),
+        pattern=(T.bumper, I(T.links, "open", brief="{open}", target_s=45.0), *seqs, *backups),
         loop_from=2 + len(seqs),
+        trails=True,
         closing=(I(T.links, "close", brief="{close}", target_s=45.0),),
         target_s={T.bumper: 10.0, T.links: 70.0, T.interview: 150.0, T.ad_break: 60.0},
         cast=("naturalist",), lead="naturalist",

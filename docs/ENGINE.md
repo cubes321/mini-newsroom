@@ -551,6 +551,29 @@ countdown (docs/NEW_YEAR.md). A show's `pinned=(Item(..., key=, at="HH:MM:SS", b
   their targets, warm and cold starts): the first line is said on the second every time. Without the expected
   lengths, a cold start at 23:50 aired two minutes of filler and then held for 120 s.
 
+## A show's trails, built (2026-12-05)
+
+The 2026-12-04 Channel 8 evening: Tideline, The Slipway and Marina Row ran out of their plans with 5 to 10 minutes of
+the slot left and went round stock items that repeated themselves and made up the town (the creative editor: "Only a
+rule capping items to the plan can fix this"). The user's choice: a bigger plan with booked backups, then trails.
+
+- **`Show.trails`**: the order airs once, never wrapping. When it is planned, the producer plans one `ad_break` of part
+  "trails" for the time left before the closing (at least `TRAILS_MIN_S`, 40 s; at most `TRAILS_MAX_S`, 300 s, past
+  which the closing airs early and the next show starts early, as any show's does), with `work["fill_to"]` = the
+  show's end. A show needs a closing to have trails.
+- **The player** fills it as it comes on (`continuity.trails_break`), to the show's end less what is left of the show
+  after it (`Buffer.after_s`: the closing, by its real length once voiced): the programme card first ("Later on
+  Channel 8"), then adverts two at a time with a card (a notice, the tides, a trail) between, joined into one segment
+  like an ad break; a piece that would take it more than 15 s past its length is left out. A card in it is a cue
+  `{"card": ...}` drawn as the gap's slide (`draw_notice`).
+- **`schedule.TONIGHT`**: a show whose order depends on tonight's booking, asked as the show starts and again as each
+  item is planned until the closing (Marina Row's side scenes: as many as the plan booked). Tonight's order must agree
+  with the show's own up to where it has got to.
+- **The shows**: Tideline (six sequences, three backups booked with the plan, a break after the third meeting), The
+  Slipway (more messages and four studio bits booked with the rest, one of each kind, in place of the stock bits that
+  made up a 4-0 win and folded the same paper boat every week), Marina Row (the plan's side scenes, no quiet moments).
+  Tests: tests/test_trails.py, and each show's own.
+
 ## The content bank, built (2026-11-07)
 
 `newsroom/bank.py` keeps finished films made offline (the shelf: data/bank and its index) and airs them

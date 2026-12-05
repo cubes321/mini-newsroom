@@ -569,6 +569,19 @@ bottom with the date.
   photograph box. No Channel 8 show sets `Show.remembers` (the Christmas fix, 5b3dd7c); they have only the "SO FAR
   TONIGHT" titles. Look at why the orders run past their plans (items short of their targets?) and whether
   `remembers`, or a loop of open subjects, fits each show. A scratch Channel 8 evening would show it.
+  Looked at 2026-12-05: the plans filled about 15 of Tideline's 20 minutes, 19 of The Slipway's 30 (items ran at
+  about 0.6 of target), and Marina Row's seven side scenes left 3; the backups after them were stock angles that
+  clashed with the booking (Tideline's "what it eats" was its fishing sequence, "where to watch" a second close; the
+  quiet moments were the editor's banned subjects; the bits' examples were the paper boat). `remembers` wasn't the
+  lever: Tideline's prompt already had everything said. **Built the same day (the user: "bigger plan, then trails")**,
+  docs/ENGINE.md "A show's trails": `Show.trails` (the order airs once, then one break of the programme card,
+  notices and adverts sized to land the closing on time), `schedule.TONIGHT`; Tideline six sequences and three backups
+  booked with the plan (32,000 tokens), each item told what the others tell, Rowan never saying "Rowan" in narration,
+  a sentence said word for word earlier taken out (`entertainment/said.py`, from The Coast Road); The Slipway four
+  bits booked, one of each kind (try it, quick-fire, Elis explains, would you rather; the list, the plan, Tegan's
+  week and who won the week gone); Marina Row as many side scenes as booked. Also: Tideline's `\bcounter\b` and
+  `\bseals?\b` had been backspace characters since they were written and never matched (counter assistants kept
+  out). Not yet seen with the model: a scratch Channel 8 evening, with the programme card valid that late.
 - [ ] **Wexley Wits ignores the creative editor's notes** (2026-12-04, "weak"): "the plan ignored most of last
   week's notes a second time": the week's news questions still vague, Who Said That still summaries rather than
   sayings, pub-card general knowledge, no tiebreak booked. Check the notes reach Wits' planner and how its prompt

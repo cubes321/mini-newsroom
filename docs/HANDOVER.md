@@ -1,5 +1,35 @@
 # Handover
 
+## Channel 8's shows past their plans (2026-12-05): bigger plans, booked backups, then trails
+
+From the 12-04 night's "loops past the plan" (below, What went wrong 2). Read in the log and the call log: Tideline's
+plan filled about 15 of its 20 minutes and five notebook moments chosen in code filled the rest (two collided with the
+booking: "what it eats" was sequence 2's fishing, "where to watch" a second close; and the planned December sequence
+aired as a retelling of sequence 2 with Ruth's line in Rowan's mouth); The Slipway's booked items ran at about 0.6 of
+target and seven stock bits filled 10 minutes; Marina Row's plan booked seven side scenes and three stock quiet
+moments (the editor's banned weather and photographs) came after. The user chose "bigger plan, then trails".
+
+- **Built** (docs/ENGINE.md "A show's trails"): `Show.trails`, the producer's one break after the order, the player
+  filling it to land the closing on time (`continuity.trails_break`: the programme card first, adverts two at a time,
+  a card between), `schedule.TONIGHT` for an order from tonight's booking.
+- **Tideline**: six sequences, three backups booked with the plan, a break after the third meeting, trails, the close;
+  each sequence and backup told what the other items tell; Rowan never "Rowan" in narration (replayed over the two
+  logged nights: the one real case); a sentence said word for word earlier goes (`entertainment/said.py`, moved from
+  travelogue; on the replay four items lost a sentence, none emptied); booking at 32,000 tokens. Found on the way:
+  `WILD_ROLE`'s `\bcounter\b` and `WILD_SAID`'s `\bseals?\b` were backspace characters and never matched; now they do,
+  with the hardware shop's "counter assistant" kept out (it newly lets in Ruth Hallam, Eamon Trask, Hannah Doyle and
+  a few swimmers who have talked about seals).
+- **The Slipway**: more messages and four bits booked, one of each kind (try it, quick-fire, Elis explains, would you
+  rather; the last two the backups); Elis's list, the plan, Tegan's week and who won the week gone (they invented the
+  town); a missing kind is the stand-in's; booking at 32,000 tokens.
+- **Marina Row**: as many side scenes as booked, then trails; a quiet moment only if the order was planned before the
+  episode was booked (logged "isn't booked yet").
+- **Tests**: tests/test_trails.py and each show's; the whole suite passes.
+- **Not yet seen with the model.** A scratch Channel 8 evening should show: no "(stand-in)" bookings, each
+  "trails (" line opening on `programmes` (the 12-04 folder had one programme card, `programmes_20261204_1800`: check
+  one is valid late in the evening), closings within about 30 s of their slots, no "quiet moment" items, and the
+  editor's verdicts on Tideline and The Slipway.
+
 ## Channel 8's evening of 2026-12-04 on the real town: clean, Quorum whole, High Water's steps wrong on air
 
 The first real Channel 8 night since 2026-11-24. `data/night_channel8.cmd` (clock 17:50, 300 min, `--obs`), started
