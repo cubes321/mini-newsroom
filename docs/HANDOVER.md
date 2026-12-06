@@ -1,5 +1,47 @@
 # Handover
 
+## The 12-05 night reviewed (2026-12-06): Saturday's result every lap, and four smaller slips
+
+Channel 7 on the real town, Saturday 21:05 to Sunday 09:05 (`station-2026-12-05-2105.log`, `--obs`, no pictures,
+`data/night_channel7_nopictures.cmd`). Reviewed from the log, the call log, the cache, silencedetect and contact sheets
+(`data/contact-sheets/2026-12-05-channel7-v2`, frames sampled, not watched).
+
+- **Clean:** 708 segments, 0 s filler, every item from the model, one validation retry, worst p99 13.8 ms. The 14
+  recordings (about 4 h 50; the news and the overnight repeats aren't recorded, by design) have no gap over 2.5 s,
+  about -27 dB. The annals for 12-04 (21:08) and 12-05 (00:06, 8 stories from 171 pieces) were written; the editors'
+  meeting kept Cyril Dunmore, Dev Ramachandran and Iris Tregenza off Channel 8. The ad-break fix (`b2a827d`) held: 36
+  breaks of 32 to 60 s, no advert twice in one. **The first real lore pass** (21:12, on the story desk's route) read
+  28 Nov to 4 Dec and replied `{"facts":[]}`; the next, on Saturday 12th, reads 5 to 11 Dec.
+- **Fixed (tests: `tests/test_review_2026_12_05.py`; all 1,555 pass):**
+  - **The day's result led the news every lap** (`writers.result_led`, `_result_had_its_turn`). "Tides beat Stannock
+    three nil" opened about 25 bulletins from 21:13 to 23:53. A bulletin has no story of its own, the briefing's sport
+    line says "(today)", and at one in each lap of about four items the same-story check (2 of 4) never tripped; told
+    not to repeat the headline, the writer gave "Tides Win Three Nil and <the story asked for>", filed under that
+    story. A result is now one subject, like the weather: once 2 of the programme's last 20 story items led on one,
+    the prompt says "NOT THE SPORT" and a result-led reply is asked away from once: about two story items in twenty
+    may lead on a result (last night, 27 of the evening's 56 bulletins did). A result is a club by its capitals with a
+    result word, in the headline (155 of the 8,490 headlines in the call logs; one of the 56 bulletins led on the
+    result without it in the headline). Earlier Saturdays (11-21, 11-28) looked similar from their logs, not counted.
+  - **The overnight repeats counted copies** (`workers.repeat_segment`, `_headline_key`). Six cache copies of "Tides
+    Beat Stannock Three Nil At Home" were six candidates, each new to the recent list: fourteen airings from midnight
+    to six. One copy a headline now (the latest, whatever its type), and the recent list holds headlines, compared by
+    their words, so "... Wreckers Fall Short" and "... as Wreckers Fall Short" wait for each other. Replayed on the
+    night's cache (181 draws, 00:00 to 06:00): 55 pieces, the most aired six times (the night: 14), none twice
+    running, and the fresh list never empty (33 to 55 to choose from).
+  - **"Today" after midnight** (`workers._DAY_TURNS`): "beat Stannock Town three nil at home today" aired on Sunday.
+  - **A caption kept a drifted job** (`writers._keep_to_record`): the log said Tobias Penrose's record (harbour hand)
+    was kept on screen, and "Tobias Penrose, Boathouse Keeper" aired at 22:44: the check looked for "boathouse keeper,
+    Penrose boathouse" in the caption. It now looks for the job without its place.
+  - **A re-ask over words brought back a chat** (`writers.back_on`, `_unless_back_on`). At 07:53 the sofa, asked again
+    over words said aloud, gave 07:20's "Greymouth Academy Pupils Raise Money for New Books", which aired. `back_on`
+    now counts a subject the programme had today (as the first asks judge it) as well as a story just covered, and the
+    re-asks over words said aloud and a question to nobody keep the script before if their reply goes back (so, rarely,
+    that script airs with its working words: the lesser slip). None of the five has yet met the model or aired.
+- **Open, not fixed:** Morning Tide's sofa invented the Town Hall clock's 150th birthday, with a plaque at 14:30,
+  "from the diary" (the diary was empty: "Port Wexley's Quiet Diary" three times); six "a lone X keeps turning up"
+  chats and five quizzes. Morning Tide's window is daylight at 06:16 while its lifeboat inset is night. 127 "good
+  evening"s taken off by the code. The overnight pool was 61 items (the night began at 21:05).
+
 ## New Year begun: Midnight at the Harbour Wall (2026-12-05)
 
 Step 2 of docs/NEW_YEAR.md's order of work, its first programme end to end (`newsroom/newyear.py`, beside

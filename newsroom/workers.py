@@ -185,7 +185,8 @@ def before_event_began(c: Segment, written: float, now: float) -> bool:
 
 # Words for a day that turn over at midnight: written before it and aired after, they mean another day. On 2026-12-03
 # "Tomorrow is sunny with a high of eleven" went out three times from 00:49, Thursday being today by then.
-_DAY_TURNS = re.compile(r"\b(?:tomorrow|yesterday|this evening|earlier this evening|later this evening)\b", re.I)
+# And "today": on 2026-12-06 "the Tides beat Stannock Town three nil at home today" went out again in Sunday's small hours.
+_DAY_TURNS = re.compile(r"\b(?:today|tomorrow|yesterday|this evening|earlier this evening|later this evening)\b", re.I)
 
 
 def stale_by_now(c: Segment, written: float, now: float) -> str | None:
@@ -194,7 +195,7 @@ def stale_by_now(c: Segment, written: float, now: float) -> str | None:
       them): "high water at ten to two tomorrow morning" went out at 02:00 and 04:45 on 2026-12-03;
     - a tide or ferry time that was to come and has gone since it was written (tides.passed_since): "the last ferry
       leaves at quarter past eleven, so there's still a bit of time" at 05:27;
-    - "tomorrow", "yesterday" or "this evening" once midnight has come between."""
+    - "today", "tomorrow", "yesterday" or "this evening" once midnight has come between."""
     from . import tides
 
     then, at = datetime.fromtimestamp(written), datetime.fromtimestamp(now)
@@ -205,6 +206,19 @@ def stale_by_now(c: Segment, written: float, now: float) -> str | None:
     if at.date() > then.date() and (m := _DAY_TURNS.search(" ".join([c.headline or "", *said]))):
         return f'"{m.group(0)}", said before midnight'
     return None
+
+
+def _headline_key(c: Segment) -> str:
+    """A repeat's headline, for telling its copies apart: the news writes the same bulletin under one headline many
+    times in an evening, and on the 2026-12-05 night six copies of "Tides Beat Stannock Three Nil At Home", each a
+    candidate of its own and each new to the recent list, went out fourteen times between midnight and six. Whatever
+    the type: the bulletin, the report and the interview "Lifeboat Crew Set For Slipway Return Monday" are one story
+    to the viewer. Replayed on that night's cache: 55 pieces, no headline over six airings, none twice running."""
+    return _headline_key_of(c.headline or "") or f"{c.type.value}:{c.id}"
+
+
+def _headline_key_of(headline: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", headline.lower()))
 
 
 def repeat_segment(seg: Segment) -> Segment:
@@ -219,7 +233,7 @@ def repeat_segment(seg: Segment) -> Segment:
     now = schedule.now()
     shift = now - time.time()                             # files carry real times; --clock shifts the broadcast
     cutoff = repeat_since(now) - shift
-    candidates: list[tuple[str, Segment]] = []
+    candidates: dict[str, tuple[float, Segment]] = {}     # one copy a headline: the latest written
     for meta in CONFIG.paths.cache.glob("*.json"):
         if (written := meta.stat().st_mtime) < cutoff:
             continue
@@ -231,15 +245,19 @@ def repeat_segment(seg: Segment) -> Segment:
                 and not before_event_began(c, written + shift, now) and not of_its_hour(c)
                 and not stale_by_now(c, written + shift, now)
                 and all(l.wav_path and Path(l.wav_path).exists() for l in c.lines)):
-            candidates.append((meta.stem, c))
+            key = _headline_key(c)
+            if key not in candidates or written > candidates[key][0]:
+                candidates[key] = (written, c)
     if not candidates:
         log.info("slot %d: nothing to repeat; test card", seg.slot_id)
         seg.type = SegmentType.testcard
         return testcard_segment(seg)
-    # Prefer what hasn't aired lately; with a small cache, fall back to anything.
-    fresh = [c for c in candidates if c[0] not in _recent_repeats]
-    key, rep = random.choice(fresh or candidates)
-    _recent_repeats.append(key)
+    # Prefer what hasn't aired lately, by its headline's words; with a small cache, fall back to anything.
+    pool = [c for _, c in candidates.values()]
+    fresh = [c for c in pool if not any(_headline_key(c) == _headline_key_of(h)
+                                        or world_mod.same_story_words(c.headline or "", h) for h in _recent_repeats)]
+    rep = random.choice(fresh or pool)
+    _recent_repeats.append(rep.headline or "")
     rep.slot_id, rep.priority, rep.nominal_start_ts = seg.slot_id, seg.priority, seg.nominal_start_ts
     rep.target_s, rep.repeat, rep.error = rep.duration_s, True, None
     rep.state = SegmentState.ready

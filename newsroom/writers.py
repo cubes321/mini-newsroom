@@ -2121,7 +2121,10 @@ def _keep_to_record(script, drift: tuple[str, str, str], interview: bool) -> Non
     doesn't name them would be named from the script's job (caption_names_guest), so it is named here first."""
     name, theirs, record = drift
     cap = getattr(script, "lower_third", "") or ""
-    if (theirs and theirs.lower() in cap.lower()) or (interview and name.split()[-1].lower() not in cap.lower()):
+    # The job without its place: a caption gives "Tobias Penrose, Boathouse Keeper" for "boathouse keeper, Penrose
+    # boathouse", which aired against his record (harbour hand) on 2026-12-05 at 22:44 though the log said it was kept.
+    job = theirs.split(",")[0].strip() if theirs else ""
+    if (job and job.lower() in cap.lower()) or (interview and name.split()[-1].lower() not in cap.lower()):
         script.lower_third = f"{name}, {record}" if len(name) + len(record) + 2 <= 60 else name[:60]
 
 
@@ -2321,6 +2324,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
     if (seg.type in NEWS_STORY_TYPES and not seg.work.get("scene")     # Miles sent to a breaking scene goes
             and (wet := _weather_had_its_turn(world, show, airs_ts))):
         user += _weather_rested(*wet)          # said before the first ask, and kept for every re-ask below
+    if seg.type in NEWS_STORY_TYPES and not seg.work.get("scene") and (won := _result_had_its_turn(world, show)):
+        user += _result_rested(*won)           # the day's result, the same way
     if resting := _resting_stories(world, show, seg.type, airs_ts):   # the same, for the stories just covered
         user += _stories_resting(resting, show.title)
     # The Chamber's recorded vote is the booked votes read out: written in code, it skips the model and its checks.
@@ -2366,11 +2371,28 @@ def script_segment(seg: Segment, world: World) -> Segment:
         def back_on(new, old) -> bool:
             """Would `new` put back a story the programme has only just covered, where `old` kept off it? A later ask
             for something else (a tide time, a guest's job) must not undo the ask below: on 2026-12-03 at 06:46 the
-            ferry's re-ask brought the pool petition back, told NOT it, two bulletins running on Morning Tide."""
+            ferry's re-ask brought the pool petition back, told NOT it, two bulletins running on Morning Tide. Or a
+            subject the programme has had today, as the first asks judge it: on 2026-12-06 at 07:53 the re-ask over
+            words said aloud brought back Morning Tide's "Greymouth Academy Pupils Raise Money for New Books" of 07:20."""
             def again_(sc) -> bool:
-                return bool(_same_story_again(_story_of(sc, world), world, show, seg.type,
-                                              seg.nominal_start_ts or schedule.now(), getattr(sc, "headline", "") or ""))
+                head = getattr(sc, "headline", "") or ""
+                if _same_story_again(_story_of(sc, world), world, show, seg.type,
+                                     seg.nominal_start_ts or schedule.now(), head):
+                    return True
+                if seg.part == "close":
+                    return False
+                same = _same_subject(head, world, show, seg.brief)
+                return bool(_repeated(head, world, show, seg.type, seg.brief) or (same and same[0]))
             return again_(new) and not again_(old)
+
+        def _unless_back_on(new, old):
+            """A re-ask's reply over its words alone (words said aloud, a question to nobody), unless it goes back to
+            something just covered: then the script before stands, its slip and all."""
+            if back_on(new, old):
+                log.info("%s slot %d: asked again, it went back to %r, just covered; keeping the script before",
+                         seg.type.value, seg.slot_id, getattr(new, "headline", ""))
+                return old
+            return new
 
         turned = None                     # the story asked away from just below, if it was
         if again := _same_story_again(_story_of(script, world), world, show, seg.type,
@@ -2409,6 +2431,20 @@ def script_segment(seg: Segment, world: World) -> Segment:
             if weather_led(getattr(script, "headline", "")):
                 log.warning("%s slot %d: %r on the weather after the second ask; it stands", seg.type.value,
                             seg.slot_id, getattr(script, "headline", ""))
+        headline = getattr(script, "headline", "") or ""
+        if (seg.type in NEWS_STORY_TYPES and result_led(headline) and not seg.work.get("scene")
+                and (won := _result_had_its_turn(world, show))):
+            log.info("%s slot %d: %r leads on a result, %d of the last %d did; asking for another story",
+                     seg.type.value, seg.slot_id, headline, won[0], RESULT_WINDOW)
+            if "NOT THE SPORT" not in user:
+                user += _result_rested(*won)
+            user += f"\n\nNOT \"{headline}\": that is the result again. Another story, as above."
+            again = llm.complete_json(seg.type.value, schema, system, user)
+            if not back_on(again, script):
+                script = again
+            if result_led(getattr(script, "headline", "")):
+                log.warning("%s slot %d: %r on a result after the second ask; it stands", seg.type.value,
+                            seg.slot_id, getattr(script, "headline", ""))
         if cont and (copied := copied_lines(script, _last_interview.get(show.id, {}).get("asked", ""))) >= COPIED_LINES:
             log.info("interview slot %d: part two has %d of part one's lines again; asking again", seg.slot_id, copied)
             user += ("\n\nNOT PART ONE AGAIN: that script says " f"{copied} of part one's lines over again (above, "
@@ -2424,14 +2460,14 @@ def script_segment(seg: Segment, world: World) -> Segment:
             user += ("\n\nSAID ALOUD BY MISTAKE: " + "; ".join(f"\"{s}\"" for s in said) + ". Those are the "
                      "programme's own working words (a links piece, a lower third, this item), never said on air. "
                      "Write it again with every line as it is said to the viewers.")
-            script = llm.complete_json(seg.type.value, schema, system, user)
+            script = _unless_back_on(llm.complete_json(seg.type.value, schema, system, user), script)
         if asked := asked_with_no_voice(script, world):
             log.info("field_report slot %d: a question to %s, who has no voice; asking again", seg.slot_id,
                      ", ".join(asked))
             user += (f"\n\nNO QUESTION TO {' OR '.join(asked).upper()}: only the presenters speak in this report, so "
                      f"nobody asks {' or '.join(asked)} anything on air. The reporter tells what they said, in his own "
                      "words.")
-            script = llm.complete_json(seg.type.value, schema, system, user)
+            script = _unless_back_on(llm.complete_json(seg.type.value, schema, system, user), script)
         if "TIDES AT PORT WEXLEY. It is" in user:        # given the tides and the ferry (tides.for_prompt)
             airs = datetime.fromtimestamp(seg.nominal_start_ts or schedule.now())
             sky = forecast.sky_at(world, airs)
@@ -3012,6 +3048,50 @@ def _weather_had_its_turn(world: World, show: schedule.Show, now: float,
                 if e["date"] == world.last_date and e.get("show") == show.id and e["type"] in kinds][-WEATHER_WINDOW:]
     wet = [h for h in last if weather_led(h)]
     return (len(wet), wet[-1]) if len(wet) >= WEATHER_MAX else None
+
+
+# A result as the news. On Saturday 2026-12-05 "Tides beat Stannock three nil" led about 25 of the news's bulletins
+# from 21:13 to 23:53, one every lap: a bulletin has no story of its own, the briefing's sport line says "(today)",
+# and at one in each lap of about four items the same-story check (2 of 4) never tripped. Told not to repeat the
+# headline, the writer made it "Tides Win Three Nil and <the story asked for>", filed under that story. A result is
+# now one subject, like the weather: a couple of the news's last items may lead on it, then it rests (the sport has
+# its own slot). A club named with a result word: not "Big Spring Tides" nor a fixture ahead (checked over 8,490
+# headlines in the call logs, 2026-12-06: 155 results, none of them the sea's tides nor the stadium's shows).
+# The clubs by their capitals ("neap tides" are the sea's) and the ground's name only with the club's ("the Tidewater"
+# is the stadium, where comedians play).
+_CLUB = r"(?-i:Tides|Tidewater\s+(?:Town|FC)|Wreckers|Port\s+Wexley\s+RFC)"
+_RESULT = (r"(?:beat(?:s|en)?|win(?:s|ning)?|won|los(?:e|es|t|ing)|draw(?:s|n)?|drew|nil|falls?\s+short|fell\s+short"
+           r"|defeat\w*|victor\w*|thrash\w*|routs?|routed|triumph\w*|clean\s+sheets?|\d+\s*[-–]\s*\d+|score\w*|goals?"
+           r"|tries|hat[- ]trick)")
+RESULT_WORDS = re.compile(rf"\b{_CLUB}\b.*\b{_RESULT}\b|\b{_RESULT}\b.*\b{_CLUB}\b", re.I)
+RESULT_SHOWS = ("news", "breakfast")
+RESULT_WINDOW = 20              # of the news's last this many story items,
+RESULT_MAX = 2                  # this many on a result rest it
+
+
+def result_led(headline: str | None) -> bool:
+    """Does a headline lead on a match result (the Tides' or the Wreckers'), in any of its stories?"""
+    return bool(RESULT_WORDS.search(headline or ""))
+
+
+def _result_had_its_turn(world: World, show: schedule.Show) -> tuple[int, str] | None:
+    """How many of the programme's last RESULT_WINDOW story items today led on a result, and the latest's headline,
+    once that is RESULT_MAX or more; else None."""
+    if show.id not in RESULT_SHOWS:
+        return None
+    kinds = {k.value for k in NEWS_STORY_TYPES}
+    with world.lock:
+        last = [e.get("headline") or "" for e in world.archive
+                if e["date"] == world.last_date and e.get("show") == show.id and e["type"] in kinds][-RESULT_WINDOW:]
+    won = [h for h in last if result_led(h)]
+    return (len(won), won[-1]) if len(won) >= RESULT_MAX else None
+
+
+def _result_rested(n: int, last: str) -> str:
+    return (f"\n\nNOT THE SPORT: the programme has led on a match result in {n} of its last {RESULT_WINDOW} items "
+            f"already, the latest \"{last}\", and the sport has its own slot. Lead on another open story from the "
+            "briefing, with no Tides or Wreckers result in the headline or at the top of the item: not the result "
+            "with another story added on (\"Tides Win and ...\"), either.")
 
 
 # A guest's part two that was part one again: Eileen Dray's second Last Ferry part (2026-11-29, 22:34) said 11 of
