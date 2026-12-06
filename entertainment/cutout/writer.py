@@ -52,6 +52,7 @@ class Said(BaseModel):
 class PSfx(BaseModel):
     what: str = Field(max_length=80, description="the sound in a few words: 'a metal bucket clanging off a wall'")
     at: str = Field("0.5", description="seconds, or against the lines: line_end+0.2, line2, end-0.5")
+    level: float = Field(1.0, ge=0.1, le=1.5, description="how loud: 1 close by, 0.6 in the next room, 0.4 far off")
 
 
 class StageActor(BaseModel):
@@ -589,7 +590,7 @@ def write(series, kits: dict[str, Kit], n: int = 40, idea: str = "", remake: boo
             lines=[cartoons.Said(who=l.who, words=l.words, offscreen=l.offscreen) for l in s.lines],
             sounds=s.sounds, seconds=min(cartoons.SCENE_S, s.seconds),
             props=[f"{p}: {props[p]}" for p in props_here],
-            sfx=[cartoons.Sfx(what=e.what, at=e.at) for e in s.sfx]))
+            sfx=[cartoons.Sfx(what=e.what, at=e.at, level=e.level) for e in s.sfx]))
         layouts.append(st)
     ep = cartoons.Episode(title=script.title, logline=script.logline, scenes=scenes)
     return ep, layouts, props

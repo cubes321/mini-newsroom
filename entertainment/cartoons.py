@@ -243,9 +243,12 @@ class Said(BaseModel):
 
 class Sfx(BaseModel):
     """A sound effect in a shot: what it is, in a few words (a cached Stable Audio take, sound/sfx/), and when,
-    in seconds or against the lines ("line_end+0.2", "line2", "end-0.5")."""
+    in seconds or against the lines ("line_end+0.2", "line2", "end-0.5"), and how loud against a close hit
+    (every take is cut to one peak, so "an oven door shutting far above" came out as loud as a thump at
+    the mouse's feet: about 0.4 for far off, 0.6 for in the next room, 1 close)."""
     what: str = Field(max_length=80)
     at: str = "0.5"
+    level: float = Field(1.0, ge=0.1, le=1.5)
 
 
 class Scene(BaseModel):
@@ -733,7 +736,7 @@ def _effects(series: Series, scene: Scene, mix, spans: list[tuple[float, float]]
         if sr != TRACK_SR:
             x = np.arange(int(len(a) * TRACK_SR / sr)) * sr / TRACK_SR
             a = np.stack([np.interp(x, np.arange(len(a)), a[:, ch]) for ch in (0, 1)], axis=1).astype(np.float32)
-        a *= SFX_PEAK / (float(np.abs(a).max()) or 1.0)
+        a *= SFX_PEAK * e.level / (float(np.abs(a).max()) or 1.0)
         at = int(at_seconds(e.at, spans, total) * TRACK_SR)
         end = min(len(mix), at + len(a))
         mix[at:end] += a[: end - at]
