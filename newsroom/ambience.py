@@ -378,13 +378,23 @@ def steps(rng: np.random.Generator, hard: bool = True) -> np.ndarray:
 
 
 def creak(rng: np.random.Generator) -> np.ndarray:
-    """Old wood taking a weight: stick-slip, a ragged pulse wandering in pitch."""
-    n = int(rng.uniform(0.3, 0.8) * SR)
+    """Old wood taking a weight: stick-slip ticks, uneven and gliding in rate, each one ringing the wood's own
+    resonances (1 to 3.5 kHz) for a few milliseconds. A steady low buzz through a low band, the first try,
+    sounded like a fart (the user, 2026-12-06)."""
+    n = int(rng.uniform(0.25, 0.7) * SR)
     x = np.arange(n) / n
-    f = rng.uniform(25, 45) * (1 + rng.uniform(0.5, 1.5) * np.sin(np.pi * x))
-    ph = np.cumsum(f * (1 + 0.15 * rng.standard_normal(n))) / SR
-    pulses = (np.diff(np.floor(ph), prepend=0) > 0).astype(float)
-    y = _filt(pulses, lo=350, hi=1400, order=4) * np.sin(np.pi * x) ** 0.5     # steep: clicks get through a gentle one
+    rate = rng.uniform(60, 160) * np.interp(x, [0, 1], [1.0, rng.uniform(0.6, 1.6)])     # "eeerk": it glides
+    t, ticks = 0.0, np.zeros(n)
+    while t < n / SR:
+        i = int(t * SR)
+        if rng.random() > 0.12:                         # now and then it holds, then slips again
+            ticks[i] = rng.lognormal(0, 0.6)
+        t += 1 / (rate[min(i, n - 1)] * rng.uniform(0.7, 1.3))
+    m = int(0.02 * SR)
+    tt = np.arange(m) / SR
+    body = sum(np.sin(2 * np.pi * rng.uniform(lo, hi) * tt + rng.uniform(0, 6.3)) * np.exp(-tt * rng.uniform(150, 300))
+               for lo, hi in ((900, 1300), (1700, 2300), (2800, 3600)))
+    y = _filt(np.convolve(ticks, body)[:n], lo=500) * np.sin(np.pi * x) ** 0.6
     return y / (np.abs(y).max() or 1.0)
 
 
@@ -617,7 +627,7 @@ def chamber(cache: Path) -> np.ndarray:
     chairs = _scatter(rng, creak, (5.0, 11.0), gain=(0.3, 0.8))
     feet = _scatter(rng, lambda r: steps(r, False), (12.0, 20.0), pan=0.6, gain=(0.4, 0.7))
     talk = _talk(rng, cache, 6, near_every=0, far_hi=(1200, 1800), far_gain=(0.2, 0.45))
-    room = _reverb(_norm(papers) * 0.15 + _norm(chairs) * 0.35 + _norm(feet) * 0.4 + _norm(talk) * 0.4, rng, 1.3, 0.45, hi=4000)
+    room = _reverb(_norm(papers) * 0.15 + _norm(chairs) * 0.22 + _norm(feet) * 0.4 + _norm(talk) * 0.4, rng, 1.3, 0.45, hi=4000)
     return _norm(_norm(tone) * 0.35 + _norm(room), RMS)
 
 

@@ -8,10 +8,13 @@ picture: `newsroom/ambience.py`, described in docs/ENGINE.md, "The sound of the 
 
 - **Made in code**, by the user's choice (Stable Audio stays off air for its licence). A room's talk is residents' vox pop
   lines from the cache: the user heard the code imitation of talk as "weird alone".
-- **Approved and on air:** harbour, coast_road, pub (data/voice-samples/ambience-pilot; "all good, carry on").
-- **Rendered, not yet heard:** seafront, street, country, estuary, chamber, hall, cafe, church, crowd, industrial
-  (data/voice-samples/ambience-set). Until they are installed (`--install data/voice-samples/ambience-set <loops>`)
-  their places stay silent, as before.
+- **Approved and on air, all 13:** harbour, coast_road, pub (data/voice-samples/ambience-pilot; "all good, carry
+  on"), then seafront, street, country, estuary, chamber, hall, cafe, church, crowd, industrial
+  (data/voice-samples/ambience-set; "all ten"). The chamber's chairs first creaked "more like a fart": a steady low
+  buzz. `creak()` is now uneven stick-slip ticks ringing the wood at 1 to 3.5 kHz (approved alone,
+  data/voice-samples/ambience-creak), used by the chamber, hall and church.
+- **Encoded seams:** Vorbis noise makes the hall's and the crowd's seams about four ordinary steps, within the noise
+  inside the loops (the hall has 0.08% of points rougher), about -55 dB on air.
 - **Checked:** a scratch run on templates (Channel 7 news): the harbour loop came in as Miles took over from the wall
   and went at the studio, every slipway report; worst p99 10.6 ms. The on-air level matches the audition (15 real
   lines' gated RMS, median 0.085 = `VOICE_RMS`). Not checked by ear on the cable, nor on Channel 8.
