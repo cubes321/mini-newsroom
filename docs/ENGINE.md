@@ -574,6 +574,30 @@ rule capping items to the plan can fix this"). The user's choice: a bigger plan 
   made up a 4-0 win and folded the same paper boat every week), Marina Row (the plan's side scenes, no quiet moments).
   Tests: tests/test_trails.py, and each show's own.
 
+## The sound of the place, built (2026-12-06)
+
+Until 12-06 a report from the fish quay was a voice over the music bed and nothing else. `newsroom/ambience.py` gives
+each location backdrop a loop: 13 of them (`ambience.PLACES`), each heard at several backdrops (`ambience.BACKDROPS`:
+the harbour's at the fish quay, the slipway, the cannery...). A test asks that every non-studio location has one.
+
+- **Made in code**, like the bed and the idents: Stable Audio is off air for its licence (2026-11-08). Shaped noise,
+  struck partials (a halyard, glasses, a cup), synthesised birds (gull, blackbird, wood pigeon, curlew), cars passing.
+  Talk is the one thing code could not fake (the pilot's buzz through vowels "doesn't really" sound like people,
+  the user, 12-06): a room's talk is residents' vox pop lines from the cache, softened and in the room's reverb.
+- **Seamless by construction**: every filter is one FFT over the whole loop (circular), every swell has a whole
+  number of cycles in it, every event wraps round the end, so no crossfade. 40 s a loop; a fixed seed a place.
+- **Approved by ear, then installed**: `--audition DIR` writes each alone and under real cached lines from that place
+  at its proposed level; `--install DIR places` puts the approved WAVs (never a re-render: talk depends on the cache)
+  into `assets/ambience/<loop>.ogg`, about 0.5 MB each, checked for length and seam after decoding.
+- **On air**: `place_for(view)` picks the loop from what the frame shows: out on location or a documentary's place,
+  the backdrop's; on the interview set, a drama scene's place or The Chamber's room. The studio (the wall's picture of
+  a place too), idents, cards, films and the kill switch are dry. `Player.ambience`, called each frame after `view()`,
+  plays it on a mixer channel of its own (two are reserved now: the voice and this) through a `Fader`: 1 s in, 0.6 s
+  out, and a loop faded out keeps running silent, so coming back to the same place carries on mid-loop. Volume puts a
+  loop its place's dB under a line (`PLACES[place][1]`, -14 for the pub to -24 for the church) from the file's
+  measured level. Loops load on a thread at start (a decode at a cut would cost frames). The music bed is unchanged.
+- `[broadcast] ambience = true`; `--no-ambience` for one run. The log says `ambience: <loop>` / `off` as it changes.
+
 ## The content bank, built (2026-11-07)
 
 `newsroom/bank.py` keeps finished films made offline (the shelf: data/bank and its index) and airs them

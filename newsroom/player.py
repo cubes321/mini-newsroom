@@ -31,8 +31,8 @@ from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from . import (adverts, channel, continuity, control, council, documentary, forecast, locator, schedule, teletext,
-               travelboard)
+from . import (adverts, ambience, channel, continuity, control, council, documentary, forecast, locator, schedule,
+               teletext, travelboard)
 from .buffer import Buffer
 from .config import CONFIG
 from .locations import time_of_day
@@ -178,11 +178,21 @@ class Player:
         self.holding = False                 # held on the test card by the kill switch (control.py)
         self.wait_until: float | None = None   # a pinned item on, silent on its shot, until its mark
         self._pin_seen = 0.0                 # when the buffer was last looked through for a pinned item
+        self._amb = None                     # the place's sound (ambience.py), on a channel of its own
+        self._amb_fader = ambience.Fader()
+        self._amb_sounds: dict[str, tuple] = {}      # loop -> (pygame Sound, its volume), loaded in the background
+        self._amb_t = time.monotonic()
+        self._amb_want: str | None = None
         if audio:
             import pygame
 
-            pygame.mixer.set_reserved(1)
+            pygame.mixer.set_reserved(2)     # the voice, and the ambience: a line never steals either
             self._voice = pygame.mixer.Channel(0)
+            if ambience.enabled():
+                self._amb = pygame.mixer.Channel(1)
+                import threading
+
+                threading.Thread(target=self._load_ambience, name="ambience", daemon=True).start()
             self._start_music()
 
     # -------------------------------------------------------------- audio
@@ -198,6 +208,46 @@ class Player:
             pygame.mixer.music.play(loops=-1)
         except Exception as e:  # noqa: BLE001
             log.warning("music bed unavailable: %s", e)
+
+    def _load_ambience(self) -> None:
+        """Every installed loop into memory (half a minute of a loop decodes in a few frames' time, too long at a
+        cut), each with the volume that sets it its place's dB under a line, from its own measured level."""
+        import numpy as np
+        import pygame
+        import soundfile as sf
+
+        for place in ambience.PLACES:
+            p = ambience.path(place)
+            if not p.exists():
+                continue
+            try:
+                a, _ = sf.read(p, dtype="float32")
+                self._amb_sounds[place] = (pygame.mixer.Sound(str(p)),
+                                           ambience.gain(place, float(np.sqrt((a ** 2).mean()))))
+            except Exception as e:  # noqa: BLE001
+                log.warning("ambience: %s unavailable: %s", p.name, e)
+        log.info("ambience: %d loops ready (%s)", len(self._amb_sounds), ", ".join(self._amb_sounds))
+
+    def ambience(self, v: View) -> None:
+        """Each frame: fade towards the loop the picture calls for (ambience.place_for), or out to silence."""
+        if self._amb is None:
+            return
+        now = time.monotonic()
+        dt, self._amb_t = min(0.25, now - self._amb_t), now
+        want = None if v.held else ambience.place_for(v)
+        if want not in self._amb_sounds:
+            want = None                      # not installed (or not loaded yet): silence
+        if want != self._amb_want:
+            self._amb_want = want
+            log.info("ambience: %s", want or "off")
+        try:
+            if self._amb_fader.step(want, dt):
+                self._amb.play(self._amb_sounds[want][0], loops=-1)
+            place = self._amb_fader.place
+            self._amb.set_volume(self._amb_fader.level * self._amb_sounds[place][1] if place else 0.0)
+        except Exception as e:  # noqa: BLE001  (the sound of a place is never worth the air)
+            log.warning("ambience: %s; off for this run", e)
+            self._amb = None
 
     def _set_music(self, vol: float) -> None:
         if self.audio:

@@ -68,6 +68,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                    help="draw the location backdrops that have layers in parallax, whatever config.toml says")
     p.add_argument("--no-parallax", action="store_true",
                    help="every location backdrop a still for this run, whatever config.toml says")
+    p.add_argument("--no-ambience", action="store_true",
+                   help="no sound of the place under location shots for this run, whatever config.toml says")
     p.add_argument("--pictures", action="store_true",
                    help="make ComfyUI pictures for the stories in shadow mode (shown nowhere; pictures.py)")
     p.add_argument("--obs", action="store_true",
@@ -86,6 +88,8 @@ def redirect_paths(args: argparse.Namespace) -> None:
         os.environ["NEWSROOM_ROUTES"] = args.route
     if args.parallax or args.no_parallax:
         os.environ["NEWSROOM_PARALLAX"] = "0" if args.no_parallax else "1"
+    if args.no_ambience:
+        os.environ["NEWSROOM_AMBIENCE"] = "0"
     if args.pictures:
         os.environ["NEWSROOM_PICTURES"] = "1"
     if args.world:
@@ -357,6 +361,7 @@ def run_window(cfg, args) -> None:
 
     def paint(now: float, t: float):
         view = player.view(now)
+        player.ambience(view)
         dbg = f"{view.status} | buf {view.buffer_depth_s:.0f}s | {clock.get_fps():.0f}fps" if args.debug else None
         scenes.render(canvas, view, t, debug=dbg)
         scenes.present(canvas, screen)

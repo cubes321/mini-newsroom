@@ -1,5 +1,25 @@
 # Handover
 
+## The sound of the place (2026-12-06): ambience under location shots
+
+A report from the quay was a voice over the bed. Now each location backdrop has a loop of its place, played under the
+picture: `newsroom/ambience.py`, described in docs/ENGINE.md, "The sound of the place". On by default
+(`[broadcast] ambience`; `--no-ambience` for a run). Tests: tests/test_ambience.py.
+
+- **Made in code**, by the user's choice (Stable Audio stays off air for its licence). A room's talk is residents' vox pop
+  lines from the cache: the user heard the code imitation of talk as "weird alone".
+- **Approved and on air:** harbour, coast_road, pub (data/voice-samples/ambience-pilot; "all good, carry on").
+- **Rendered, not yet heard:** seafront, street, country, estuary, chamber, hall, cafe, church, crowd, industrial
+  (data/voice-samples/ambience-set). Until they are installed (`--install data/voice-samples/ambience-set <loops>`)
+  their places stay silent, as before.
+- **Checked:** a scratch run on templates (Channel 7 news): the harbour loop came in as Miles took over from the wall
+  and went at the studio, every slipway report; worst p99 10.6 ms. The on-air level matches the audition (15 real
+  lines' gated RMS, median 0.085 = `VOICE_RMS`). Not checked by ear on the cable, nor on Channel 8.
+- **The TV movie** (Channel 8, 21:00) gets its scenes' loops too: its sets are the town's backdrop ids
+  (`movies.SETS`). Marina Row's own sets and Wits' function room are dry.
+- **Open:** rain under exteriors when the forecast says so; the loops at night (the harbour has its gulls at 3 a.m.,
+  `v.tod` would gate it); whether the music bed should drop out under a loop.
+
 ## The 12-05 night reviewed (2026-12-06): Saturday's result every lap, and four smaller slips
 
 Channel 7 on the real town, Saturday 21:05 to Sunday 09:05 (`station-2026-12-05-2105.log`, `--obs`, no pictures,
