@@ -164,13 +164,16 @@ SERIES: dict[str, Series] = {s.id: s for s in (
          Character("biscuit", "Biscuit", "a plump ginger-and-white tabby cat with white fur on her chest and paws, an "
                    "ordinary four-legged cat, and heavy-lidded, unimpressed eyes",
                    "a slow, dry, low female voice with a West Country burr, few words", "She"),
-         # The regulars (2026-11-07): the pilot's chip-shop man was a new man in every scene. Silent until cast.
+         # The regulars (2026-11-07): the pilot's chip-shop man was a new man in every scene. Silent until cast;
+         # both cast for the Missing Pasty (2026-12-07, Trethewey A, Dot B: refs/<key>_voice.wav).
          Character("trethewey", "Mr Trethewey", "a stout, cheerful man in his fifties who runs the chip shop: round "
                    "red cheeks, a red nose, a bushy brown moustache, a white paper hat, a white short-sleeved shirt and "
-                   "a red-and-white striped apron", ""),
+                   "a red-and-white striped apron", "a warm, proud, easily wounded middle-aged man's voice with a "
+                   "Cornish accent"),
          Character("dot", "Dot Penrose", "the fishmonger, a brisk woman with short dark hair under a navy knitted "
                    "bobble hat, a navy jumper, a long dark green apron, yellow rubber gloves and white wellington boots",
-                   "", "She")),
+                   "a brisk, plain-spoken woman's voice with a Cornish accent, used to calling across a market",
+                   "She")),
         ("the harbour wall at low tide", "the lifeboat station slipway", "the chip shop on the quay",
          "the fish market on Harrow Street", "the lighthouse at dusk", "the Saltby ferry's deck"),
         tone="gently slapstick, warm, never cruel; for children and the grown-ups watching with them",
