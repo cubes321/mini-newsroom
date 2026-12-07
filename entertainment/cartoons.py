@@ -120,7 +120,8 @@ class Series:
     tone: str = ""
     # The bed's level under the lines (score and ambience together), 1 = MUSIC_RMS and AMB_RMS. Wild Wexley's
     # strings and Rockpool's waltz are busier than Skirting Board's at the same loudness, and the user found the
-    # speech too low under them (2026-12-07): 0.6 is about 4 dB down.
+    # speech too low under them (2026-12-07): 0.6 is about 4 dB down. Watching the animated pilots the same day
+    # they asked for it lower again: 0.45, about 7 dB down.
     bed: float = 1.0
 
     def refs(self) -> Path:
@@ -241,7 +242,7 @@ SERIES: dict[str, Series] = {s.id: s for s in (
          "the broken-slate path", "the water butt and the greenhouse step"),
         tone="dry, gentle and cosy; the music and the narrator take it all completely seriously, which is the "
              "joke; never cruel, nothing gets eaten; for children and the grown-ups watching with them",
-        bed=0.6,
+        bed=0.45,
     ),
     Series(
         "rockpool", "ROCKPOOL",
@@ -263,7 +264,7 @@ SERIES: dict[str, Series] = {s.id: s for s in (
          "the crack to the next pool over"),
         tone="gently comic and cosy, a small house-proud creature in a big wet world; never cruel; for children "
              "and the grown-ups watching with them",
-        bed=0.6,
+        bed=0.45,
     ),
 )}
 
@@ -775,6 +776,30 @@ def record(series: Series, scene: Scene, folder: Path, i: int,
     return path, cues
 
 
+# The end card: the last scene's bed runs on under it and fades away, so a film doesn't stop dead at its last cut
+# (the user, watching the Wexley and Rockpool pilots, 2026-12-07). It holds full for END_HOLD_S, then fades.
+END_S, END_HOLD_S = 4.0, 0.6
+
+
+def end_track(series: Series, ep: "Episode", folder: Path) -> Path | None:
+    """The end card's sound as end.wav: the last scene's score and ambience carried on from exactly where its
+    track stops (so the join is seamless), held briefly, then faded out over the card. None with no bed."""
+    import numpy as np
+    import soundfile as sf
+
+    i = len(ep.scenes) + 1
+    n = int(round(END_S * TRACK_SR))
+    bed = _bed(series, ep.scenes[-1], i, n, _start(ep, i, folder))
+    if bed is None:
+        return None
+    t = np.arange(n) / TRACK_SR
+    x = np.clip((t - END_HOLD_S) / (END_S - END_HOLD_S), 0.0, 1.0)
+    bed *= (0.5 + 0.5 * np.cos(np.pi * x))[:, None]                    # an S-curve down to silence
+    path = folder / "end.wav"
+    sf.write(path, np.clip(bed, -1, 1), TRACK_SR)
+    return path
+
+
 SFX_PEAK = 0.4                     # an effect's peak, against Pocket's lines at about 0.085 RMS
 
 
@@ -1185,13 +1210,14 @@ def assemble(folder: Path, draft: bool = False) -> Path:
             raise FileNotFoundError(f"no video yet for shots {missing} (run render)")
     title = _card([series.title, ep.title], folder / "title.png")
     end = _card([series.title, "on channel seven"], folder / "end.png")
+    tail = end_track(series, ep, folder)
     w, h = (int(x) for x in RESOLUTION.split("x"))
     args, parts, i = [], [], 0          # i: the next input's index (a card is two inputs, a scene one)
     for k, (src, still) in enumerate([(title, True), *((c, False) for c in clips), (end, True)]):
         if still or draft:
             track = folder / f"scene{k:02d}.dialogue.wav"
             if still:
-                hold = 3.0
+                hold = END_S if src == end and tail else 3.0
             elif track.exists():
                 import soundfile as sf
                 hold = sf.info(str(track)).duration
@@ -1199,6 +1225,7 @@ def assemble(folder: Path, draft: bool = False) -> Path:
                 hold = frames(ep.scenes[k - 1].seconds) / FPS
             args += ["-loop", "1", "-t", f"{hold:.3f}", "-i", str(src)]
             args += (["-i", str(track)] if not still and track.exists() else
+                     ["-i", str(tail)] if src == end and tail else
                      ["-f", "lavfi", "-t", f"{hold:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"])
             v, a, i = i, i + 1, i + 2
         elif (track := folder / f"scene{k:02d}.dialogue.wav").exists():   # our sound, not H3's copy of it

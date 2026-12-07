@@ -79,4 +79,4 @@ def test_a_series_can_set_its_bed_lower_under_the_lines(monkeypatch, tmp_path):
         bed = cartoons._bed(series, scene, 1, 44100)
         rms[level] = float(np.sqrt((bed[1000:-1000] ** 2).mean()))
     assert abs(rms[1.0] - cartoons.MUSIC_RMS) < 0.002 and abs(rms[0.5] / rms[1.0] - 0.5) < 0.01
-    assert cartoons.SERIES["wexley"].bed == cartoons.SERIES["rockpool"].bed == 0.6 and base.bed == 1.0
+    assert cartoons.SERIES["wexley"].bed == cartoons.SERIES["rockpool"].bed == 0.45 and base.bed == 1.0
