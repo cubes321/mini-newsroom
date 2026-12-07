@@ -103,6 +103,9 @@ class Character:
     looks: str                   # what H3 keeps: shape, colours, clothes, in the series' style
     voice: str                   # how they sound, for H3; "" = never speaks
     pronoun: str = "He"
+    # False: a voice with no body, never in a picture (Wild Wexley's narrator, 2026-12-07). Their lines are
+    # always heard off screen, over whoever is in the shot.
+    seen: bool = True
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,10 @@ class Series:
     cast: tuple[Character, ...]
     places: tuple[str, ...]      # where episodes happen, in Port Wexley
     tone: str = ""
+    # The bed's level under the lines (score and ambience together), 1 = MUSIC_RMS and AMB_RMS. Wild Wexley's
+    # strings and Rockpool's waltz are busier than Skirting Board's at the same loudness, and the user found the
+    # speech too low under them (2026-12-07): 0.6 is about 4 dB down.
+    bed: float = 1.0
 
     def refs(self) -> Path:
         return ROOT / self.id / "refs"
@@ -210,6 +217,53 @@ SERIES: dict[str, Series] = {s.id: s for s in (
          "under the kitchen table", "the pantry floor"),
         tone="gently comic and cosy, two small creatures in a big house; never cruel; for children and the "
              "grown-ups watching with them",
+    ),
+    # Series 3 and 4 (the user's picks, 2026-12-07), animated in papermotion (E:\programming\paper cartoons),
+    # where the cast and places are drawn in code; bibles in data/cartoons/<id>/bible.md. At snail and crab
+    # height, every set is near and flat, as with Skirting Board. Not scheduled until they have episodes.
+    Series(
+        "wexley", "WILD WEXLEY",
+        "A hushed narrator is making a serious wildlife film about the common garden snail on the Port Wexley "
+        "allotments. The snail she follows, Clement, keeps turning to the camera to put her right: every "
+        "episode she announces something grand from the natural world, and his actual day is smaller and more "
+        "particular. She can hear him, is flustered by it, and keeps trying to get back to her script. The "
+        "allotment holders are only heard, and only their wellington boots are ever seen.",
+        "paper cut-out animation of a British children's cartoon, seen from a snail's height: soil, lettuces, "
+        "slates and flowerpots close up, the rest of the allotments soft and far behind",
+        "an earnest pastoral wildlife-film score: solo oboe, harp and soft strings, in a major key",
+        (Character("clement", "Clement", "a plump garden snail with a glossy honey-brown shell banded in dark "
+                   "brown spirals, a small white 7 painted on the shell, a soft grey-olive freckled body and two "
+                   "long eye stalks", "a mild, precise, slightly pompous middle-aged man's voice with a soft "
+                   "Cornish accent; patient, faintly wounded"),
+         Character("narrator", "The Narrator", "", "a hushed, warm, earnest older woman, a wildlife-film "
+                   "whisper; reverent about everything, flustered when interrupted", "She", seen=False)),
+        ("under the flowerpot behind the shed", "the lettuce bed on plot 9", "the compost heap",
+         "the broken-slate path", "the water butt and the greenhouse step"),
+        tone="dry, gentle and cosy; the music and the narrator take it all completely seriously, which is the "
+             "joke; never cruel, nothing gets eaten; for children and the grown-ups watching with them",
+        bed=0.6,
+    ),
+    Series(
+        "rockpool", "ROCKPOOL",
+        "Wendell, an anxious, house-proud hermit crab, lives in a rockpool under Port Wexley's harbour wall. "
+        "Every episode starts as the tide goes out and ends when it comes back over the pool; in between, "
+        "something is wrong with his shell, and he tries the pool's possibilities one by one. Mabel, a limpet "
+        "fixed to her rock who has not moved in forty years, tells him it will all be lovely, dear. It usually "
+        "is, though not the way he planned. The children on the rocks are only heard.",
+        "paper cut-out animation of a British children's cartoon: a rockpool seen side-on like a tank, rock "
+        "walls, sand, floating weed and light shafts from the surface",
+        "a light seaside waltz: concertina, double bass and glockenspiel, in a major key",
+        (Character("wendell", "Wendell", "a small orange-red hermit crab with cream speckles, one claw bigger "
+                   "than the other, short eye stalks with big round eyes, in whatever shell he is living in",
+                   "a quick, anxious, house-proud young man's voice with a light Cornish accent"),
+         Character("mabel", "Mabel", "a common limpet: a ridged grey-and-cream cone fixed to the rock, two small "
+                   "kind eyes and a smile under the rim", "a slow, placid, contented old woman's voice with a "
+                   "broad Cornish accent", "She")),
+        ("Wendell's corner under the overhang", "Mabel's rock", "the weed forest", "the pool's rim",
+         "the crack to the next pool over"),
+        tone="gently comic and cosy, a small house-proud creature in a big wet world; never cruel; for children "
+             "and the grown-ups watching with them",
+        bed=0.6,
     ),
 )}
 
@@ -340,7 +394,8 @@ Original jokes only; no famous characters, catchphrases or brands.
 - LINE: at most one short line per shot (about ten words), said by a speaking character of THE CAST who is
   in the shot. A shot with a line shows its speaker, close or medium, and no other SPEAKING character: a
   conversation is cut shot by shot between them, each line its own shot, often with a silent reaction
-  shot between. A character who never speaks acts, and that is often the joke.
+  shot between. A character who never speaks acts, and that is often the joke. A voice THE CAST says is
+  NEVER SEEN is the exception: its line plays over any shot, and it is never in ON_SCREEN.
 - ON_SCREEN lists who is seen in the shot (at most three of THE CAST). Only THE CAST are characters: anyone
   else is an unnamed crowd far in the background, never featured, close up or acting.
 - PROPS: every object seen in more than one shot, once, with one fixed look (colour, material, size); name
@@ -366,15 +421,16 @@ def _episode(script: Script) -> Episode:
 
 
 def write(series: Series, n: int = 44, idea: str = "") -> Episode:
-    cast = "\n".join(f"  - {c.key}: {c.name}, {c.looks}; " + (f"speaks: {c.voice}" if c.voice else "NEVER SPEAKS")
-                     for c in series.cast)
+    cast = "\n".join(f"  - {c.key}: {c.name}, " + (f"{c.looks}; " if c.seen else "NEVER SEEN, a voice heard over any "
+                     "shot; ") + (f"speaks: {c.voice}" if c.voice else "NEVER SPEAKS") for c in series.cast)
     user = (f"THE CAST:\n{cast}\n\nTHE PLACES:\n" + "\n".join(f"  - {p}" for p in series.places)
             + (f"\n\nTHIS EPISODE'S IDEA: {idea}" if idea else "")
             + _done(series))
     script = llm.complete_json(TASK, Script, _SYSTEM.format(title=series.title, premise=series.premise,
                                                             tone=series.tone, n=n), user)
     talkers = {c.key for c in series.cast if c.voice}
-    keys = [c.key for c in series.cast]
+    keys = [c.key for c in series.cast if c.seen]
+    unseen = {c.key for c in series.cast if not c.seen}
     for k, b in enumerate(script.shots, start=1):
         if b.line and b.line.who not in talkers:  # a line for a silent character, or nobody, is dropped
             b.line = None
@@ -384,8 +440,11 @@ def write(series: Series, n: int = 44, idea: str = "") -> Episode:
         # sometimes leaves out someone its framing puts in frame ("beak to nose with Mr Trethewey", the Chip
         # Lift's shot 29): left out, H3 draws a stranger. Whoever the framing names is seen.
         seen = (b.on_screen or _named(series, f"{b.framing} {b.action}")) + _named(series, b.framing)
-        b.on_screen = [c for c in dict.fromkeys(seen + ([b.line.who] if b.line else [])) if c in keys][:3]
-        if b.line and (others := [c for c in b.on_screen if c in talkers and c != b.line.who]):
+        if b.line and b.line.who in unseen:      # a voice with no body is heard, never in the shot
+            b.line.offscreen = True
+        speaker = [b.line.who] if b.line and not b.line.offscreen else []
+        b.on_screen = [c for c in dict.fromkeys(seen + speaker) if c in keys][:3]
+        if speaker and (others := [c for c in b.on_screen if c in talkers and c != b.line.who]):
             # Not repaired: dropping them would drop their pictures, and H3 would draw a stranger. With two
             # speakers in shot H3 guesses whose mouth moves (probe 3 swapped them), so the review looks here.
             log.warning("cartoons: shot %d has %s on screen while %s speaks", k, ", ".join(others), b.line.who)
@@ -416,9 +475,9 @@ def _seen(series: Series, scene: Scene) -> list[Character]:
     """Who is on screen: the writer's list, else anyone named in the summary or shots; never more than four
     (with a plate, nine pictures in all). Nobody named is nobody: a close-up of a chip cone gets no cast (it
     used to get the series' lead, whom H3 would then have drawn into it)."""
-    keys = {l.who for l in scene.lines}
+    keys = {l.who for l in scene.lines if not l.offscreen}
     keys |= set(scene.on_screen) or set(_named(series, " ".join([scene.summary, *(s.action for s in scene.shots)])))
-    return [c for c in series.cast if c.key in keys][:4]
+    return [c for c in series.cast if c.key in keys and c.seen][:4]
 
 
 def _named(series: Series, text: str) -> list[str]:
@@ -652,6 +711,7 @@ def _bed(series: Series, scene: Scene, i: int, n: int, start: float | None = Non
     if place:
         # Runs on like the score: with a shot a render, a stretch per scene jumped at every cut.
         bed += level(place, (i * 7.3) % 20.0 if start is None else start, AMB_RMS)
+    bed *= series.bed
     fade = min(n, int(0.005 * TRACK_SR))                                 # no click at either end of a scene
     bed[:fade] *= np.linspace(0, 1, fade)[:, None]
     bed[-fade:] *= np.linspace(1, 0, fade)[:, None]
