@@ -199,6 +199,20 @@ TIDES_SCARF = dict(top_style="jacket", top=(30, 50, 100), extra="scarf", extra_c
 COSTUMES: list[tuple[tuple[str, ...], dict | list[dict]]] = [
     # 2026-11-13: ahead of the docker's "porter", which took the Supporters' Club chairs ("supPORTERs")
     (("supporter", "supporters"), TIDES_SCARF),
+    # 2026-12-07, from the roles that matched none: ahead of the broader words below ("clock keeper" not a clerk's
+    # suit, "dance host" not an entertainer's shades)
+    (("pharmacist", "chemist", "optician", "optometrist", "dentist", "dispenser"),
+     dict(top_style="jacket", top=(238, 238, 234), under=(170, 196, 226), extra="lanyard", extra_col=(40, 90, 150))),
+    (("florist", "flower"), dict(top_style="tshirt", top=(236, 222, 210), extra="apron", extra_col=(64, 118, 72))),
+    (("beekeeper", "apiarist"),
+     dict(top_style="jacket", top=(234, 230, 214), under=(234, 230, 214), hat="cap", hat_col=(226, 222, 204))),
+    (("gym", "fitness", "personal trainer", "yoga", "pilates", "boxing"),
+     dict(top_style="tshirt", top=(34, 36, 42), extra="stripe", extra_col=(60, 190, 170))),
+    (("tea dance", "dance host", "dancer", "ballroom", "compere", "master of ceremonies"),
+     dict(top_style="blazer", top=(46, 40, 70), under=(244, 240, 232), tie=(150, 30, 40), bow=True)),
+    (("caretaker", "janitor", "cleaner", "verger", "sexton", "launderette", "laundry"),
+     dict(top_style="jacket", top=(104, 84, 60), under=(214, 206, 186), extra="pen", extra_col=(30, 30, 40))),
+    (("outfitter",), dict(top_style="cardigan", extra="tape", extra_col=(236, 200, 40))),
     # trades and shops, from the town's own roles (2026-10-27): ahead of the broader words below
     (("cobbler", "shoemender", "shoe", "saddler", "saddle", "harness", "leather", "bookbinder", "blacksmith",
       "smith", "farrier", "cooper", "bell founder", "rivet", "metalworker", "foundry"),
@@ -217,20 +231,22 @@ COSTUMES: list[tuple[tuple[str, ...], dict | list[dict]]] = [
      dict(top_style="tshirt", top=(96, 66, 120), extra="apron", extra_col=(214, 214, 222))),
     (("ghost", "tour guide", "guide", "storyteller"),
      dict(top_style="suit", top=(30, 28, 36), under=(30, 28, 36), extra="scarf", extra_col=(150, 30, 40))),
-    (("chip", "chippy", "fishmonger", "butcher", "greengrocer", "grocer"),
+    (("chip", "chippy", "fishmonger", "butcher", "greengrocer", "grocer", "cheesemonger", "smokehouse", " ices",
+      "ice cream", "takeaway", "deli"),
      dict(top_style="tshirt", top=(70, 110, 150), extra="apron", extra_col=(236, 236, 230))),
     (("coffee", "barista", "tea room", "tearoom", "cake room"),
      dict(top_style="tshirt", top=(40, 40, 46), extra="apron", extra_col=(110, 70, 40))),
     (("printer", "print", "stationer", "newsagent"),
      dict(top_style="tshirt", top=(200, 200, 205), extra="apron", extra_col=(60, 64, 72))),
     (("hardware", "ironmonger", "tool", "ladder", "crockery", "kettle", "shopkeeper", "proprietor", "lamp",
-      "chandler", "candle", "shop", "sundries", "stove"),
+      "chandler", "candle", "shop", "sundries", "stove", "heirlooms"),
      dict(top_style="jumper", top=(120, 40, 40), extra="apron", extra_col=CANVAS)),
-    (("mechanic", "garage", "bicycle", "bike", "plumber"),
+    (("mechanic", "garage", "bicycle", "bike", "plumber", "fitter", "repairs"),
      dict(top_style="tshirt", top=(200, 200, 205), extra="apron", extra_col=DENIM)),
-    (("electrician", "roofer", "builder", "scaffold", "labourer", "joiner", "carpenter", "roadworks", "engineer"),
+    (("electrician", "roofer", "builder", "scaffold", "labourer", "joiner", "carpenter", "roadworks", "engineer",
+      "surveyor", "survey group"),
      dict(top_style="jacket", top=(60, 64, 72), extra="hivis", extra_col=(226, 232, 44))),
-    (("tailor", "seamstress", "dressmaker", "alterations", "upholsterer", "milliner", "hatter"),
+    (("tailor", "seamstress", "dressmaker", "alterations", "upholsterer", "milliner", "hatter", "haberdasher"),
      dict(top_style="cardigan", extra="tape", extra_col=(236, 200, 40))),
     (("fc", "football", "footballer", "striker", "goalkeeper", "supporter", "rugby", "cricket", "rfc", "scrum",
       "fly-half", "wreckers"),
@@ -251,7 +267,7 @@ COSTUMES: list[tuple[tuple[str, ...], dict | list[dict]]] = [
     (("lifeboat", "coastguard", "rnli"), dict(top_style="jacket", top=(236, 190, 40), under=(30, 40, 70),
                                               hat="beanie", hat_col=(30, 40, 70))),
     (("harbour", "fisher", "skipper", "trawler", "boat", "ferry", "sailor", "sailing", "crab", "oyster", "quay",
-      "regatta"),
+      "regatta", "dinghy owner", "fish buyer", "rigger", "tackle"),
      [dict(top_style="jumper", top=(36, 44, 76), under=(36, 44, 76), hat="beanie", hat_col=(150, 40, 40)),
       dict(top_style="jumper", top=(214, 204, 180), under=(214, 204, 180), hat="beanie", hat_col=(36, 50, 90)),
       dict(top_style="jumper", top=(52, 78, 62), under=(52, 78, 62), hat="beanie", hat_col=(206, 150, 40)),
@@ -263,17 +279,21 @@ COSTUMES: list[tuple[tuple[str, ...], dict | list[dict]]] = [
     (("mayor",), dict(top_style="suit", top=(40, 40, 50), under=(236, 236, 236), extra="chain")),
     (("vicar", "reverend", "rector", "priest", "chaplain", "curate"),
      dict(top_style="jacket", top=(26, 26, 30), under=(26, 26, 30), extra="collar")),
-    (("farmer", "farm", "shepherd", "dairy", "allotment", "gardener", "hedge", "pony", "donkey", "pig", "goat", "horse"),
+    (("farmer", "farm", "shepherd", "dairy", "allotment", "gardener", "hedge", "pony", "donkey", "pig", "goat", "horse",
+      "goose", "gull trainer", "duck pond", "feeds"),
      dict(top_style="jacket", top=(84, 100, 60), hat="flatcap", hat_col=(110, 96, 70))),
     (("doctor", "nurse", "gp", "surgery", "paramedic", "vet", "night sister", "midwife", "carer"),
      dict(top_style="tshirt", top=(70, 140, 150), under=(70, 140, 150))),
     (("councillor", "mp", "parliament", "minister", "solicitor", "director", "manager", "chief", "chair", "officer",
       "clerk", "estate agent", "developer", "businessman", "businesswoman", "secretary", "receptionist",
-      "operator", "accountant", "bursar"),
+      "operator", "accountant", "bursar", "analyst", "adviser", "advisor", "valuer", "auctioneer", "instructor"),
      [dict(top_style="suit", top=c) for c in SUITS]),
     (("teacher", "head", "librarian", "historian", "society", "archivist", "professor", "author", "novelist",
-      "poet"),
+      "poet", "records keeper", "record keeper"),
      dict(top_style="cardigan", glasses="on")),
+    # 2026-12-07: after the teachers, so "author, The Clock Keeper's Daughter" stays one
+    (("clock keeper", "bell keeper", "churchwarden"),
+     dict(top_style="suit", top=(74, 62, 50), tweed=True, waistcoat=(60, 50, 40))),
     (("singer", "musician", "band", "actor", "actress", "star", "celebrity", "presenter", "comedian", "performer",
       "magician", "entertainer",
       "influencer", "dj", "artist", "painter", "designer", "clown", "juggler", "ukulele", "banjo", "accordion",
@@ -297,13 +317,14 @@ COSTUMES: list[tuple[tuple[str, ...], dict | list[dict]]] = [
     (("darts", "quiz"), dict(top_style="tshirt", top=(30, 30, 36), extra="stripe", extra_col=(200, 40, 50))),
     (("choir", "harmony", "singers", "ringer", "ringers", "ringing"),
      dict(top_style="blazer", top=(90, 30, 56), extra="scarf", extra_col=(230, 200, 80))),
-    (("maker", "mender", "potter", "waller", "fencer", "knitter", "quilter", "weaver", "carver", "dresser"),
+    (("maker", "mender", "potter", "waller", "fencer", "knitter", "knitting", "quilter", "weaver", "carver",
+      "dresser"),
      dict(top_style="tshirt", top=(120, 110, 96), extra="apron", extra_col=CANVAS)),
     (("volunteer", "lunch club", "meals-on-wheels", "tea urn", "organiser", "keyholder", "steward"),
      dict(top_style="jumper", top=(70, 90, 120), extra="hivis", extra_col=(90, 170, 110))),
     # 2026-11-13: last, so a chart, tackle or lamp-oil seller keeps the look they had; a lantern-oil or
     # firewood seller on the market gets the stallholder's
-    (("seller",), dict(top_style="jacket", top=(150, 52, 44), extra="apron", extra_col=(60, 120, 70))),
+    (("seller", "merchant"), dict(top_style="jacket", top=(150, 52, 44), extra="apron", extra_col=(60, 120, 70))),
 ]
 # The council sits together on The Chamber every other Thursday, so its six are dressed by name, like the
 # presenters: a suit each in its own colour, where a hash of the name would put two of six in the same one.
@@ -349,8 +370,9 @@ def guest_look(name: str | None, voice: str = "", role: str = "", age: str = "")
                 facial=facial, glasses="on" if age == 2 and (h >> 27) % 2 else "",
                 extra="earrings" if fem and (h >> 28) % 3 == 0 else "",
                 mouth=pick(["line", "smile", "smirk", "line"], 29), brows="raised" if (h >> 30) % 3 == 0 else "")
+    said = re.findall(r"[\w'&-]+", r)          # not r.split(): "vet, Greenhill Road" gave "vet," (2026-12-07)
     for words, change in COSTUMES:
-        if any(w in r.split() or (len(w) > 3 and w in r) for w in words):
+        if any(w in said or (len(w) > 3 and w in r) for w in words):
             look = replace(look, **(pick(change, 25) if isinstance(change, list) else change))
             break
     if name and name.strip() in COUNCIL_SUITS:

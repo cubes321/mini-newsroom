@@ -81,6 +81,12 @@ bottom with the date.
   chairs dockers, "fire" put the bonfire's stewards and a firewood seller in the brigade's uniform); fixed, with
   sellers, a regatta winner, the ukulele and banjo, and a child (cast young, but still drawn grown-up size: a
   smaller figure would need a new `Look` field). Ten guests changed, nobody else. Left: plain residents.
+  2026-12-07 (approved on a before/after sheet, data/contact-sheets/2026-12-07-guest-costumes.png): eight new looks
+  (pharmacist and optician, florist, beekeeper, gym and yoga, tea dance host, caretaker and launderette, clock and
+  bell keepers and churchwardens, outfitter), more words for the old ones, and a short word before a comma now
+  matches ("vet, Greenhill Road" had none). 52 of 1,916 changed. Caught on the way: "ices" in "Voices", "clock
+  keeper" in an author's book title, "survey" on a bird counter, "honey" on a customer, "merchant" pulling the
+  fish merchant off the quay (now last, with "seller").
 - [ ] **Graphics made live by ComfyUI** (the user's idea, 2026-11-03; brainstormed 2026-11-04; built 2026-11-06
   in shadow mode, see the end of this item). Decided: **shadow mode first**: the back office makes the pictures
   for a few nights but nothing shows them, and each night's go on a contact sheet to judge how they would fit.
@@ -471,7 +477,9 @@ bottom with the date.
   2026-11-01, full council live every other Thursday from 5 November, with a council calendar, six
   councillors and booked votes that settle stories. All seven are built. The Kettle's On, Harbour Row and
   Wexley Wits go to the entertainment channel (`docs/ENGINE.md`).
-- [ ] **The Chamber's second night: Thursday 19 November** (it airs only if a Channel 7 run is going before 18:30).
+- [x] **The Chamber's second night: Thursday 19 November** (it airs only if a Channel 7 run is going before 18:30).
+  Done: aired 2026-11-19 at 19:59 and again 2026-12-03; the hour was rebuilt 2026-12-04 (halves, code-read votes,
+  amendments, 25c6848..3ea661f), so the watch-list below is history.
   The first aired on 2026-11-05 (station-2026-11-05-1944.log, its clock about 44 minutes behind the real one):
   four motions on stories from the board, the votes counted in code (t433 carried 4-1, t435 lost 2-3, t434
   carried 4-1, t438 carried 5-1); the hour filled with 37 segments and no stand-in; the four debates ran 155 to
@@ -705,7 +713,8 @@ bottom with the date.
   Not listened to. Worth another look only if a GPU becomes free for TTS, or a smaller KittenTTS 2 model clones
   (the 82M `kitten-tts-2-mini` is ONNX; its cloning wasn't checked).
 
-- [ ] **The first Week in Port Wexley on air: Sunday 22 November** (the station was dark 9-13 Nov, so 15 Nov falls
+- [x] **The first Week in Port Wexley on air: Sunday 22 November** (done: aired 21:01 as "Frost, a Thousand Names
+  and a Saturday Roar", 13 min 30 s, repeated 02:02; HANDOVER 2026-11-22) (the station was dark 9-13 Nov, so 15 Nov falls
   back to an ordinary documentary: a week needs 3 annals pages). The on-air path was rehearsed 2026-11-13 on a
   scratch town with the clock at Sunday 8 Nov: pages written, the week chosen unforced, the card, aired at 21:01
   and archived; the story count was taken out of the notes (4ec1f94). Fixed 2026-11-14 (`review._ahead`): a desk
