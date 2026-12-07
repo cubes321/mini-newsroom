@@ -70,9 +70,9 @@ DramaBox. Music and sound effects: Stable Audio 3 by Stability AI. Animation: pa
 Scripts: Claude. Full credits: https://github.com/cubes321/mini-newsroom/blob/master/docs/CREDITS.md
 ```
 
-Thumbnails (1280×720, made 2026-12-07 for the pilots, in `E:\programming\paper cartoons\out\youtube\`): a
-close frame of the characters, the series in a coloured badge, the title in big outlined letters. The other
-six episodes need theirs.
+Thumbnails (1280×720, all eight made 2026-12-07, `E:\programming\paper cartoons\out\youtube\<film>-thumb.jpg`):
+a close frame of the characters, the series in a coloured badge (Gully and Biscuit blue, Skirting Board brick,
+Wild Wexley orange, Rockpool teal), the title in big outlined letters placed clear of every face.
 
 ## Notes
 
