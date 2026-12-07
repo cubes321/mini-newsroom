@@ -1177,6 +1177,17 @@ def _render_comfy(folder: Path, dry_run: bool) -> list[Path]:
     return [p for i in range(1, len(ep.scenes) + 1) if (p := _rendered(folder, i))]
 
 
+# The end card's line under the series' name: the company that makes them (WTV runs both channels), so the card
+# is right on Channel 7, Channel 8 and YouTube alike (the user's wording, 2026-12-07; it said "on channel seven").
+END_LINE = "by Wexley Television"
+
+
+def cards(series: Series, ep: "Episode", folder: Path) -> tuple[Path, Path]:
+    """The episode's title card (series and episode) and end card (series and END_LINE), as title.png and end.png."""
+    return (_card([series.title, ep.title], folder / "title.png"),
+            _card([series.title, END_LINE], folder / "end.png"))
+
+
 def _card(text: list[str], path: Path, size=(1152, 640)) -> Path:
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     import pygame
@@ -1208,8 +1219,7 @@ def assemble(folder: Path, draft: bool = False) -> Path:
         clips = [_rendered(folder, i) for i in range(1, n + 1)]
         if missing := [i for i, c in enumerate(clips, start=1) if c is None]:
             raise FileNotFoundError(f"no video yet for shots {missing} (run render)")
-    title = _card([series.title, ep.title], folder / "title.png")
-    end = _card([series.title, "on channel seven"], folder / "end.png")
+    title, end = cards(series, ep, folder)
     tail = end_track(series, ep, folder)
     w, h = (int(x) for x in RESOLUTION.split("x"))
     args, parts, i = [], [], 0          # i: the next input's index (a card is two inputs, a scene one)
