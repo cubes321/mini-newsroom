@@ -19,10 +19,26 @@ each right on the second attempt.
   three of its five result bulletins are asked away (four counting 114's real place, two items before the sport),
   leaving one between sport slots. `test_one_result_is_still_news` (12-05) now has three items between its two
   results, as a result straight after one rests on purpose.
-- **Open:** a ferry slip aired at 22:15 on The Last Ferry (vox pop slot 210, "the Saltby ferry has stopped for the
-  night", last boat 23:50): the check fired, asked twice, and let it stand. Any story, not only a result, can still
-  air twice with one item between ("Lifeboat Ramp Greased Ahead Of Winter Launches" either side of the 23:xx sport,
-  unaired). The 12-05 "today past midnight" fix is still unaired (the night ended before midnight).
+- **Fixed 12-07: the ferry's low-water gap told as the night's end.** At 22:15 on The Last Ferry (vox pop slot 210)
+  "the Saltby ferry has stopped for the night", in the 22:09-23:49 gap with a last boat at 23:50: asked twice, it
+  moved into Miles's intro and stood (once in ten nights since 11-22). `tides.ferry_now` now says, in a gap whose
+  next boat is the last, "stopped for the low water only, NOT for the night: one more crossing to come", and before
+  such a gap "a pause for the low water, not the end of the night".
+- **Fixed 12-07: any story told twice with one item between.** "Lifeboat Ramp Greased Ahead Of Winter Launches" either
+  side of the 22:56 sport, and bulletin, report, bulletin on one story 22 times in the last nights' archive: the 2 of
+  the last 4 let it, and the sport wasn't counted. The user's balance: an ordinary story told the same way twice is a
+  repeat; a big ongoing event gets much more, told new ways. `_same_story_again` on the news now:
+  - ordinary story: not within 3 items of its last (the sport's slot counts), bar the report or interview straight
+    after its bulletin (the package); at most 2 of the last 8;
+  - big story (broke as breaking news today, or the council's business the night it sat, by tonight's motions or
+    `chamber.voted_story`): free for 2 h after it broke as before; then back with one item between, as another kind
+    of item inside the 3, up to 3 of the last 6. A story at its peak is not big (today's two: a darts score and a
+    bandstand session).
+  Replayed (`_same_story_again` over each night's news in order): 19 of 110 items asked for another story on 12-03
+  (council night keeps about 37 of its 50 council items), 22 of 104 on 12-05, 9 of 62 on 12-06. Morning Tide keeps
+  its once-in-8. Tests: `tests/test_review_2026_12_06.py`; three older ones changed on purpose (11-23 rest, 12-03
+  rest, the hake report in `test_desk_breaking`, which the story rest now catches first). Unaired.
+- **Open:** the 12-05 "today past midnight" fix is still unaired (the night ended before midnight).
 
 ## The sound of the place (2026-12-06): ambience under location shots
 

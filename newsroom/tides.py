@@ -143,11 +143,17 @@ def ferry_now(now: datetime, map_state: str | None = None) -> str:
     for a, b in f["gaps"]:
         if a <= now <= b:
             back = next((x for x in f["sailings"] if x >= b), last)
+            # "the Saltby ferry has stopped for the night" at 22:15 on 2026-12-06, in the gap with one boat to come:
+            # "NOT running ... which is the last ferry" read as done for the night, and stood after two asks.
             return (f"NOT running: the Saltby landing is dry, {_gap(a, b, now)}; the next one is {said(back, now)}"
-                    + (f", and the last {said(last, now)}" if back != last else ", which is the last ferry"))
+                    + (f", and the last {said(last, now)}" if back != last else
+                       f", which is the last ferry. It has stopped for the low water only, NOT for the night: one more "
+                       f"crossing to come, {said(last, now)}"))
     ahead = next(((a, b) for a, b in f["gaps"] if a > now), None)
+    pause = (ahead and next((x for x in f["sailings"] if x >= ahead[1]), last) == last)
     return ("running, every half hour" + (f"; then {_gap(*ahead, now)}" if ahead else "")
-            + f"; the last ferry leaves {said(last, now)}")
+            + f"; the last ferry leaves {said(last, now)}"
+            + (" (the gap is a pause for the low water, not the end of the night)" if pause else ""))
 
 
 TURN_MIN = 30                      # this near a high or low water, the tide is on the turn: either way is fair

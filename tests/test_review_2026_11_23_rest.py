@@ -180,9 +180,10 @@ def test_morning_tide_tells_a_story_once():
     assert writers._same_story_again(None, w, show, T.bulletin, time.time(),
                                      "Lifeboat Crew Suits All Fitted, Drill Under Eleven Minutes") is not None
     assert writers._same_story_again(None, w, show, T.bulletin, time.time(), "Frost on the Harrow Street Stalls") is None
-    news = schedule.get("news")                                       # the news still lets a story have two
+    news = schedule.get("news")      # the news too, since 12-06: a report then the bulletin on it is no package
     w.record_aired("field_report", "Fire Station Makes Its Case for a Second Engine", fire, "...", show="news")
-    assert writers._same_story_again(fire, w, news, T.bulletin, time.time(), "Fire Station Pins Its Case") is None
+    assert writers._same_story_again(fire, w, news, T.bulletin, time.time(), "Fire Station Pins Its Case") == fire
+    assert writers._same_story_again(fire, w, news, T.interview, time.time(), "Fire Station Pins Its Case") == fire
 
 
 def test_a_new_guest_with_a_worn_first_name():

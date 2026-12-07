@@ -68,12 +68,18 @@ def test_a_thread_is_named_by_its_id_and_listed_once(monkeypatch):
     assert said == [f'[{t.id}] ("{LETTER}")']
 
 
-def test_on_the_news_a_story_rests_only_after_two_of_the_last_four():
+def test_on_the_news_a_story_rests_a_few_items_and_after_two_of_its_last_eight():
+    """Since the 12-06 night (test_review_2026_12_06): two of the last four let a story come back one item on."""
     w = _morning(LETTER, "Gannet Back On The Water", show="news")
     news = schedule.SHOWS["news"]
-    assert writers._resting_stories(w, news, T.bulletin, schedule.now()) == []
+    assert writers._resting_stories(w, news, T.bulletin, schedule.now()) == [f'"{LETTER}"']     # one item on
+    for h in ("Bell Practice Still Short of Ringers", "Sailmaker Waits On Cupboards"):
+        w.record_aired("bulletin", h, None, h + ".", show="news")
+    assert f'"{LETTER}"' not in writers._resting_stories(w, news, T.bulletin, schedule.now())   # three items on
     w.record_aired("bulletin", LETTER, None, "Again.", show="news")
-    assert writers._resting_stories(w, news, T.bulletin, schedule.now()) == [f'"{LETTER}"']
+    for h in ("Coast Road Frost Warning Stands", "Quay Steps Tide Rising", "Lantern Darts Night Set"):
+        w.record_aired("bulletin", h, None, h + ".", show="news")
+    assert f'"{LETTER}"' in writers._resting_stories(w, news, T.bulletin, schedule.now())       # two of eight
 
 
 def test_no_note_off_the_news_programmes(monkeypatch):

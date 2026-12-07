@@ -99,10 +99,13 @@ def test_the_ferry_is_given_as_it_is_at_that_minute():
     at = lambda d, h, m: tides.ferry_now(datetime(2026, 11, d, h, m), "sunny")  # noqa: E731
     assert at(21, 21, 35) == ("running, every half hour; then no ferry from just before ten o'clock tonight (21:58) until "
                               "just before twenty to twelve tonight (23:38), round low water; the last ferry leaves at "
-                              "twenty to twelve tonight (23:40)")
+                              "twenty to twelve tonight (23:40) (the gap is a pause for the low water, not the end of "
+                              "the night)")
     assert at(21, 22, 24) == ("NOT running: the Saltby landing is dry, no ferry from just before ten o'clock tonight (21:58) "
                               "until just before twenty to twelve tonight (23:38), round low water; the next one is at "
-                              "twenty to twelve tonight (23:40), which is the last ferry")
+                              "twenty to twelve tonight (23:40), which is the last ferry. It has stopped for the low "
+                              "water only, NOT for the night: one more crossing to come, at twenty to twelve tonight "
+                              "(23:40)")
     assert at(21, 23, 50) == "finished for the night: the last ferry left at twenty to twelve tonight (23:40)"
     assert at(22, 6, 20) == ("NOT running yet, and none has sailed today: the first ferry is at seven o'clock this morning "
                              "(07:00); then no ferry from just before twenty-five past ten this morning (10:23) until just "

@@ -171,8 +171,11 @@ def test_a_field_report_that_tells_the_last_one_again_is_sent_to_a_story_the_cod
     monkeypatch.setattr(llm, "complete_json", write)
     monkeypatch.setattr(llm, "provider_for", lambda task: "claude_haiku")
     seg = writers.script_segment(Segment(slot_id=9, type=T.field_report, show="news", target_s=90.0), w)
-    assert len(asked) == 2 and seg.headline == "The torch's cracked lens" and not seg.fallback
-    sent = asked[1].split("NOT ")[-1]
+    # Since 12-06 the news's story rest asks first (a report straight after a report on it is no package), and the
+    # writer here pays it no mind, so Miles's own check asks a third time
+    assert len(asked) == 3 and f"NOT [{hake}]" in asked[1]
+    assert seg.headline == "The torch's cracked lens" and not seg.fallback
+    sent = asked[2].split("NOT ")[-1]
     assert sent.startswith('"Hake Glut Keeps Fish Quay Busy Into the Night": Miles has only just reported that')
     named = [tid for tid in quiet if f"This report is on [{tid}]" in sent]
     assert len(named) == 1 and f'Set thread_id to "{named[0]}"' in sent and hake not in sent.split("This report")[1]

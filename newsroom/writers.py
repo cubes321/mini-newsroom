@@ -3000,11 +3000,28 @@ RETOLD_LIKENESS = 0.4
 # desk closed its thread (t507), the items filed under new threads (t508, t512) and under two others' (Tessa's
 # row, Arthur's bench), so no one thread had 2 of 4. A story is now known by its headline too.
 NEWS_STORY_TYPES = (SegmentType.bulletin, SegmentType.field_report, SegmentType.interview)
-SAME_STORY_WINDOW = 4           # of the news's last this many story items,
-SAME_STORY_MAX = 2              # a story with this many gets no next one
+# On the 2026-12-06 night 2 of 4 still let the anchor tell a story twice with one item between: a bulletin, Miles's
+# report, a bulletin on it again (22 times over the last nights' archive), or a bulletin either side of the sport
+# ("Lifeboat Ramp Greased Ahead Of Winter Launches", 22:56 and 22:58), as the sport wasn't counted. Now an ordinary
+# story is told once in a while: its bulletin and Miles's report straight after it (a package) are fine, and then it
+# rests. The sport's slot counts as an item between.
+SAME_STORY_WINDOW = 8           # of the news's last this many items (its sport included),
+SAME_STORY_MAX = 2              # a story with this many gets no next one;
+SAME_STORY_GAP = 3              # and none within this many items of its last, but a report or interview straight
+                                # after its bulletin (the package)
+# A story that broke as breaking news leads as long as it likes for BREAKING_LEAD_S, and for the rest of the day it
+# broke (big_story's "broke today") may come back with one item between, so long as it comes as another kind of item
+# (the anchor, then Miles, then a guest) inside SAME_STORY_GAP, up to BROKE_TODAY_MAX of the last BROKE_TODAY_WINDOW. That's how a big
+# ongoing event fills a rolling news hour, where an ordinary story told the same way twice is a repeat (the user,
+# 2026-12-07). So is the council's business the night it sat (a motion voted tonight, or a news item chamber.voted_story
+# knows for the council's): on the 3 December replay 15 of the 25 items this rest asked away were its votes. Not a story
+# at its peak: the darts score and a bandstand session were the two on 2026-12-07.
+BROKE_TODAY_WINDOW = 6
+BROKE_TODAY_MAX = 3
 # Morning Tide tells a story once in its last several: on 2026-11-23 Miles reported the fire station at 06:09 and the
-# bulletin told it again at 06:27, nearly word for word, and the lifeboat at 06:30 and 06:33.
-SAME_STORY_SHOWS = {"news": (SAME_STORY_WINDOW, SAME_STORY_MAX), "breakfast": (8, 1)}
+# bulletin told it again at 06:27, nearly word for word, and the lifeboat at 06:30 and 06:33. (window, most, gap): a
+# gap of 0 is the plain count, of story items only.
+SAME_STORY_SHOWS = {"news": (SAME_STORY_WINDOW, SAME_STORY_MAX, SAME_STORY_GAP), "breakfast": (8, 1, 0)}
 
 # The weather as news. On the 2026-11-29 night frost led 26 of the 23:00 news's 30 bulletins and 11 of its 17 reports
 # ("Frost Settles On Port Wexley Harbour", "... Again", "Frost Back On The Seafront Tonight"), and in early November
@@ -3176,24 +3193,45 @@ def _story_of(script, world: World) -> str | None:
 
 def _same_story_again(thread_id: str | None, world: World, show: schedule.Show, seg_type: SegmentType,
                       now: float, headline: str = "") -> str | None:
-    """The story, if it already had SAME_STORY_MAX of the news's last SAME_STORY_WINDOW story items today,
-    or None: its thread id, or the earlier headline where only the headlines tie them. An earlier item is
-    the same story by its thread or by its headline's words, whatever thread it filed under. A story that
-    broke within BREAKING_LEAD_S leads as long as it likes."""
+    """The story, if a `seg_type` item on it now would be told too soon, or None: its thread id, or the earlier
+    headline where only the headlines tie them. An earlier item is the same story by its thread or by its headline's
+    words, whatever thread it filed under. On the news (a show with a gap) an ordinary story rests with
+    SAME_STORY_MAX of its last SAME_STORY_WINDOW items, or one within SAME_STORY_GAP of them, bar the report or
+    interview straight after its bulletin; a story that broke within BREAKING_LEAD_S leads as long as it likes, and
+    that broke today, or the council's business the night it sat, comes back more often (BROKE_TODAY_*). Elsewhere, with `most` of the last `window` story items."""
     if show.id not in SAME_STORY_SHOWS or seg_type not in NEWS_STORY_TYPES or not (thread_id or headline):
         return None
-    window, most = SAME_STORY_SHOWS[show.id]
-    kinds = {k.value for k in NEWS_STORY_TYPES}
+    window, most, gap = SAME_STORY_SHOWS[show.id]
+    kinds = {k.value for k in NEWS_STORY_TYPES} | ({SegmentType.sport.value} if gap else set())
     with world.lock:
-        last = [(e.get("thread_id"), e.get("headline") or "") for e in world.archive
+        last = [(e.get("thread_id"), e.get("headline") or "", e["type"]) for e in world.archive
                 if e["date"] == world.last_date and e.get("show") == show.id and e["type"] in kinds][-window:]
-    same = [(tid, head) for tid, head in last
+    hits = [i for i, (tid, head, _) in enumerate(last)
             if (thread_id and tid == thread_id) or (headline and same_story_words(headline, head))]
+    same = [last[i][:2] for i in hits]
+    big = False
+    voted = {m.get("thread_id") for m in (chamber.tonight(world) or {}).get("motions", [])} if gap else set()
     for tid in {thread_id, *(tid for tid, _ in same)} - {None}:
         t = world.thread(tid)
         if t and t.breaking_ts and 0 <= now - t.breaking_ts < BREAKING_LEAD_S:
             return None
-    if len(same) < most:
+        big = big or bool(t and ((t.breaking and t.breaking == world.last_date) or tid in voted))
+    if gap and hits and not big and headline:
+        big = chamber.voted_story(world, headline, now) is not None
+    if not hits:
+        return None
+    if gap:
+        n, latest = len(last), hits[-1]
+        package = (latest == n - 1 and last[latest][2] == SegmentType.bulletin.value
+                   and seg_type in (SegmentType.field_report, SegmentType.interview))
+        if big:
+            # back within an ordinary story's rest only as another kind of item, and never straight after
+            if not (sum(i >= n - BROKE_TODAY_WINDOW for i in hits) >= BROKE_TODAY_MAX
+                    or (latest >= n - gap and last[latest][2] == seg_type.value) or (latest == n - 1 and not package)):
+                return None
+        elif len(hits) < most and (latest < n - gap or (package and len(hits) == 1)):
+            return None
+    elif len(same) < most:
         return None
     # Its thread only if an earlier item shares it: a wreath item filed under the ferry's thread must not
     # have the writer steer clear of the ferry
@@ -3208,7 +3246,7 @@ def _resting_stories(world: World, show: schedule.Show, seg_type: SegmentType, n
     told NOT one, gave the other (the letter five times in 25 minutes, 643 to 678)."""
     if show.id not in SAME_STORY_SHOWS or seg_type not in NEWS_STORY_TYPES:
         return []
-    window, _ = SAME_STORY_SHOWS[show.id]
+    window = SAME_STORY_SHOWS[show.id][0]
     kinds = {k.value for k in NEWS_STORY_TYPES}
     with world.lock:
         last = [(e.get("thread_id"), e.get("headline") or "") for e in world.archive
