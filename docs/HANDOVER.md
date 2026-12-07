@@ -1,5 +1,29 @@
 # Handover
 
+## The 12-06 night reviewed (2026-12-07): cut short at 23:10, and the result stacked by the sport
+
+Channel 7 on the real town, Sunday from 19:01 (`station-2026-12-06-1901.log`, `--obs`, no pictures: ComfyUI is parked,
+so `data/night_channel7.ps1` now has `$pictures = $false`). The machine was switched off by accident at about 23:10, so
+the log ends at 23:10:45. **Nothing was damaged:** `world.json` was saved that minute and loads, there was no temp file,
+the town lock is the operating system's and went with the process, and all seven recordings were closed (the last at
+23:06). Clean until then: 254 segments, 0 s filler, no errors, all from the model; three interview validation fails,
+each right on the second attempt.
+
+- **Fixed (tests: `tests/test_review_2026_12_06.py`; all pass): the result stacked in the 21:00 news.** The 12-05
+  fix kept the result off most laps, but its 2 of the last 20 still let two bulletins lead on "Tides Beat Stannock
+  Three Nil At Home" with a report between them and the sport's own slot straight after (21:10, 21:12, 21:12:26),
+  and at 21:47 a bulletin on it, the sport, and a bulletin on it again. The sport's slot didn't count and nothing kept
+  results apart. Now (`writers._result_had_its_turn`, `_sport_ahead`) the sport's slot counts towards the 2 of 20; no
+  item leads on a result within 3 items of one (the sport's included); and the items up to 3 before the sport (the
+  news's order puts it straight after a bulletin) leave the result to it. Replayed over the night's news archive,
+  three of its five result bulletins are asked away (four counting 114's real place, two items before the sport),
+  leaving one between sport slots. `test_one_result_is_still_news` (12-05) now has three items between its two
+  results, as a result straight after one rests on purpose.
+- **Open:** a ferry slip aired at 22:15 on The Last Ferry (vox pop slot 210, "the Saltby ferry has stopped for the
+  night", last boat 23:50): the check fired, asked twice, and let it stand. Any story, not only a result, can still
+  air twice with one item between ("Lifeboat Ramp Greased Ahead Of Winter Launches" either side of the 23:xx sport,
+  unaired). The 12-05 "today past midnight" fix is still unaired (the night ended before midnight).
+
 ## The sound of the place (2026-12-06): ambience under location shots
 
 A report from the quay was a voice over the bed. Now each location backdrop has a loop of its place, played under the

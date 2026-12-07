@@ -2324,7 +2324,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
     if (seg.type in NEWS_STORY_TYPES and not seg.work.get("scene")     # Miles sent to a breaking scene goes
             and (wet := _weather_had_its_turn(world, show, airs_ts))):
         user += _weather_rested(*wet)          # said before the first ask, and kept for every re-ask below
-    if seg.type in NEWS_STORY_TYPES and not seg.work.get("scene") and (won := _result_had_its_turn(world, show)):
+    if seg.type in NEWS_STORY_TYPES and not seg.work.get("scene") and (won := _result_had_its_turn(world, show, seg)):
         user += _result_rested(*won)           # the day's result, the same way
     if resting := _resting_stories(world, show, seg.type, airs_ts):   # the same, for the stories just covered
         user += _stories_resting(resting, show.title)
@@ -2433,9 +2433,9 @@ def script_segment(seg: Segment, world: World) -> Segment:
                             seg.slot_id, getattr(script, "headline", ""))
         headline = getattr(script, "headline", "") or ""
         if (seg.type in NEWS_STORY_TYPES and result_led(headline) and not seg.work.get("scene")
-                and (won := _result_had_its_turn(world, show))):
-            log.info("%s slot %d: %r leads on a result, %d of the last %d did; asking for another story",
-                     seg.type.value, seg.slot_id, headline, won[0], RESULT_WINDOW)
+                and (won := _result_had_its_turn(world, show, seg, leading=True))):
+            log.info("%s slot %d: %r leads on a result (%s); asking for another story",
+                     seg.type.value, seg.slot_id, headline, won[0])
             if "NOT THE SPORT" not in user:
                 user += _result_rested(*won)
             user += f"\n\nNOT \"{headline}\": that is the result again. Another story, as above."
@@ -3065,8 +3065,13 @@ _RESULT = (r"(?:beat(?:s|en)?|win(?:s|ning)?|won|los(?:e|es|t|ing)|draw(?:s|n)?|
            r"|tries|hat[- ]trick)")
 RESULT_WORDS = re.compile(rf"\b{_CLUB}\b.*\b{_RESULT}\b|\b{_RESULT}\b.*\b{_CLUB}\b", re.I)
 RESULT_SHOWS = ("news", "breakfast")
-RESULT_WINDOW = 20              # of the news's last this many story items,
-RESULT_MAX = 2                  # this many on a result rest it
+RESULT_WINDOW = 20              # of the news's last this many story items (and its sport),
+RESULT_MAX = 2                  # this many on a result rest it;
+RESULT_GAP = 3                  # and none leads on one within this many items of another, or of the sport's slot
+# Stacked, Sunday 2026-12-06: with 2 of 20 allowed, two bulletins led on "Tides Beat Stannock Three Nil At Home" with a
+# report between them and the sport's own slot came straight after, the result three times in two minutes (21:10 to
+# 21:13); at 21:47 a bulletin on it, the sport, and a bulletin on it again. The sport's slot didn't count (not a story
+# item), and nothing kept results apart. The news's order puts the sport straight after a bulletin (schedule.SHOWS).
 
 
 def result_led(headline: str | None) -> bool:
@@ -3074,22 +3079,49 @@ def result_led(headline: str | None) -> bool:
     return bool(RESULT_WORDS.search(headline or ""))
 
 
-def _result_had_its_turn(world: World, show: schedule.Show) -> tuple[int, str] | None:
-    """How many of the programme's last RESULT_WINDOW story items today led on a result, and the latest's headline,
-    once that is RESULT_MAX or more; else None."""
+def _sport_ahead(show: schedule.Show, pos: int | None) -> bool:
+    """Does the programme's own sport slot come within RESULT_GAP story items after the item at `pos` in its order?
+    None (a closing or pinned item) has no place in the order to look on from."""
+    if pos is None:
+        return False
+    stories = 0
+    for p in range(pos + 1, pos + 1 + 4 * RESULT_GAP):
+        kind = show.item(p).type
+        if kind is SegmentType.sport:
+            return True
+        stories += kind in NEWS_STORY_TYPES
+        if stories >= RESULT_GAP:
+            return False
+    return False
+
+
+def _result_had_its_turn(world: World, show: schedule.Show, seg: Segment | None = None,
+                         leading: bool = False) -> tuple[str, str] | None:
+    """Why a news story item shouldn't lead on a match result now, and the latest headline that did; None when it may.
+    Counted over the programme's story items today and its sport slots, in the order written (one writer thread, so
+    the order they air in): RESULT_MAX of the last RESULT_WINDOW; one of the last RESULT_GAP; or the sport's slot
+    coming within RESULT_GAP items after this one (`seg`'s place in the order), once a result is in the window or when
+    the item in hand (`leading`) leads on one."""
     if show.id not in RESULT_SHOWS:
         return None
-    kinds = {k.value for k in NEWS_STORY_TYPES}
+    kinds = {k.value for k in NEWS_STORY_TYPES} | {SegmentType.sport.value}
     with world.lock:
         last = [e.get("headline") or "" for e in world.archive
                 if e["date"] == world.last_date and e.get("show") == show.id and e["type"] in kinds][-RESULT_WINDOW:]
     won = [h for h in last if result_led(h)]
-    return (len(won), won[-1]) if len(won) >= RESULT_MAX else None
+    latest = won[-1] if won else ""
+    if len(won) >= RESULT_MAX:
+        return f"the programme has led on a match result in {len(won)} of its last {RESULT_WINDOW} items already", latest
+    if any(result_led(h) for h in last[-RESULT_GAP:]):
+        return "the programme led on a match result only a moment ago", latest
+    if (won or leading) and seg is not None and _sport_ahead(show, seg.work.get("order_pos")):
+        return "the sport's own slot comes in a moment, with the result", latest
+    return None
 
 
-def _result_rested(n: int, last: str) -> str:
-    return (f"\n\nNOT THE SPORT: the programme has led on a match result in {n} of its last {RESULT_WINDOW} items "
-            f"already, the latest \"{last}\", and the sport has its own slot. Lead on another open story from the "
+def _result_rested(why: str, last: str) -> str:
+    told = f" (the latest: \"{last}\")" if last else ""
+    return (f"\n\nNOT THE SPORT: {why}{told}, and the sport has its own slot. Lead on another open story from the "
             "briefing, with no Tides or Wreckers result in the headline or at the top of the item: not the result "
             "with another story added on (\"Tides Win and ...\"), either.")
 

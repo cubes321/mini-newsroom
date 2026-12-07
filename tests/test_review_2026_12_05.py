@@ -72,6 +72,9 @@ def test_after_two_results_the_news_is_told_and_asked_away_from_a_third(monkeypa
 def test_one_result_is_still_news(monkeypatch):
     w = world_mod.seed()
     w.record_aired("bulletin", "Tides Beat Stannock Three Nil At Home", None, "The Tides won.", show="news")
+    # Three other items since: a result straight after one rests since the 12-06 night (test_review_2026_12_06).
+    for h in ("Coast Road Frost Warning Stands", "Bell Practice Still Short of Ringers", "Sailmaker Waits On Cupboards"):
+        w.record_aired("bulletin", h, None, h, show="news")
     asked = []
     monkeypatch.setattr(llm, "complete_json", lambda task, schema, system, user:
                         asked.append(user) or _bulletin("Tides Win Three Nil, Wreckers Fall Short"))
