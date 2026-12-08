@@ -173,7 +173,11 @@ SERIES: dict[str, Series] = {s.id: s for s in (
          Character("dot", "Dot Penrose", "the fishmonger, a brisk woman with short dark hair under a navy knitted "
                    "bobble hat, a navy jumper, a long dark green apron, yellow rubber gloves and white wellington boots",
                    "a brisk, plain-spoken woman's voice with a Cornish accent, used to calling across a market",
-                   "She")),
+                   "She"),
+         # Rockpool's hermit crab, on Gully's crabbing line in "Gully Catches His Own" (2026-12-08): the same
+         # voice as in his own series (refs/wendell_voice.wav is a copy of Rockpool's).
+         Character("wendell", "Wendell", "a small orange-red hermit crab with cream speckles in a whelk shell",
+                   "a quick, anxious, house-proud young man's voice with a light Cornish accent")),
         ("the harbour wall at low tide", "the lifeboat station slipway", "the chip shop on the quay",
          "the fish market on Harrow Street", "the lighthouse at dusk", "the Saltby ferry's deck"),
         tone="gently slapstick, warm, never cruel; for children and the grown-ups watching with them",
