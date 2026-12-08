@@ -248,7 +248,11 @@ SERIES: dict[str, Series] = {s.id: s for s in (
                    "long eye stalks", "a mild, precise, slightly pompous middle-aged man's voice with a soft "
                    "Cornish accent; patient, faintly wounded"),
          Character("narrator", "The Narrator", "", "a hushed, warm, earnest older woman, a wildlife-film "
-                   "whisper; reverent about everything, flustered when interrupted", "She", seen=False)),
+                   "whisper; reverent about everything, flustered when interrupted", "She", seen=False),
+         # Norris the slug, the guest in "Territory" (2026-12-08): says he is Clement's cousin who lost his shell.
+         Character("norris", "Norris", "a dark, glossy brown-black slug with a ridged mantle, pale freckles and his "
+                   "own long eye stalks; no shell", "a cheerful, slightly shifty older man's voice with a Cornish "
+                   "accent; a bit of a chancer, all charm")),
         ("under the flowerpot behind the shed", "the lettuce bed on plot 9", "the compost heap",
          "the broken-slate path", "the water butt and the greenhouse step"),
         tone="dry, gentle and cosy; the music and the narrator take it all completely seriously, which is the "
