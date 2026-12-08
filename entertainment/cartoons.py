@@ -274,7 +274,16 @@ SERIES: dict[str, Series] = {s.id: s for s in (
                    "a quick, anxious, house-proud young man's voice with a light Cornish accent"),
          Character("mabel", "Mabel", "a common limpet: a ridged grey-and-cream cone fixed to the rock, two small "
                    "kind eyes and a smile under the rim", "a slow, placid, contented old woman's voice with a "
-                   "broad Cornish accent", "She")),
+                   "broad Cornish accent", "She"),
+         # Guests in the episodes of 2026-12-08: Gully from Gully and Biscuit, seen only as a shadow and a beak
+         # through the surface ("The Thimble"; refs/gully_voice.wav is a copy of his own series'), and Cordelia,
+         # the anemone in the next pool over ("Next Pool Over").
+         Character("gully", "Gully", "a big white-and-grey herring gull, seen from under the water: a huge shadow "
+                   "on the surface and a yellow beak with a red spot", "a fast, chirpy, slightly squawky young male "
+                   "voice, always mid-scheme"),
+         Character("cordelia", "Cordelia", "a beadlet anemone: a glossy deep-red jelly dome with a ring of blue "
+                   "beads and a crown of soft waving tentacles, long-lashed eyes", "a grand, plummy, slightly "
+                   "condescending older woman's voice, cut-glass English; superior but never unkind", "She")),
         ("Wendell's corner under the overhang", "Mabel's rock", "the weed forest", "the pool's rim",
          "the crack to the next pool over"),
         tone="gently comic and cosy, a small house-proud creature in a big wet world; never cruel; for children "
