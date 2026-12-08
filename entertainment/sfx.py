@@ -103,5 +103,5 @@ def make(folder: Path, url: str = URL, tidy_old: bool = False) -> list[Path]:
             tidy(series.sfx_path(what))
     for i, scene in enumerate(ep.scenes, start=1):
         if scene.sfx:
-            cartoons.record(series, scene, folder, i, cartoons._start(ep, i, folder))
+            cartoons.record(series, scene, folder, i, cartoons._start(ep, i, folder), ep.score)
     return made

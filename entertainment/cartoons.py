@@ -216,7 +216,11 @@ SERIES: dict[str, Series] = {s.id: s for s in (
          Character("lofthouse", "Mr Lofthouse", "a round, charcoal-grey house spider with a pale grey face, large "
                    "round eyes behind small round spectacles, bushy grey eyebrows and eight thin grey legs; he hangs "
                    "on a single silk thread", "a slow, deep, gloomy older man's voice, well-spoken with a faint West "
-                   "Country burr, fond of long words", "He")),
+                   "Country burr, fond of long words", "He"),
+         # The family's first spoken line, from far above (the Christmas episode, 2026-12-08). Heard, never seen;
+         # voice A (DramaBox seed 7), the user's pick, refs/child_voice.wav.
+         Character("child", "the child upstairs", "", "an excited little girl of about six with a light Cornish "
+                   "accent, calling from upstairs", "She", seen=False)),
         ("the kitchen skirting by the dresser", "the hall doormat under the letterbox", "the back step by the cat flap",
          "under the kitchen table", "the pantry floor"),
         tone="gently comic and cosy, two small creatures in a big house; never cruel; for children and the "
@@ -348,6 +352,9 @@ class Episode(BaseModel):
     title: str = Field(max_length=60)
     logline: str = Field(max_length=200)
     scenes: list[Scene] = Field(min_length=2, max_length=60)
+    # An episode's own underscore in the series' sound/ folder, instead of score.wav: Skirting Board's
+    # Christmas episode has a Christmas version of the score (score_xmas.wav, the user's pick, 2026-12-08).
+    score: str = ""
 
 
 class Prop(BaseModel):
@@ -637,8 +644,26 @@ def _speak(series: Series, who: str, words: str):
     # The exclamation mark carries the shout. Two letters too ("come to ME!", the Chip Lift script); only real
     # initials like "OK" or "TV" stay as they are.
     words = re.sub(r"\b[A-Z]{2,}\b", lambda m: m.group() if m.group() in _INITIALS else m.group().lower(), words)
-    with tts._SYNTH_LOCK:
-        return tts._pocket_speak(words, clip)
+    # Pocket can run on to its length limit, most often on a line that starts with very short sentences in
+    # Mr Lofthouse's voice ("Peas. Then sprouts.", Skirting Board 2026-12-08). It gives the same take every
+    # time, so the retry runs those short sentences into the next with a comma: the same words, a shorter pause.
+    tries = (words, _soften(words)) if _soften(words) != words else (words,)
+    for k, attempt in enumerate(tries):
+        try:
+            with tts._SYNTH_LOCK:
+                return tts._pocket_speak(attempt, clip)
+        except tts.RanOn:
+            if k == len(tries) - 1:
+                raise
+
+
+def _soften(words: str) -> str:
+    """A line with its sentences of three words or fewer ended by a comma instead of a full stop, so the voice
+    engine runs them on: "It is gone. It sniffed the star." -> "It is gone, It sniffed the star." """
+    parts = re.split(r"(?<=\.)\s+", words.strip())
+    short = lambda k, s: (k < len(parts) - 1 and s.endswith(".") and len(s.split()) <= 3
+                          and s.split()[-1] not in ("Mr.", "Mrs.", "Dr.", "St."))
+    return " ".join(s[:-1] + "," if short(k, s) else s for k, s in enumerate(parts))
 
 
 def _trim(a, sr: int):
@@ -686,10 +711,10 @@ def _tighten(a, sr: int, most: float = PAUSE_S):
     return np.concatenate(out)
 
 
-def _bed(series: Series, scene: Scene, i: int, n: int, start: float | None = None):
-    """Scene i's bed, `n` samples of stereo at TRACK_SR: the score from `start` seconds in (default (i - 1)
-    scenes of this length), so the slices join up into one piece across the episode, and the place's ambience;
-    None when the series has neither yet."""
+def _bed(series: Series, scene: Scene, i: int, n: int, start: float | None = None, score: str = ""):
+    """Scene i's bed, `n` samples of stereo at TRACK_SR: the score (the episode's own `score` file if it has
+    one, else score.wav) from `start` seconds in (default (i - 1) scenes of this length), so the slices join up
+    into one piece across the episode, and the place's ambience; None when the series has neither yet."""
     import numpy as np
     import soundfile as sf
 
@@ -705,7 +730,7 @@ def _bed(series: Series, scene: Scene, i: int, n: int, start: float | None = Non
         return out * (rms / (float(np.sqrt((a ** 2).mean())) or 1.0))
 
     total = n / TRACK_SR
-    score = series.sound("score.wav")
+    score = series.sound(score or "score.wav")
     place = series.sound(f"amb{series.places.index(scene.place) + 1}.wav") if scene.place in series.places else None
     if not score and not place:
         return None
@@ -723,7 +748,7 @@ def _bed(series: Series, scene: Scene, i: int, n: int, start: float | None = Non
 
 
 def record(series: Series, scene: Scene, folder: Path, i: int,
-           start: float | None = None) -> tuple[Path, list[Cue]] | None:
+           start: float | None = None, score: str = "") -> tuple[Path, list[Cue]] | None:
     """Scene i's sound: each line recorded once (kept in sceneNN/lines, so a retake is one file deleted), laid
     on the scene's timeline with natural gaps, the spare time spread evenly between lines, over the series' bed
     (_bed), written as sceneNN.dialogue.wav (stereo, the scene's exact length: its `seconds`, or longer when
@@ -738,7 +763,7 @@ def record(series: Series, scene: Scene, folder: Path, i: int,
     total = frames(scene.seconds) / FPS
     if not lines:
         n = int(round(total * TRACK_SR))
-        bed = _bed(series, scene, i, n, start)
+        bed = _bed(series, scene, i, n, start, score)
         if bed is None and not scene.sfx:
             return None
         path = folder / f"scene{i:02d}.dialogue.wav"
@@ -758,7 +783,7 @@ def record(series: Series, scene: Scene, folder: Path, i: int,
     speech = sum(len(c) for c in clips) / TRACK_SR
     total = max(total, frames_at_least(LEAD_S + speech + GAP_S * (len(clips) - 1) + TAIL_S) / FPS)
     n = int(round(total * TRACK_SR))
-    bed = _bed(series, scene, i, n, start)
+    bed = _bed(series, scene, i, n, start, score)
     spare = total - LEAD_S - TAIL_S - speech - GAP_S * (len(clips) - 1)
     if spare < 0:
         raise ValueError(f"scene {i}'s lines run {speech:.1f}s: too long for {total:.1f}s")
@@ -792,7 +817,7 @@ def end_track(series: Series, ep: "Episode", folder: Path) -> Path | None:
 
     i = len(ep.scenes) + 1
     n = int(round(END_S * TRACK_SR))
-    bed = _bed(series, ep.scenes[-1], i, n, _start(ep, i, folder))
+    bed = _bed(series, ep.scenes[-1], i, n, _start(ep, i, folder), ep.score)
     if bed is None:
         return None
     t = np.arange(n) / TRACK_SR
@@ -1139,7 +1164,7 @@ def _render_comfy(folder: Path, dry_run: bool) -> list[Path]:
         if done and not (start and start.stat().st_mtime > done.stat().st_mtime):
             log.info("cartoons: scene %d already rendered", i)
             continue                                     # a still newer than the video is a retake
-        rec = record(series, scene, folder, i, _start(ep, i, folder)) if DIALOGUE == "recorded" else None
+        rec = record(series, scene, folder, i, _start(ep, i, folder), ep.score) if DIALOGUE == "recorded" else None
         length = frames(scene.seconds)
         if rec:                                          # the track's length, which a line may have stretched
             import soundfile as sf
