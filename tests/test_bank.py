@@ -325,7 +325,9 @@ def test_a_place_with_a_plate_keeps_its_setting_and_the_regulars_are_seen_only_w
     assert [p.name for p in pics] == ["biscuit_full.png", "biscuit_face.png", "trethewey_full.png",
                                       "trethewey_face.png", "place3.png"]           # Gully is only mentioned
     assert "as seen in <Picture 5>" in text and "shows the place, not the camera" in text and "not retained" not in text
-    assert "Mr Trethewey" in text and "never speaks" in text
+    # Cast for the Missing Pasty (18ce0c0): a regular with a voice now speaks, even with no line in this scene;
+    # the silent branch is Ballast's (test below).
+    assert "Mr Trethewey" in text and "He speaks (S2) in a warm, proud" in text and "never speaks" not in text
     scene.on_screen = []                                                  # an older episode: names in the text
     assert {p.name for p in cartoons.prompt(series, scene)[1]} >= {"trethewey_full.png", "gully_full.png"}
     scene.place = "a beach in Spain"
