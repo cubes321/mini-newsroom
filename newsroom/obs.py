@@ -87,11 +87,19 @@ def obs_client():
         raise Off(f"OBS isn't answering on port {c.get('server_port', 4455)}: is it running?") from e
 
 
+SETTLE_S = 10.0     # a recording just stopped can still read as active this long; only then is it someone else's
+NOT_RUNNING, RUNNING = 501, 500     # obs-websocket's OutputNotRunning and OutputRunning
+
+
+def _code(e: Exception) -> int | None:
+    return getattr(e, "code", None)
+
+
 class Recorder:
     """Starts and stops OBS's recording and names each file; `dry` only says what it would do."""
 
-    def __init__(self, dry: bool, say=print):
-        self.dry, self.say, self.now, self.since = dry, say, None, datetime.now()
+    def __init__(self, dry: bool, say=print, sleep=time.sleep):
+        self.dry, self.say, self.now, self.since, self.sleep = dry, say, None, datetime.now(), sleep
         self.ws = None if dry else obs_client()
         if self.ws:
             v = self.ws.get_version()
@@ -102,14 +110,42 @@ class Recorder:
             self.ws = obs_client()
         return self.ws
 
+    def _settled(self, ws) -> bool:
+        """Wait for OBS to let go of the last recording: True once nothing is recording."""
+        for _ in range(int(SETTLE_S / 0.5)):
+            if not ws.get_record_status().output_active:
+                return True
+            self.sleep(0.5)
+        return not ws.get_record_status().output_active
+
     def start(self, name: str) -> None:
         self.say(f"{datetime.now():%H:%M:%S} START {name}")
         self.now, self.since = name, datetime.now()
-        if not self.dry:
-            if self._connected().get_record_status().output_active:
-                self.stop()
-                self.now = name
-            self.ws.start_record()
+        if self.dry:
+            return
+        ws = self._connected()
+        # On 2026-12-07 at 21:10:41 Wexley Wits had just been stopped and saved, but OBS still said it was recording;
+        # this took it for a stray and stopped it again, OBS answered 501 (nothing running), and the error skipped
+        # start_record: Marina Row went unrecorded. A stop takes a moment to settle, so wait for it first.
+        if not self._settled(ws):
+            # Really a recording nobody here started (OBS's own button, a run cut short): stop it under OBS's own
+            # name, not this programme's, which it isn't.
+            self.say(f"          a recording was already running; stopped, left under OBS's name")
+            try:
+                ws.stop_record()
+            except Exception as e:  # noqa: BLE001
+                if _code(e) != NOT_RUNNING:     # it stopped by itself meanwhile: fine
+                    raise
+            self._settled(ws)
+        for attempt in range(5):
+            try:
+                ws.start_record()
+                return
+            except Exception as e:  # noqa: BLE001
+                if _code(e) == RUNNING and attempt < 4:     # the old one still letting go
+                    self.sleep(1.0)
+                    continue
+                raise
 
     def stop(self) -> None:
         name, self.now = self.now, None

@@ -163,6 +163,60 @@ def test_the_obs_password_never_reaches_the_log(monkeypatch, tmp_path, caplog):
     assert "s3cret-pw" not in caplog.text
 
 
+class FakeOBS:
+    """OBS's WebSocket as the recorder sees it: `lag` status reads still say active after a stop."""
+
+    def __init__(self, tmp_path, lag=0, recording=False):
+        self.tmp, self.lag, self.active, self.calls, self.n = tmp_path, lag, recording, [], 0
+
+    def get_record_status(self):
+        if self.lag and not self.active:
+            self.lag -= 1
+            return type("S", (), {"output_active": True})()
+        return type("S", (), {"output_active": self.active})()
+
+    def start_record(self):
+        self.calls.append("start")
+        self.active = True
+
+    def stop_record(self):
+        self.calls.append("stop")
+        if not self.active:
+            from obsws_python.error import OBSSDKRequestError
+            raise OBSSDKRequestError("StopRecord", 501, None)
+        self.active, self.n = False, self.n + 1
+        out = self.tmp / f"2026-12-07 21-10-{self.n:02d}.mp4"
+        out.write_bytes(b"")
+        return type("R", (), {"output_path": str(out)})()
+
+
+def recorder(ws):
+    rec = obs.Recorder(dry=True, say=lambda s: None, sleep=lambda s: None)
+    rec.dry, rec.ws = False, ws
+    return rec
+
+
+def test_a_stop_still_settling_does_not_cost_the_next_programme(tmp_path):
+    """2026-12-07 21:10:41: Wexley Wits was stopped and saved, OBS still said it was recording, the recorder stopped
+    it again, OBS answered 501, and Marina Row was never started."""
+    ws = FakeOBS(tmp_path)
+    rec = recorder(ws)
+    rec.start("Wexley Wits")
+    rec.stop()
+    ws.lag = 3                                      # the stop hasn't settled yet
+    rec.start("Marina Row")
+    assert ws.calls == ["start", "stop", "start"] and ws.active
+    assert any("Wexley Wits" in p.name for p in tmp_path.iterdir())
+
+
+def test_a_recording_nobody_here_started_is_stopped_under_obss_name(tmp_path):
+    ws = FakeOBS(tmp_path, recording=True)
+    rec = recorder(ws)
+    rec.start("Quayside")
+    assert ws.calls == ["stop", "start"] and ws.active
+    assert [p.name for p in tmp_path.iterdir()] == ["2026-12-07 21-10-01.mp4"]     # not called Quayside
+
+
 def test_an_output_is_picked_by_part_of_its_name():
     names = ["Headphones (Realtek USB Audio)", "CABLE Input (VB-Audio Virtual Cable)"]
     assert station.pick_output("CABLE Input", names) == names[1]
