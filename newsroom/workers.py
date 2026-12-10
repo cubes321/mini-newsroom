@@ -187,6 +187,19 @@ def before_event_began(c: Segment, written: float, now: float) -> bool:
 # "Tomorrow is sunny with a high of eleven" went out three times from 00:49, Thursday being today by then.
 # And "today": on 2026-12-06 "the Tides beat Stannock Town three nil at home today" went out again in Sunday's small hours.
 _DAY_TURNS = re.compile(r"\b(?:today|tomorrow|yesterday|this evening|earlier this evening|later this evening)\b", re.I)
+# "Tonight" only for a town event of the day written, as a night's weather ("frost on the car roofs tonight") still holds
+# in the small hours: on 2026-12-10 the 21:49 "The Mariner's Gale is under way at the Boathouse tonight" (headline
+# "Lifeboat Anniversary Gale Rings Out Tonight") went out again at 03:42, the Gale being the 9th's.
+_TONIGHT = re.compile(r"\btonight\b", re.I)
+
+
+def _tonight_for_a_past_event(texts: list[str], then: datetime) -> str | None:
+    gone = [o.event for o in calendar.events_on(then.date()) if o.last == then.date()]
+    for text in texts:
+        for sentence in re.split(r"(?<=[.!?])\s+", text or ""):
+            if _TONIGHT.search(sentence) and (e := next((e for e in gone if calendar.mentions(e, sentence)), None)):
+                return f'"tonight" for {e.name}, said before midnight'
+    return None
 
 
 def stale_by_now(c: Segment, written: float, now: float) -> str | None:
@@ -205,6 +218,8 @@ def stale_by_now(c: Segment, written: float, now: float) -> str | None:
         return slips[0]
     if at.date() > then.date() and (m := _DAY_TURNS.search(" ".join([c.headline or "", *said]))):
         return f'"{m.group(0)}", said before midnight'
+    if at.date() > then.date():
+        return _tonight_for_a_past_event([c.headline or "", *said], then)
     return None
 
 
