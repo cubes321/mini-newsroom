@@ -79,3 +79,9 @@ def test_a_new_ask_that_books_someone_else_is_refused_and_the_name_mended(monkey
         ("Stephen Yelland", "Hello, it's Gerald Ashworth, no, sorry, it's Stephen Yelland. I carry the pager."),
         ("Gerald Ashworth", "Hello, it's Gerald Ashworth. I carry the pager.")])
     assert [l.text for l in seg.lines if l.speaker == "guest"] == ["Hello, it's Stephen Yelland. I carry the pager."]
+
+
+def test_the_mend_keeps_a_capital():
+    s = _script("It's Gerald, no, sorry, it's Stephen. I carry the pager.")
+    writers.mend_self_corrections(s)
+    assert s.lines[0].text == "It's Stephen. I carry the pager."

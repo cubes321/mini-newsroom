@@ -54,3 +54,17 @@ def test_an_ordinal_that_isnt_a_date_is_left():
     assert writers.calendar_slips(s, FRI) == []
     assert writers.calendar_slips(_script("See you Saturday the twelfth at noon."), FRI) == []      # right, and read
     assert writers.calendar_slips(_script("See you Sunday the twelfth at noon."), FRI)
+
+
+def test_a_date_further_on_is_read_as_the_next_one():
+    """Read as the nearest, "Thursday the seventeenth" said on 2 December was 17 November (a Tuesday) and flagged
+    eight times; and "Friday the first" said in mid-December is New Year's Day."""
+    dec2 = date(2026, 12, 2)
+    assert writers.calendar_slips(_script("The chamber sits on Thursday the seventeenth."), dec2) == []
+    assert writers.calendar_slips(_script("Fireworks on Friday the first, New Year's Day."), FRI) == []
+    assert writers.calendar_slips(_script("Costing due by Friday the thirteenth."), dec2)
+    assert writers.calendar_slips(_script("It was Thursday the third, a week ago."), date(2026, 12, 10)) == []
+
+
+def test_a_headline_ordinal_that_isnt_a_date():
+    assert writers.calendar_slips(_script("x", headline="Bin Rule Starts Monday First Week"), FRI) == []

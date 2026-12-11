@@ -64,8 +64,8 @@ Tone: {tone}. Specific, concrete details (street names, prices, a quote from a r
   line does not open with thanks at all, least of all to the person it hands over to, who hasn't spoken yet:
   unless THIS ITEM says who handed over, nobody did.
 - Spoken lines only: no stage directions, no brackets, no markdown, no emojis.
-- Nobody corrects themselves on air ("it's Priya, no, sorry, it's Hannah"; "no wait, that's the roofer"): a
-  name or fact this prompt rules out is simply never said. Write the right one the first time.
+- Nobody corrects themselves on air ("it's <one name>, no, sorry, it's <another>"; "no wait, that's someone
+  else"): a name or fact this prompt rules out is simply never said. Write the right one the first time.
 - Numbers as words when short ("twelve degrees"); write out units.
 - Do not repeat recent headlines. When you follow up an open thread (by id), report its NEXT
   development or a concrete step towards it; never restate what was already reported. Threads
@@ -2070,21 +2070,25 @@ _AFTER_A_DATE = {"at", "in", "on", "and", "to", "until", "till", "from", "for", 
                  "afternoon", "evening", "night"}
 
 
-def _date_meant(day: int, month: int | None, airs: date) -> date | None:
-    """The date a "the <day>" said on `airs` means: in the month named, else the nearest one with that day."""
-    near = []
+def _dates_meant(day: int, month: int | None, airs: date) -> list[date]:
+    """The dates a "the <day>" said on `airs` can mean, soonest first: in the month named, else any from a week back
+    to two months on. "Thursday the seventeenth" said on 2 December is the 17th of December (a Thursday), not the
+    17th of November, which was as near; "Friday the first" said in mid-December is New Year's Day."""
+    out = []
     for k in (-1, 0, 1, 2):
         y, m = airs.year + (airs.month - 1 + k) // 12, (airs.month - 1 + k) % 12 + 1
         if month and m != month:
             continue
         try:
-            near.append(date(y, m, day))
+            d = date(y, m, day)
         except ValueError:
-            pass
-    return min(near, key=lambda d: abs((d - airs).days)) if near else None
+            continue
+        if month or -7 <= (d - airs).days <= 62:
+            out.append(d)
+    return sorted(out, key=lambda d: (d < airs, abs((d - airs).days)))
 
 
-def _day_and_date(m: re.Match, airs: date) -> tuple[str, date] | None:
+def _day_and_date(m: re.Match, airs: date) -> tuple[str, list[date]] | None:
     """The weekday said and the date meant, for a _DAY_AND_DATE match; None for a bare number ("Saturday 14:30" was
     a kick-off, "Saturday 14 degrees" a forecast): digits are a date with "the", an ordinal ending or a month."""
     if m[1]:
@@ -2093,13 +2097,18 @@ def _day_and_date(m: re.Match, airs: date) -> tuple[str, date] | None:
         wd, day, mon = m[1], int(m[2]), m[3]
     else:
         # A word is a date only as one: "Saturday the first boat" and "Thursday, first the council..." are not.
-        nxt = re.match(r"\s+([a-z']+)", m.string[m.end():])
-        if not m[6] and ((nxt and nxt[1] not in _AFTER_A_DATE)
+        nxt = re.match(r"\s+([A-Za-z']+)", m.string[m.end():])
+        if not m[6] and ((nxt and nxt[1].lower() not in _AFTER_A_DATE)
                          or ("," in m[0] and not re.search(r"\bthe\s", m[0], re.I))):
             return None
         wd, day, mon = m[4], _ORDINAL_WORDS[m[5].lower()], m[6]
-    when = _date_meant(day, _MONTHS.index(mon.lower()) + 1 if mon else None, airs)
-    return (wd, when) if when else None
+    dates = _dates_meant(day, _MONTHS.index(mon.lower()) + 1 if mon else None, airs)
+    return (wd, dates) if dates else None
+
+
+def _fits(read: tuple[str, list[date]]) -> bool:
+    """The weekday said is the weekday of one of the dates it can mean."""
+    return any(_WEEKDAYS[d.weekday()] == read[0].lower() for d in read[1])
 
 
 def calendar_slips(script, airs: date) -> list[str]:
@@ -2112,9 +2121,9 @@ def calendar_slips(script, airs: date) -> list[str]:
         for m in _DAY_AND_DATE.finditer(text):
             if not (read := _day_and_date(m, airs)):
                 continue
-            wd, when = read
+            when = read[1][0]
             day = when.day
-            if _WEEKDAYS[when.weekday()] != wd.lower():
+            if not _fits(read):
                 out.append(f"\"{m[0]}\": the {day}{'th' if 10 < day < 14 else {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th')} "
                            f"is a {_WEEKDAYS[when.weekday()].title()}")
     return list(dict.fromkeys(out))
@@ -2125,7 +2134,7 @@ def mend_calendar_slips(script, airs: date) -> int:
     the two is wrong the code can't tell, and a date alone doesn't contradict the calendar. How many strings changed."""
     def fix(text: str) -> str:
         def one(m):
-            if not (read := _day_and_date(m, airs)) or _WEEKDAYS[read[1].weekday()] == read[0].lower():
+            if not (read := _day_and_date(m, airs)) or _fits(read):
                 return m[0]
             wd = read[0]
             rest = re.sub(r"^" + wd + r",?\s+", "", m[0], flags=re.I)
@@ -2160,6 +2169,7 @@ def mend_self_corrections(script) -> int:
     n = 0
     for l in getattr(script, "lines", []):
         new = re.sub(r"\b(it's|I'm|this is)\s+(it's|I'm|this is)\s", r"\2 ", _NAME_TAKEN_BACK.sub("", l.text))
+        new = re.sub(r"(^|[.!?]\s+)([a-z])", lambda x: x[1] + x[2].upper(), new)
         if new != l.text:
             l.text, n = new, n + 1
     return n
@@ -2921,7 +2931,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 "\n\nSAID AND TAKEN BACK ON AIR:\n" + "\n".join(f"  - {x}" for x in slips)
                 + "\nNobody corrects themselves on air. Write it again with the right name or fact said the first "
                 "time, and the same people in it."))
-            if not self_corrections(again) and _people_in(again) == _people_in(script):
+            if not self_corrections(again) and _people_in(again) == _people_in(script) and not back_on(again, script):
                 script = again
             elif mended := mend_self_corrections(script):
                 log.info("%s slot %d: %d name(s) taken back on air; taken out", seg.type.value, seg.slot_id, mended)
@@ -2938,7 +2948,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 "\n\nNOT ON THAT DAY: " + "; ".join(wrong) + f". Today is {airs_on:%A %d %B}. Say the right day "
                 "with each date, or the date alone. Everything else as it was."))
             if len(calendar_slips(again, airs_on)) < len(wrong) and _people_in(again) == _people_in(script) \
-                    and not self_corrections(again):
+                    and not self_corrections(again) and not back_on(again, script):
                 script = again
             if mended := mend_calendar_slips(script, airs_on):
                 log.info("%s slot %d: %d weekday(s) dropped from a date they don't fall on", seg.type.value,
@@ -2960,6 +2970,10 @@ def script_segment(seg: Segment, world: World) -> Segment:
                     CHECK_HOOKS[show.id](seg, script, world)
                 except llm.AskAgain as again:
                     raise llm.LLMError(str(again)) from again
+        # The safety ask and a show's own check hook above can bring a script back with a slip in it: what the code
+        # can mend, once more (no call).
+        mend_self_corrections(script)
+        mend_calendar_slips(script, airs_on)
         # Asked again, the model sat THE GUEST in the chair once more four times in one night (2026-10-31).
         if taken and same_person(getattr(script, "guest_name", None), taken):
             raise llm.LLMError(f"booked THE GUEST, {taken}, again for an item that isn't theirs")
