@@ -49,7 +49,7 @@ from .models import (
     WeatherScript,
     script_schema,
 )
-from .world import (RETURN_EXPIRE_S, SAME_FIRST_NAME, Person, World,status_words, said_next, said_status,
+from .world import (RETURN_EXPIRE_S, SAME_FIRST_NAME, Person, World,status_words, said_date, said_next, said_status,
                     same_story_words, tells_next_as_done)
 
 log = logging.getLogger(__name__)
@@ -64,6 +64,8 @@ Tone: {tone}. Specific, concrete details (street names, prices, a quote from a r
   line does not open with thanks at all, least of all to the person it hands over to, who hasn't spoken yet:
   unless THIS ITEM says who handed over, nobody did.
 - Spoken lines only: no stage directions, no brackets, no markdown, no emojis.
+- Nobody corrects themselves on air ("it's Priya, no, sorry, it's Hannah"; "no wait, that's the roofer"): a
+  name or fact this prompt rules out is simply never said. Write the right one the first time.
 - Numbers as words when short ("twelve degrees"); write out units.
 - Do not repeat recent headlines. When you follow up an open thread (by id), report its NEXT
   development or a concrete step towards it; never restate what was already reported. Threads
@@ -1475,7 +1477,10 @@ def build_prompt(seg_type: SegmentType, world: World, *, target_s: float,
     if part == "close":
         end = schedule.show_end(at_ts or schedule.now())
         after = schedule.show_at(end)
-        user += "\n\n" + _CLOSE.format(title=_title(show), goodbye="goodbye" if _part(show, at_ts) == "morning" else "goodnight",
+        # "Goodnight" only once it is evening: Quayside said "Goodnight from Quayside" at 13:28 on 2026-12-11, and
+        # Out and About at 15:43.
+        user += "\n\n" + _CLOSE.format(title=_title(show), goodbye="goodnight" if _part(show, at_ts) in ("evening", "night")
+                                        else "goodbye",
                                         next_title=_title(after),
                                         next_at=time.strftime("%H:%M", time.localtime(end)))
         # The test card, not a programme (Channel 7's overnight, Channel 8's closedown): Wexley Wits said "Port
@@ -2031,6 +2036,135 @@ def own_name_lines(script) -> list[str]:
     return out
 
 
+# A slip said aloud and taken back: on 2026-12-11 the prompt's own bans went out on air: "it's Priya, no, sorry, it's
+# Hannah" (a first name worn today), "Please welcome Ruth Penrose-free, I mean our guest", "Hal is on the book
+# already", "Dougal Crane's workshop, no wait, that's the roofer". A comma before it: "No, sorry, it's shut" opening
+# an answer is someone saying no.
+_SELF_CORRECTION = re.compile(
+    r",\s*(?:but\s+)?no,?\s+(?:sorry|wait|hang on)\b"
+    r"|,\s*I mean,?\s+(?:our|the|my)\s+(?:guest|caller|visitor)\b"
+    r"|\b(?:is|are|was) on the book already\b", re.I)
+# The common kind, a name taken back for another: "it's Gerald Ashworth, no, sorry, it's Stephen Yelland".
+_NAME_TAKEN_BACK = re.compile(r"\b[A-Z][\w'-]*(?:\s+[A-Z][\w'-]*)*,\s*no,?\s+sorry,\s*(?=(?:it's|I'm|this is)\s)")
+
+
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+           "november", "december")
+_ORDINAL_WORDS = {w: n for n, w in enumerate((
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth "
+    "fifteenth sixteenth seventeenth eighteenth nineteenth twentieth").split(), 1)}
+_ORDINAL_WORDS |= {f"{t}-{w}": n + d for t, d in (("twenty", 20), ("thirty", 30))
+                   for w, n in list(_ORDINAL_WORDS.items())[:9] if n + d <= 31}
+_ORDINAL_WORDS |= {"thirtieth": 30}
+# "Friday the thirteenth", "Saturday 20th", "Sunday the 13th of December", "Friday, 13 December".
+_DAY_AND_DATE = re.compile(
+    r"\b(" + "|".join(_WEEKDAYS) + r"),?\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b(?![:.]\d)(?:\s+(?:of\s+)?("
+    + "|".join(_MONTHS) + r"))?"
+    r"|\b(" + "|".join(_WEEKDAYS) + r"),?\s+(?:the\s+)?(" + "|".join(sorted(_ORDINAL_WORDS, key=len, reverse=True))
+    + r")\b(?:\s+(?:of\s+)?(" + "|".join(_MONTHS) + r"))?", re.I)
+
+
+_AFTER_A_DATE = {"at", "in", "on", "and", "to", "until", "till", "from", "for", "when", "is", "was", "will", "with",
+                 "by", "or", "but", "so", "as", "we", "they", "it", "that", "this", "next", "last", "morning",
+                 "afternoon", "evening", "night"}
+
+
+def _date_meant(day: int, month: int | None, airs: date) -> date | None:
+    """The date a "the <day>" said on `airs` means: in the month named, else the nearest one with that day."""
+    near = []
+    for k in (-1, 0, 1, 2):
+        y, m = airs.year + (airs.month - 1 + k) // 12, (airs.month - 1 + k) % 12 + 1
+        if month and m != month:
+            continue
+        try:
+            near.append(date(y, m, day))
+        except ValueError:
+            pass
+    return min(near, key=lambda d: abs((d - airs).days)) if near else None
+
+
+def _day_and_date(m: re.Match, airs: date) -> tuple[str, date] | None:
+    """The weekday said and the date meant, for a _DAY_AND_DATE match; None for a bare number ("Saturday 14:30" was
+    a kick-off, "Saturday 14 degrees" a forecast): digits are a date with "the", an ordinal ending or a month."""
+    if m[1]:
+        if not (m[3] or re.search(r"\d(?:st|nd|rd|th)\b", m[0]) or re.search(r"\bthe\s", m[0], re.I)):
+            return None
+        wd, day, mon = m[1], int(m[2]), m[3]
+    else:
+        # A word is a date only as one: "Saturday the first boat" and "Thursday, first the council..." are not.
+        nxt = re.match(r"\s+([a-z']+)", m.string[m.end():])
+        if not m[6] and ((nxt and nxt[1] not in _AFTER_A_DATE)
+                         or ("," in m[0] and not re.search(r"\bthe\s", m[0], re.I))):
+            return None
+        wd, day, mon = m[4], _ORDINAL_WORDS[m[5].lower()], m[6]
+    when = _date_meant(day, _MONTHS.index(mon.lower()) + 1 if mon else None, airs)
+    return (wd, when) if when else None
+
+
+def calendar_slips(script, airs: date) -> list[str]:
+    """A weekday said with a date it doesn't fall on: on 2026-12-11 (a Friday) the phone-in said "costing due in
+    print by Friday the thirteenth" 34 times, from a story's November title; the thirteenth was a Sunday."""
+    out = []
+    texts = [l.text for l in getattr(script, "lines", [])] + [
+        t for f in ("headline", "lower_third", "thread_status") if isinstance(t := getattr(script, f, None), str)]
+    for text in texts:
+        for m in _DAY_AND_DATE.finditer(text):
+            if not (read := _day_and_date(m, airs)):
+                continue
+            wd, when = read
+            day = when.day
+            if _WEEKDAYS[when.weekday()] != wd.lower():
+                out.append(f"\"{m[0]}\": the {day}{'th' if 10 < day < 14 else {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th')} "
+                           f"is a {_WEEKDAYS[when.weekday()].title()}")
+    return list(dict.fromkeys(out))
+
+
+def mend_calendar_slips(script, airs: date) -> int:
+    """Drops the weekday from a day and date that disagree ("Friday the thirteenth" -> "the thirteenth"): which of
+    the two is wrong the code can't tell, and a date alone doesn't contradict the calendar. How many strings changed."""
+    def fix(text: str) -> str:
+        def one(m):
+            if not (read := _day_and_date(m, airs)) or _WEEKDAYS[read[1].weekday()] == read[0].lower():
+                return m[0]
+            wd = read[0]
+            rest = re.sub(r"^" + wd + r",?\s+", "", m[0], flags=re.I)
+            return "the " + rest if rest[:1].isdigit() and not (m[3] or m[6]) else rest
+        return _DAY_AND_DATE.sub(one, text)
+    n = 0
+    for l in getattr(script, "lines", []):
+        if (new := fix(l.text)) != l.text:
+            l.text, n = new, n + 1
+    for f in ("headline", "lower_third", "thread_status"):
+        if isinstance(old := getattr(script, f, None), str) and (new := fix(old)) != old:
+            setattr(script, f, new)
+            n += 1
+    return n
+
+
+def _people_in(script) -> set[str]:
+    """Everyone a script names as a guest, lower-cased."""
+    return {n.strip().lower() for n in [getattr(script, "guest_name", None),
+                                        *(getattr(l, "guest_name", None) for l in getattr(script, "lines", []))] if n}
+
+
+def self_corrections(script) -> list[str]:
+    """The lines of a script where someone takes back what they just said: the prompt's bans said aloud."""
+    return [f"{l.speaker}: \"{l.text[:110]}\"" for l in getattr(script, "lines", [])
+            if _SELF_CORRECTION.search(getattr(l, "text", "") or "")]
+
+
+def mend_self_corrections(script) -> int:
+    """Takes out a name taken back for another ("it's Gerald Ashworth, no, sorry, it's Stephen" -> "it's Stephen"),
+    the one kind the code can mend; how many lines changed."""
+    n = 0
+    for l in getattr(script, "lines", []):
+        new = re.sub(r"\b(it's|I'm|this is)\s+(it's|I'm|this is)\s", r"\2 ", _NAME_TAKEN_BACK.sub("", l.text))
+        if new != l.text:
+            l.text, n = new, n + 1
+    return n
+
+
 def presenter_named(name: str | None, world: World) -> str | None:
     """The presenter a NEW guest's name would be taken for, or None: the same first name, or their whole name. On the
     2026-11-22 night the news booked "Gordon Pell, resident, Harbour Row" with Gordon Pell doing its weather, and
@@ -2399,11 +2533,18 @@ def script_segment(seg: Segment, world: World) -> Segment:
                                       seg.nominal_start_ts or schedule.now(), headline):
             turned = again
             said = f"[{again}]" if world.thread(again) else f"\"{again}\""
-            log.info("%s slot %d: %s is in %s's last %d items already; asking for another story",
-                     seg.type.value, seg.slot_id, said, show.id, SAME_STORY_SHOWS[show.id][0])
+            pooled = (rest := world.thread(again)) and world.waiting(rest)
+            if pooled:
+                log.info("%s slot %d: %s waits in the pool until %s; asking for another story", seg.type.value,
+                         seg.slot_id, said, rest.waits_until)
+            else:
+                log.info("%s slot %d: %s is in %s's last %d items already; asking for another story",
+                         seg.type.value, seg.slot_id, said, show.id, SAME_STORY_SHOWS[show.id][0])
             others = [s for s in _resting_stories(world, show, seg.type, airs_ts)
                       if not s.startswith((f"[{again}]", f"\"{again}\""))]
-            user += (f"\n\nNOT {said} (\"{headline}\"): the programme has only just covered that story"
+            user += (f"\n\nNOT {said} (\"{headline}\"): "
+                     + (f"that story is resting until {said_date(date.fromisoformat(rest.waits_until))}, with nothing new "
+                        "before then" if pooled else "the programme has only just covered that story")
                      + (f", and NOT {' or '.join(others)} either: it has only just covered those too" if others else "")
                      + ". Cover another open story from the briefing, on another subject, with its own thread_id (or "
                      "a new one with thread_id null); these can come back later.")
@@ -2513,6 +2654,27 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 if still:
                     log.warning("%s slot %d: tide or ferry slips again after the second ask; they stand: %s",
                                 seg.type.value, seg.slot_id, "; ".join(still))
+        elif not getattr(script, "fiction", False) and show.id not in FICTION_SHOWS:
+            # Not given the ferry, and still put it on the water on a day it doesn't sail: on 2026-12-11 (no crossings,
+            # fog) a report about gulls had "the ten-to-five foot ferry is about to leave" at 09:07. One more ask with
+            # the ferry as it is; the new one stands only if it mends that and keeps the people.
+            airs = datetime.fromtimestamp(seg.nominal_start_ts or schedule.now())
+            sky = forecast.sky_at(world, airs)
+            said = [clock_read_out(getattr(l, "text", "")) for l in getattr(script, "lines", [])]
+            if off := tides.ferry_off_slips(said, airs, sky):
+                log.info("%s slot %d: the ferry sails on a day with none (%s); asking again", seg.type.value,
+                         seg.slot_id, "; ".join(n[:90] for n in off))
+                again = llm.complete_json(seg.type.value, schema, system, user + (
+                    f"\n\nNO FERRY TODAY: {tides.ferry_now(airs, sky)}. These have it sailing:\n"
+                    + "\n".join(f"  - {n}" for n in off)
+                    + "\nWrite it again with the ferry off all day, or leave it out. Everything else as it was."))
+                said2 = [clock_read_out(getattr(l, "text", "")) for l in getattr(again, "lines", [])]
+                if (len(tides.ferry_off_slips(said2, airs, sky)) < len(off) and not back_on(again, script)
+                        and not self_corrections(again) and _people_in(again) == _people_in(script)):
+                    script = again
+                else:
+                    log.warning("%s slot %d: the ferry still sails on a day with none; it stands", seg.type.value,
+                                seg.slot_id)
         # A town event of today told as still to come once it has begun (calendar.tense_slips): on 2026-11-27 at
         # 18:29, "Harrow Street Lights Due at Six", with "It began at 18:00" in the prompt. One more ask naming them;
         # the one with fewer stands.
@@ -2750,6 +2912,37 @@ def script_segment(seg: Segment, world: World) -> Segment:
                                         seg.nominal_start_ts or schedule.now(), getattr(script, "headline", "") or ""):
             log.warning("%s slot %d: %r is still a story just covered; it stands",
                         seg.type.value, seg.slot_id, getattr(script, "headline", ""))
+        # Someone taking back a name or fact on air, often what an ask above put in the prompt: one more ask, taken
+        # only if it books the same people (the asks above chose them); else the code mends what it can.
+        if slips := self_corrections(script):
+            log.info("%s slot %d: said and taken back (%s); asking once more", seg.type.value, seg.slot_id,
+                     "; ".join(slips)[:200])
+            again = llm.complete_json(seg.type.value, schema, system, user + (
+                "\n\nSAID AND TAKEN BACK ON AIR:\n" + "\n".join(f"  - {x}" for x in slips)
+                + "\nNobody corrects themselves on air. Write it again with the right name or fact said the first "
+                "time, and the same people in it."))
+            if not self_corrections(again) and _people_in(again) == _people_in(script):
+                script = again
+            elif mended := mend_self_corrections(script):
+                log.info("%s slot %d: %d name(s) taken back on air; taken out", seg.type.value, seg.slot_id, mended)
+            if left := self_corrections(script):
+                log.warning("%s slot %d: still said and taken back (%s); it stands", seg.type.value, seg.slot_id,
+                            "; ".join(left)[:200])
+        # A weekday with a date it doesn't fall on ("Friday the thirteenth" on a Sunday the 13th): one more ask; if it
+        # comes back too, the weekday is dropped.
+        airs_on = date.fromtimestamp(seg.nominal_start_ts or schedule.now())
+        if wrong := calendar_slips(script, airs_on):
+            log.info("%s slot %d: day and date disagree (%s); asking once more", seg.type.value, seg.slot_id,
+                     "; ".join(wrong)[:200])
+            again = llm.complete_json(seg.type.value, schema, system, user + (
+                "\n\nNOT ON THAT DAY: " + "; ".join(wrong) + f". Today is {airs_on:%A %d %B}. Say the right day "
+                "with each date, or the date alone. Everything else as it was."))
+            if len(calendar_slips(again, airs_on)) < len(wrong) and _people_in(again) == _people_in(script) \
+                    and not self_corrections(again):
+                script = again
+            if mended := mend_calendar_slips(script, airs_on):
+                log.info("%s slot %d: %d weekday(s) dropped from a date they don't fall on", seg.type.value,
+                         seg.slot_id, mended)
         if bad := safety.check(safety.strings(script)):   # a word that can't go out: ask once more, then the template
             log.warning("%s slot %d: %r in the script; asking again", seg.type.value, seg.slot_id, bad)
             user += ("\n\nKeep every word suitable for daytime television: no swearing, no slurs. Channel 7 "
@@ -3201,6 +3394,12 @@ def _same_story_again(thread_id: str | None, world: World, show: schedule.Show, 
     that broke today, or the council's business the night it sat, comes back more often (BROKE_TODAY_*). Elsewhere, with `most` of the last `window` story items."""
     if show.id not in SAME_STORY_SHOWS or seg_type not in NEWS_STORY_TYPES or not (thread_id or headline):
         return None
+    # A story waiting in the pool for a later day rests on the news until then. On 2026-12-11 t1020, the fire
+    # station's second engine, went to the pool until Saturday at 07:32 and still led 14 bulletins that day, its
+    # headlines filing under it (3 mentions to 32). The deep-dive shows (the phone-in) still take it.
+    if thread_id and (t := world.thread(thread_id)) and world.waiting(t) and not (
+            t.breaking_ts and 0 <= now - t.breaking_ts < BREAKING_LEAD_S):
+        return thread_id
     window, most, gap = SAME_STORY_SHOWS[show.id]
     kinds = {k.value for k in NEWS_STORY_TYPES} | ({SegmentType.sport.value} if gap else set())
     with world.lock:

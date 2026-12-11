@@ -386,6 +386,42 @@ _FERRY_RUNNING = re.compile(r"\b(has been running|running since|been running|is 
                             r"(?:foot )?ferry|on board the ferry|aboard the ferry|catch the next one)\b", re.I)
 
 
+# The ferry going somewhere, said as now or to come: "the ten-to-five foot ferry is about to leave" went out at 09:07
+# on 2026-12-11, a day with no crossings at all (fog), in a report about gulls that wasn't given the ferry.
+_FERRY_GOING = re.compile(r"\b(about to (?:leave|sail|go|cast off|pull out)|(?:is|are) (?:leaving|sailing|boarding|"
+                          r"pulling out|loading)|(?:ferry|boat|crossing|sailing) (?:is due|leaves|goes|sails|is at)|"
+                          r"queu(?:e|ing) for the (?:next |first )?(?:foot )?ferry)\b", re.I)
+_FERRY_OFF = re.compile(r"\b(no (?:foot )?(?:ferry|ferries|crossings?|sailings?|boats?)|not (?:running|sailing|"
+                        r"crossing|going)|(?:isn't|aren't|won't|wasn't|weren't) (?:running|sailing|crossing|going|"
+                        r"run|sail|cross)|off (?:today|for the day|all day)|cancell?ed|suspended|tied up|laid up|"
+                        r"stays? (?:in|put|tied)|tomorrow)\b", re.I)
+_FERRY_WORD = re.compile(r"\b(ferry|ferries|crossing|crossings|sailing|sailings)\b", re.I)
+
+
+_WEEKDAY_WORD = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
+_IF_IT_RUNS = re.compile(r"\b(whether|if)\b", re.I)
+
+
+def _going_while_off(sentence: str, now: datetime) -> bool:
+    """A sentence with the ferry running or about to sail, and nothing in it saying it isn't, or that it's another
+    day's ("On Saturday the first ferry leaves at seven") or only maybe ("whether the ferry is running")."""
+    other_day = any(d.lower() != f"{now:%A}".lower() for d in _WEEKDAY_WORD.findall(sentence))
+    return bool(_FERRY_WORD.search(sentence) and (_FERRY_GOING.search(sentence) or _FERRY_RUNNING.search(sentence))
+                and not _FERRY_OFF.search(sentence) and not other_day and not _IF_IT_RUNS.search(sentence)
+                and not sentence.rstrip().endswith("?"))
+
+
+def ferry_off_slips(lines: list[str], now: datetime, map_state: str | None = None) -> list[str]:
+    """On a day with no crossings at all, the sentences that have the ferry running or about to sail: a note for
+    each, to put to the writer. For any item, given the ferry or not (`tense_slips` reads only the ones that were)."""
+    f = ferry(now.date(), map_state)
+    if not f["suspended"]:
+        return []
+    return list(dict.fromkeys(
+        f"\"{sentence.strip()}\": there is no ferry today ({f['suspended']})"
+        for line in lines for sentence in re.split(r"(?<=[.!?])\s+", line or "") if _going_while_off(sentence, now)))
+
+
 def _near(minutes: int, t: datetime, slack: int) -> bool:
     d = abs(minutes - ((t.hour % 12) * 60 + t.minute))
     return min(d, 720 - d) <= slack
@@ -434,6 +470,8 @@ def tense_slips(lines: list[str], now: datetime, map_state: str | None = None) -
                         m.group(0).lower().startswith(("is running", "catch")) and first and now < first
                         and "now" not in sentence.lower()):
                     notes.append(f"\"{sentence.strip()}\": the ferry is not running right now ({ferry_now(now, map_state)})")
+                elif f["suspended"] and _going_while_off(sentence, now):
+                    notes.append(f"\"{sentence.strip()}\": there is no ferry today ({f['suspended']})")
                 elif first and now < first and re.search(r"\b(has been running|running since|first (?:ferry|boat) "
                                                          r"(?:was|went|left|sailed))\b", sentence, re.I):
                     notes.append(f"\"{sentence.strip()}\": no ferry has sailed yet today; the first is {said(first, now)}")
