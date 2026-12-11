@@ -51,6 +51,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from . import alert
 from .config import CONFIG, ProviderCfg
 
 log = logging.getLogger(__name__)
@@ -266,6 +267,7 @@ def _api_key(prov: ProviderCfg) -> str:
         return "not-needed"
     key = os.environ.get(prov.api_key_env, "")
     if not key:
+        alert.key_refused(prov.name, prov.api_key_env, f"{prov.api_key_env} is not set in this process")
         raise LLMUnavailable(f"{prov.name}: environment variable {prov.api_key_env} is not set")
     return key
 
@@ -354,10 +356,13 @@ def _openai_raw(prov: ProviderCfg, system: str, messages: list[dict],
     except openai.APIConnectionError as e:
         raise LLMUnavailable(f"{prov.name} unreachable: {e}") from e
     except openai.AuthenticationError as e:
+        alert.key_refused(prov.name, prov.api_key_env, f"authentication failed: {str(e)[:160]}")
         raise LLMUnavailable(f"{prov.name}: authentication failed ({prov.api_key_env})") from e
     except openai.NotFoundError as e:
         raise LLMUnavailable(f"{prov.name}: model {prov.model!r} not found/loaded: {str(e)[:120]}") from e
     except openai.APIStatusError as e:
+        if e.status_code == 402:                        # DeepSeek's "Insufficient Balance": every call fails the same way
+            alert.key_refused(prov.name, prov.api_key_env, f"out of credit (402): {str(e)[:160]}")
         raise LLMError(f"{prov.name} error {e.status_code}: {str(e)[:200]}") from e
 
     _FIRST_CALL_DONE.add(prov.name)
@@ -415,10 +420,14 @@ def _anthropic_raw(prov: ProviderCfg, system: str, messages: list[dict],
     except anthropic.APIConnectionError as e:
         raise LLMUnavailable(f"Anthropic unreachable: {e}") from e
     except anthropic.AuthenticationError as e:
+        alert.key_refused("Anthropic", "ANTHROPIC_API_KEY", f"authentication failed: {str(e)[:160]}")
         raise LLMUnavailable("Anthropic: authentication failed (ANTHROPIC_API_KEY)") from e
     except TypeError as e:                              # no key at all: the SDK can't build its headers
+        alert.key_refused("Anthropic", "ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY is not set in this process")
         raise LLMUnavailable(f"Anthropic: no ANTHROPIC_API_KEY ({e})") from e
     except anthropic.APIStatusError as e:
+        if "credit balance" in str(e.message).lower():  # a 400 that fails every call until the account is topped up
+            alert.key_refused("Anthropic", "ANTHROPIC_API_KEY", f"out of credit: {str(e.message)[:160]}")
         raise LLMError(f"Anthropic error {e.status_code}: {e.message}") from e
     if resp.stop_reason == "refusal":
         raise LLMError("Anthropic declined the request")
