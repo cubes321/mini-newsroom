@@ -393,15 +393,26 @@ _FERRY_RUNNING = re.compile(r"\b(has been running|running since|been running|is 
 # host who had heard "from a few people on the ferry this morning ... safe crossings this morning" (10:48).
 _FERRY_GOING = re.compile(r"\b(about to (?:leave|sail|go|cast off|pull out)|(?:getting |all )?(?:ready|set) to "
                           r"(?:leave|sail|go|cast off)|(?:is|are) (?:leaving|sailing|boarding|"
-                          r"pulling out|loading)|(?:ferry|boat|crossing|sailing) (?:is due|leaves|goes|sails|is at)|"
+                          r"pulling out|loading)|(?:ferry|boat|crossing|sailing) (?:still )?(?:is due|leaves|goes|"
+                          r"sails|is at)|"
                           r"(?:next|first|last) (?:one|ferry|boat|crossing|sailing) (?:runs|goes|leaves|sails)|"
                           r"runs every|due across|has (?:a few |some |a handful of )?(?:locals|people|passengers|"
                           r"folk) waiting|(?:people|passengers|folk|regulars) on the (?:foot )?ferry (?:this|today)|"
-                          r"safe crossings?|queu(?:e|ing) for the (?:next |first )?(?:foot )?ferry)\b", re.I)
+                          r"safe crossings?|queu(?:e|ing) for the (?:next |first )?(?:foot )?ferry|"
+                          r"(?:ferry|crossing|sailing|boat) (?:is )?(?:still|yet) to come|"
+                          r"(?:before|until|till|ahead of|in time for) the (?:last|next|first) (?:foot )?"
+                          r"(?:ferry|crossing|sailing|boat)(?! (?:was|had|went|stopped|left|sailed)))\b", re.I)
+# Not a slip: the ferry as it is on other days ("Normally the last crossing goes out at ten to five, but ...").
+_FERRY_USUALLY = re.compile(r"\b(normally|usually|(?:most|every) (?:days?|mornings?|evenings?|nights?|weeks?|"
+                            r"\w+days?)|on a normal day|any other day|every other day|would (?:be|have)|yesterday)\b",
+                            re.I)
+_TODAY_WORD = re.compile(r"\b(today|this (?:morning|afternoon|evening)|tonight)\b", re.I)
+_BUT = re.compile(r",? but |; ", re.I)
 _FERRY_OFF = re.compile(r"\b(no (?:foot )?(?:ferry|ferries|crossings?|sailings?|boats?)|not (?:running|sailing|"
                         r"crossing|going)|(?:isn't|aren't|won't|wasn't|weren't) (?:running|sailing|crossing|going|"
                         r"run|sail|cross)|off (?:today|for the day|all day)|cancell?ed|suspended|tied up|laid up|"
-                        r"stays? (?:in|put|tied)|tomorrow)\b", re.I)
+                        r"stays? (?:in|put|tied)|tomorrow|not (?:today|this (?:morning|afternoon|evening)|"
+                        r"tonight))\b", re.I)
 _FERRY_WORD = re.compile(r"\b(ferry|ferries|crossing|crossings|sailing|sailings)\b", re.I)
 
 
@@ -413,9 +424,17 @@ def _going_while_off(sentence: str, now: datetime) -> bool:
     """A sentence with the ferry running or about to sail, and nothing in it saying it isn't, or that it's another
     day's ("On Saturday the first ferry leaves at seven") or only maybe ("whether the ferry is running")."""
     other_day = any(d.lower() != f"{now:%A}".lower() for d in _WEEKDAY_WORD.findall(sentence))
-    return bool(_FERRY_WORD.search(sentence) and (_FERRY_GOING.search(sentence) or _FERRY_RUNNING.search(sentence))
-                and not _FERRY_OFF.search(sentence) and not other_day and not _IF_IT_RUNS.search(sentence)
-                and not sentence.rstrip().endswith("?"))
+    if not _FERRY_WORD.search(sentence) or other_day or _IF_IT_RUNS.search(sentence) or _FERRY_USUALLY.search(
+            sentence) or sentence.rstrip().endswith("?"):
+        return False
+    going = lambda s: bool(_FERRY_GOING.search(s) or _FERRY_RUNNING.search(s))     # noqa: E731
+    if going(sentence) and not _FERRY_OFF.search(sentence):
+        return True
+    # Both at once, either side of a "but": "The last crossing goes out at ten to five today, but the ferry's tied up
+    # for the fog" (2026-12-11 short replay, 09:49). Only a side that says today: "goes out at ten to five, but not
+    # today" is fine.
+    return any(going(c) and _TODAY_WORD.search(c) and not _FERRY_OFF.search(c) for c in _BUT.split(sentence)) \
+        if _BUT.search(sentence) else False
 
 
 def ferry_off_slips(lines: list[str], now: datetime, map_state: str | None = None) -> list[str]:

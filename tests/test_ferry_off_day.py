@@ -51,6 +51,25 @@ def test_the_replays_three_are_caught():
         assert tides.ferry_off_slips([line], NINE, "fog") == [], line
 
 
+def test_the_short_replays_last_crossings_are_caught():
+    """The 2026-12-11 short replay: the gulls that wait at Saltby for the ten-to-five, on a day with none."""
+    for line in ["Morag says the count on the slip is close to forty now, with the last crossing still to come.",
+                 "The Saltby gulls have finally finished their count, forty of them, before the last crossing.",
+                 "The last crossing goes out at ten to five today, but the ferry's tied up for the fog, so the gulls "
+                 "can have the slip to themselves now.",
+                 "The ferry's tied up, but the last crossing still goes out this afternoon."]:
+        assert tides.ferry_off_slips([line], NINE, "fog"), line
+    for line in ["Normally the last crossing goes out at ten to five, but today the ferry is tied up.",
+                 "The last crossing goes out at ten to five, but not today.",
+                 "The gulls usually wait for the last crossing.",
+                 "I've been up till the last boat most Sundays since I was a lad.",
+                 "They counted forty yesterday, before the last crossing.",
+                 "The gulls came in before the last crossing was called off.",
+                 "Today's ferry is not running at all, but it is back tomorrow, every half hour from seven.",
+                 "The fog is with us all day, but the tide is falling, heading for low water this afternoon."]:
+        assert tides.ferry_off_slips([line], NINE, "fog") == [], line
+
+
 def test_an_item_not_given_the_ferry_is_told_there_is_none(monkeypatch):
     from newsroom import forecast, schedule, world as world_mod, writers
     from newsroom.models import SegmentType as T
