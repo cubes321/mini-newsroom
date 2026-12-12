@@ -388,9 +388,16 @@ _FERRY_RUNNING = re.compile(r"\b(has been running|running since|been running|is 
 
 # The ferry going somewhere, said as now or to come: "the ten-to-five foot ferry is about to leave" went out at 09:07
 # on 2026-12-11, a day with no crossings at all (fog), in a report about gulls that wasn't given the ferry.
-_FERRY_GOING = re.compile(r"\b(about to (?:leave|sail|go|cast off|pull out)|(?:is|are) (?:leaving|sailing|boarding|"
+# The 2026-12-11 replay (fog again) found three more: the ferry "getting ready to leave in the fog" (09:11), "the first
+# ferry crossing to Saltby has a few locals waiting ... the next one runs every half hour" (08:53), and a phone-in
+# host who had heard "from a few people on the ferry this morning ... safe crossings this morning" (10:48).
+_FERRY_GOING = re.compile(r"\b(about to (?:leave|sail|go|cast off|pull out)|(?:getting |all )?(?:ready|set) to "
+                          r"(?:leave|sail|go|cast off)|(?:is|are) (?:leaving|sailing|boarding|"
                           r"pulling out|loading)|(?:ferry|boat|crossing|sailing) (?:is due|leaves|goes|sails|is at)|"
-                          r"queu(?:e|ing) for the (?:next |first )?(?:foot )?ferry)\b", re.I)
+                          r"(?:next|first|last) (?:one|ferry|boat|crossing|sailing) (?:runs|goes|leaves|sails)|"
+                          r"runs every|due across|has (?:a few |some |a handful of )?(?:locals|people|passengers|"
+                          r"folk) waiting|(?:people|passengers|folk|regulars) on the (?:foot )?ferry (?:this|today)|"
+                          r"safe crossings?|queu(?:e|ing) for the (?:next |first )?(?:foot )?ferry)\b", re.I)
 _FERRY_OFF = re.compile(r"\b(no (?:foot )?(?:ferry|ferries|crossings?|sailings?|boats?)|not (?:running|sailing|"
                         r"crossing|going)|(?:isn't|aren't|won't|wasn't|weren't) (?:running|sailing|crossing|going|"
                         r"run|sail|cross)|off (?:today|for the day|all day)|cancell?ed|suspended|tied up|laid up|"

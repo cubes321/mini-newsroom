@@ -36,3 +36,28 @@ def test_another_days_ferry_or_a_maybe_is_left():
         assert tides.ferry_off_slips([line], NINE, "fog") == [], line
     # today's own weekday is today: "the ferry has been running a full load on the Friday run" was a slip
     assert tides.ferry_off_slips(["The ferry has been running a full load on the Friday run."], NINE, "fog")
+
+
+def test_the_replays_three_are_caught():
+    """The 2026-12-11 replay, fog again: three more ways of having it sail got past."""
+    for line in ["Miles Okafor is at the Quay Steps, where the foot ferry for Saltby is getting ready to leave in the fog.",
+                 "The first ferry crossing to Saltby has a few locals waiting.",
+                 "The first ferry for Saltby was due across at seven, and the next one runs every half hour.",
+                 "It's one I've heard from a few people on the ferry this morning.",
+                 "Thanks for ringing in from Cliff Road, and safe crossings this morning."]:
+        assert tides.ferry_off_slips([line], NINE, "fog"), line
+    for line in ["Tomorrow it runs every half hour from seven.", "On Saturday the ferry runs every half hour.",
+                 "Sophie on the ferry says the people who use the slip should pay for it."]:
+        assert tides.ferry_off_slips([line], NINE, "fog") == [], line
+
+
+def test_an_item_not_given_the_ferry_is_told_there_is_none(monkeypatch):
+    from newsroom import forecast, schedule, world as world_mod, writers
+    from newsroom.models import SegmentType as T
+    w = world_mod.seed()
+    monkeypatch.setattr(forecast, "sky_at", lambda world, t: "fog")
+    _, user = writers.build_prompt(T.field_report, w, target_s=60.0, show=schedule.get("news"), at_ts=NINE.timestamp())
+    assert "NO FERRY TODAY (no crossings today (fog)): if the foot ferry" in user
+    monkeypatch.setattr(forecast, "sky_at", lambda world, t: "sunny")
+    _, user = writers.build_prompt(T.field_report, w, target_s=60.0, show=schedule.get("news"), at_ts=NINE.timestamp())
+    assert "NO FERRY TODAY" not in user

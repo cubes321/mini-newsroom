@@ -145,7 +145,9 @@ def test_the_news_check_sees_a_story_by_its_headline_and_one_that_alternates(mon
     monkeypatch.setattr(llm, "complete_json", write)
     seg = Segment(slot_id=6, type=T.bulletin, show="news", target_s=75.0)
     writers.script_segment(seg, w)                                   # frost, other, frost: no frost next
-    assert len(asked) == 2 and f"NOT [{frost}]" in asked[1]
+    assert f"NOT [{frost}]" in asked[1]
+    # "other" was on two items back too: one last ask names it (since the 2026-12-11 replay), and here it stands
+    assert len(asked) == 3 and f"STILL NOT [{other}]" in asked[2]
 
 
 def test_the_news_check_sees_one_story_split_across_threads(monkeypatch):

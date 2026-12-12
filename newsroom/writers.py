@@ -1356,6 +1356,12 @@ def build_prompt(seg_type: SegmentType, world: World, *, target_s: float,
             show.id == outabout.SHOW and seg_type is SegmentType.field_report):   # Meg's walk: the tide
         airs = datetime.fromtimestamp(at_ts or schedule.now())      # the tide and the ferry as they are when it airs
         user += "\n\n" + tides.for_prompt(airs.date(), forecast.sky_at(world, airs), now=airs)
+    elif (off := tides.ferry(date.fromtimestamp(at_ts or schedule.now()),
+                             forecast.sky_at(world, datetime.fromtimestamp(at_ts or schedule.now())))["suspended"]):
+        # A day with no crossings, for the items not given the ferry: on 2026-12-11 (fog) the anchor had it "getting
+        # ready to leave" at 09:11 and a phone-in host had heard "from a few people on the ferry this morning".
+        user += (f"\n\nNO FERRY TODAY ({off}): if the foot ferry to Saltby comes up, it is tied up all day. Nobody "
+                 "is on it, waiting for it or seeing it leave today.")
     if seg_type is SegmentType.weather:       # the figures on the map behind him (weathermap.py)
         user += "\n\n" + weathermap.for_prompt() + forecast.for_prompt(world, at_ts or schedule.now())
     if seg_type is SegmentType.sport or show.id == "sport":
@@ -2538,10 +2544,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 return old
             return new
 
-        turned = None                     # the story asked away from just below, if it was
         if again := _same_story_again(_story_of(script, world), world, show, seg.type,
                                       seg.nominal_start_ts or schedule.now(), headline):
-            turned = again
             said = f"[{again}]" if world.thread(again) else f"\"{again}\""
             pooled = (rest := world.thread(again)) and world.waiting(rest)
             if pooled:
@@ -2915,13 +2919,33 @@ def script_segment(seg: Segment, world: World) -> Segment:
             if not set_mismatch(again, world, seg.type, show.id) and not (
                     taken and same_person(getattr(again, "guest_name", None), taken)) and not back_on(again, script):
                 script = again
-        # Asked away from a story above and on one just covered still: the second ask didn't take, or an ask after it
-        # that just takes its reply (a guest's, the weather's) brought one back. Said in the log, so it can be counted;
-        # the asks that choose between two replies keep off it (back_on).
-        if turned and _same_story_again(_story_of(script, world), world, show, seg.type,
-                                        seg.nominal_start_ts or schedule.now(), getattr(script, "headline", "") or ""):
-            log.warning("%s slot %d: %r is still a story just covered; it stands",
-                        seg.type.value, seg.slot_id, getattr(script, "headline", ""))
+        # On a story just covered or resting still: the ask away above landed on another (s229 in the 2026-12-11
+        # replay, t893 told NOT, gave the resting t941), or an ask after it that takes its reply (a guest's) brought
+        # one in (s193: told to book someone else, it gave the fire station's resting second engine under t1012).
+        # One more ask naming them all, taken if it is off every one and books nobody just on; else it stands. Not
+        # part two or a booked guest: their story comes with them.
+        if not (cont or booked) and (still := _same_story_again(
+                _story_of(script, world), world, show, seg.type, seg.nominal_start_ts or schedule.now(),
+                getattr(script, "headline", "") or "")):
+            said = f"[{still}]" if world.thread(still) else f"\"{still}\""
+            others = [s for s in _resting_stories(world, show, seg.type, airs_ts)
+                      if not s.startswith((f"[{still}]", f"\"{still}\""))]
+            log.info("%s slot %d: %r is on %s, a story resting or just covered; asking once more", seg.type.value,
+                     seg.slot_id, getattr(script, "headline", ""), said)
+            again = llm.complete_json(seg.type.value, schema, system, user + (
+                f"\n\nSTILL NOT {said} (\"{getattr(script, 'headline', '')}\")"
+                + (f", NOR {' or '.join(others)}" if others else "")
+                + ", NOR any story under \"Running stories waiting for their day\": each is resting or only just "
+                "covered. Cover another open story from the briefing, on another subject, with its own thread_id (or a "
+                "new one with thread_id null)."))
+            if not _same_story_again(_story_of(again, world), world, show, seg.type,
+                                     seg.nominal_start_ts or schedule.now(), getattr(again, "headline", "") or "") and \
+                    not _rebooked(again, world, taken, show.id) and not (
+                    taken and same_person(getattr(again, "guest_name", None), taken)):
+                script = again
+            else:
+                log.warning("%s slot %d: %r is still a story just covered; it stands",
+                            seg.type.value, seg.slot_id, getattr(script, "headline", ""))
         # Someone taking back a name or fact on air, often what an ask above put in the prompt: one more ask, taken
         # only if it books the same people (the asks above chose them); else the code mends what it can.
         if slips := self_corrections(script):
@@ -3715,6 +3739,16 @@ def _apply_to_world(seg: Segment, script, world: World, *, template: bool = Fals
                 tid = same[0].id
                 log.info("%s slot %d: %r continues thread %s (shared %s)", seg.type.value, seg.slot_id,
                          script.headline[:60], tid, ", ".join(sorted(same[1])))
+            elif (seg.show == phonein.SHOW and (topic := world.thread((phonein.today(world) or {}).get("thread_id")))
+                    and same_story_words(script.headline, topic.title, least=2)):
+                # The phone-in's own story, on two words: in the 2026-12-11 replay its "Harbour Row Slip Takes On
+                # Water Again" (row, water) opened t1034 beside its topic, t893 "Harbour Row Water Creeps Up Slipway",
+                # which was resting till Saturday, and the news followed the new thread round the rest for three
+                # items until the senior editor merged it. (Two words for every resting story was too loose: fog
+                # weathers and football results tied to the pool, 32 of 750 headlines.)
+                tid = topic.id
+                log.info("%s slot %d: %r is the phone-in's own story, thread %s", seg.type.value, seg.slot_id,
+                         script.headline[:60], tid)
             elif weather_led(script.headline):
                 # The weather follows a story up but never opens one, like the auction: on 2026-11-29 every frost
                 # headline opened its own thread (t856, t859, t863, t864, t866), and each came back to the news as

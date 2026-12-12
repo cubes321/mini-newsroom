@@ -51,3 +51,57 @@ def test_the_re_ask_says_it_is_resting(monkeypatch):
     writers.script_segment(seg, w)
     assert len(asked) >= 2 and "that story is resting until" in asked[1]
     assert seg.headline == "Harbour Lights Go Up Early"
+
+
+def _write(asked, heads, tids=None):
+    def write(task, schema, system, user, **_):
+        asked.append(user)
+        i = min(len(asked), len(heads)) - 1
+        return schema.model_validate({"headline": heads[i], "lower_third": heads[i][:40],
+                                      "thread_id": (tids or [None] * len(heads))[i],
+                                      "lines": [{"speaker": "anchor", "text": f"{heads[i]}. More soon."}]})
+    return write
+
+
+def test_told_not_one_resting_story_and_given_another_it_asks_once_more(monkeypatch):
+    """The 2026-12-11 replay, s229: told NOT t893 (resting), it gave t941 (resting too), and that stood."""
+    from newsroom import llm
+    from newsroom.models import Segment
+    w, fire = _pooled()
+    tin = w.update_thread(None, "Gull's Rest Puts a Tin on the Counter for Lifeboat", "so far")
+    w.thread(tin).waits_until = w.thread(fire).waits_until
+    asked = []
+    monkeypatch.setattr(llm, "complete_json", _write(asked, [
+        "Fire Station Makes Its Case for a Second Engine", "Gull's Rest Puts a Tin on the Counter for Lifeboat",
+        "Harbour Lights Go Up Early"], [fire, tin, None]))
+    seg = Segment(slot_id=5, type=T.bulletin, show="news", target_s=30)
+    writers.script_segment(seg, w)
+    assert len(asked) == 3 and f"STILL NOT [{tin}]" in asked[2]
+    assert seg.headline == "Harbour Lights Go Up Early"
+
+
+def test_a_clean_reply_needs_no_last_ask(monkeypatch):
+    from newsroom import llm
+    from newsroom.models import Segment
+    w, fire = _pooled()
+    asked = []
+    monkeypatch.setattr(llm, "complete_json", _write(asked, ["Harbour Lights Go Up Early"]))
+    writers.script_segment(Segment(slot_id=5, type=T.bulletin, show="news", target_s=30), w)
+    assert len(asked) == 1
+
+
+def test_the_phone_in_files_its_own_story_under_its_topic():
+    """The 2026-12-11 replay: the phone-in's "Harbour Row Slip Takes On Water Again" opened t1034 beside its topic,
+    the resting t893, and the news followed the new thread until the senior editor merged it."""
+    from newsroom.models import Segment
+    w = world_mod.seed()
+    slip = w.update_thread(None, "Harbour Row Water Creeps Up Slipway", "so far")
+    w.thread(slip).waits_until = (date.fromisoformat(w.last_date) + timedelta(days=1)).isoformat()
+    w.phone_ins = [{"date": w.last_date, "thread_id": slip, "question": "Boards or wall money?", "guest": "",
+                    "guest_stance": "", "callers": []}]
+    before = len(w.threads)
+    head = "Harbour Row Slip Takes On Water Again"
+    script = writers.BulletinScript.model_validate({"headline": head, "lower_third": head, "thread_id": None,
+                                                    "lines": [{"speaker": "anchor", "text": "Water again."}]})
+    writers._apply_to_world(Segment(slot_id=9, type=T.bulletin, show="phonein", target_s=30), script, w)
+    assert len(w.threads) == before and w.thread(slip).mentions >= 1

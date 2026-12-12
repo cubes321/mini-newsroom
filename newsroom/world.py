@@ -1203,11 +1203,12 @@ def _story_words(title: str) -> set[str]:
             for w in words if w not in _STORY_STOP and len(w) > 2}
 
 
-def same_story_words(a: str, b: str) -> bool:
-    """Do two headlines tell the same story, by the rule same_story files a headline under an open thread?"""
+def same_story_words(a: str, b: str, least: int = SAME_STORY_WORDS) -> bool:
+    """Do two headlines tell the same story, by the rule same_story files a headline under an open thread? `least`
+    lowers the words needed where the story is known to be in play (the phone-in's own)."""
     wa, wb = _story_words(a), _story_words(b)
     shared = wa & wb
-    return len(shared) >= SAME_STORY_WORDS and len(shared) >= SAME_STORY_SHARE * min(len(wa), len(wb))
+    return len(shared) >= least and len(shared) >= SAME_STORY_SHARE * min(len(wa), len(wb))
 
 
 def _before(when: str, day: str) -> bool:
