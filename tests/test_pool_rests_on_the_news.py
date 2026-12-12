@@ -1,7 +1,7 @@
 """A story waiting in the pool rests on the news until its day. On 2026-12-11 t1020, the fire station's second
 engine, went to the pool until Saturday at 07:32 and still led 14 bulletins that day (3 mentions to 32)."""
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from newsroom import schedule, world as world_mod, writers
 from newsroom.models import SegmentType as T
@@ -105,3 +105,32 @@ def test_the_phone_in_files_its_own_story_under_its_topic():
                                                     "lines": [{"speaker": "anchor", "text": "Water again."}]})
     writers._apply_to_world(Segment(slot_id=9, type=T.bulletin, show="phonein", target_s=30), script, w)
     assert len(w.threads) == before and w.thread(slip).mentions >= 1
+
+
+def test_the_last_ask_is_not_taken_if_it_brings_a_slip_back(monkeypatch):
+    """The last ask's reply comes after the other checks: off the resting story but with the ferry leaving on a fog
+    day, the script before stands."""
+    from newsroom import forecast, llm
+    from newsroom.models import Segment
+    w, fire = _pooled()
+    tin = w.update_thread(None, "Gull's Rest Puts a Tin on the Counter for Lifeboat", "so far")
+    w.thread(tin).waits_until = w.thread(fire).waits_until
+    monkeypatch.setattr(forecast, "sky_at", lambda world, t: "fog")
+    asked = []
+    monkeypatch.setattr(llm, "complete_json", _write(asked, [
+        "Fire Station Makes Its Case for a Second Engine", "Gull's Rest Puts a Tin on the Counter for Lifeboat",
+        "The Ferry Is About To Leave For Saltby"], [fire, tin, None]))
+    seg = Segment(slot_id=5, type=T.bulletin, show="news", target_s=30,
+                  nominal_start_ts=datetime(2026, 12, 11, 9, 7).timestamp())
+    writers.script_segment(seg, w)
+    assert any("STILL NOT" in u for u in asked)
+    assert seg.headline != "The Ferry Is About To Leave For Saltby"
+
+
+def test_the_phone_in_takes_its_hour_from_the_board_not_the_pool():
+    from newsroom import phonein
+    w, fire = _pooled()
+    other = w.update_thread(None, "Harbour Lights Go Up Early", "so far")
+    w.thread(fire).updated, w.thread(fire).mentions = w.last_date, 99
+    assert other in {t.id for t in phonein._stories(w)}
+    assert fire not in {t.id for t in phonein._stories(w)}

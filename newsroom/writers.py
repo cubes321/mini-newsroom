@@ -1356,8 +1356,9 @@ def build_prompt(seg_type: SegmentType, world: World, *, target_s: float,
             show.id == outabout.SHOW and seg_type is SegmentType.field_report):   # Meg's walk: the tide
         airs = datetime.fromtimestamp(at_ts or schedule.now())      # the tide and the ferry as they are when it airs
         user += "\n\n" + tides.for_prompt(airs.date(), forecast.sky_at(world, airs), now=airs)
-    elif (off := tides.ferry(date.fromtimestamp(at_ts or schedule.now()),
-                             forecast.sky_at(world, datetime.fromtimestamp(at_ts or schedule.now())))["suspended"]):
+    elif getattr(show, "id", None) not in FICTION_SHOWS and (off := tides.ferry(
+            date.fromtimestamp(at_ts or schedule.now()),
+            forecast.sky_at(world, datetime.fromtimestamp(at_ts or schedule.now())))["suspended"]):
         # A day with no crossings, for the items not given the ferry: on 2026-12-11 (fog) the anchor had it "getting
         # ready to leave" at 09:11 and a phone-in host had heard "from a few people on the ferry this morning".
         user += (f"\n\nNO FERRY TODAY ({off}): if the foot ferry to Saltby comes up, it is tied up all day. Nobody "
@@ -2518,21 +2519,23 @@ def script_segment(seg: Segment, world: World) -> Segment:
             script = llm.complete_json(seg.type.value, schema, system, user)
         headline = getattr(script, "headline", "") or ""
 
+        def again_(sc) -> bool:
+            """Is `sc` on a story just covered or resting, or a subject the programme has had today?"""
+            head = getattr(sc, "headline", "") or ""
+            if _same_story_again(_story_of(sc, world), world, show, seg.type,
+                                 seg.nominal_start_ts or schedule.now(), head):
+                return True
+            if seg.part == "close":
+                return False
+            same = _same_subject(head, world, show, seg.brief)
+            return bool(_repeated(head, world, show, seg.type, seg.brief) or (same and same[0]))
+
         def back_on(new, old) -> bool:
             """Would `new` put back a story the programme has only just covered, where `old` kept off it? A later ask
             for something else (a tide time, a guest's job) must not undo the ask below: on 2026-12-03 at 06:46 the
             ferry's re-ask brought the pool petition back, told NOT it, two bulletins running on Morning Tide. Or a
             subject the programme has had today, as the first asks judge it: on 2026-12-06 at 07:53 the re-ask over
             words said aloud brought back Morning Tide's "Greymouth Academy Pupils Raise Money for New Books" of 07:20."""
-            def again_(sc) -> bool:
-                head = getattr(sc, "headline", "") or ""
-                if _same_story_again(_story_of(sc, world), world, show, seg.type,
-                                     seg.nominal_start_ts or schedule.now(), head):
-                    return True
-                if seg.part == "close":
-                    return False
-                same = _same_subject(head, world, show, seg.brief)
-                return bool(_repeated(head, world, show, seg.type, seg.brief) or (same and same[0]))
             return again_(new) and not again_(old)
 
         def _unless_back_on(new, old):
@@ -2938,10 +2941,28 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 + ", NOR any story under \"Running stories waiting for their day\": each is resting or only just "
                 "covered. Cover another open story from the briefing, on another subject, with its own thread_id (or a "
                 "new one with thread_id null)."))
-            if not _same_story_again(_story_of(again, world), world, show, seg.type,
-                                     seg.nominal_start_ts or schedule.now(), getattr(again, "headline", "") or "") and \
-                    not _rebooked(again, world, taken, show.id) and not (
-                    taken and same_person(getattr(again, "guest_name", None), taken)):
+            # A whole new script, after the checks above have run: taken only if no worse on the ones the code reads
+            # for itself, so it can't bring back a sailing ferry, a weather lead or a job the record doesn't have.
+            airs = datetime.fromtimestamp(seg.nominal_start_ts or schedule.now())
+            sky = forecast.sky_at(world, airs)
+            real = not getattr(script, "fiction", False) and show.id not in FICTION_SHOWS
+
+            def code_slips(sc) -> int:
+                said = [clock_read_out(getattr(l, "text", "")) for l in getattr(sc, "lines", [])]
+                head = getattr(sc, "headline", "") or ""
+                n = (len(tides.clock_slips(said, airs, sky) + tides.tense_slips(said, airs, sky)
+                         + tides.state_slips(said, airs)) if "TIDES AT PORT WEXLEY. It is" in user
+                     else len(tides.ferry_off_slips(said, airs, sky)) if real else 0)
+                n += len(calendar_slips(sc, airs.date())) + len(self_corrections(sc)) + bool(role_drift(sc, world))
+                n += bool(seg.type in NEWS_STORY_TYPES and (weather_led(head) or result_led(head)))
+                n += bool(seg.type is SegmentType.field_report and show.id != outabout.SHOW
+                          and not seg.work.get("scene") and _reported_already(sc, world, show))
+                n += bool(seg.type is not SegmentType.review and not seg.work.get("location")
+                          and set_mismatch(sc, world, seg.type, show.id))
+                return n
+            if not again_(again) and not _rebooked(again, world, taken, show.id) and not (
+                    taken and same_person(getattr(again, "guest_name", None), taken)) and \
+                    code_slips(again) <= code_slips(script):
                 script = again
             else:
                 log.warning("%s slot %d: %r is still a story just covered; it stands",

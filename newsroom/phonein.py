@@ -64,8 +64,11 @@ def should_commission(world: World, now: float | None = None) -> bool:
 
 
 def _stories(world: World) -> list[Thread]:
-    """The day's news: stories that moved today first, then by coverage."""
-    return sorted(world.open_threads(), key=lambda t: (t.updated != world.last_date, -t.mentions))[:STORIES]
+    """The day's news: stories that moved today first, then by coverage. Not one resting in the pool for a later day
+    (the pool if the board is bare): on 2026-12-11 the hour went to the fire station's second engine, resting till
+    Saturday, and in that morning's replay to the resting Harbour Row slip, whose new items the news then followed."""
+    threads = world.board_threads() or world.open_threads()
+    return sorted(threads, key=lambda t: (t.updated != world.last_date, -t.mentions))[:STORIES]
 
 
 def _people(world: World, stories: list[Thread]) -> list[Person]:
