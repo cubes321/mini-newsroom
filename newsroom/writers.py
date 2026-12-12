@@ -3445,17 +3445,28 @@ def _story_of(script, world: World) -> str | None:
 
 def _story_to_rest(script, world: World) -> str | None:
     """_story_of for the rest checks: or else the pooled story it is a copy of, where it would open a thread, revive
-    a faded one or file under one opened today, the ways a resting story came back in the 2026-12-11 short replay
+    a faded one or file under a fresh one, the ways a resting story came back in the 2026-12-11 short replay
     (World.resting_copy). By its headline or that thread's title: t969's revived "Fire Station Campaign Gathers
-    Signatures" told the resting second engine, whatever the headline filed under it."""
+    Signatures" told the resting second engine, whatever the headline filed under it. Fresh: opened today or
+    yesterday (a copy outlives the night), or back from faded within COPY_REVIVED_S, since a revived thread looks
+    established (t969 was 20 days old) and its next items (s55, s72) would walk past."""
     tid = _story_of(script, world)
     t = world.thread(tid)
-    if t and (world.waiting(t) or (t.phase != "faded" and t.opened != world.last_date)):
+    if t and (world.waiting(t) or (t.phase != "faded" and not _fresh(t, world))):
         return tid
     for text in (getattr(script, "headline", "") or "", t.title if t else ""):
         if text and (copy := world.resting_copy(text)) and copy.id != tid:
             return copy.id
     return tid
+
+
+COPY_REVIVED_S = 3 * 86400
+
+
+def _fresh(t, world: World) -> bool:
+    """Opened today or yesterday, or brought back from faded lately (faded_ts stays set when it revives)."""
+    yesterday = (date.fromisoformat(world.last_date) - timedelta(days=1)).isoformat()
+    return t.opened >= yesterday or bool(t.faded_ts and 0 <= schedule.now() - t.faded_ts < COPY_REVIVED_S)
 
 
 def _same_story_again(thread_id: str | None, world: World, show: schedule.Show, seg_type: SegmentType,

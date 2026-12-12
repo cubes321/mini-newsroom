@@ -57,6 +57,30 @@ def test_a_faded_thread_on_the_resting_story_tells_it_by_its_title():
                                      time.time(), item.headline) == engine
 
 
+def test_once_revived_its_next_items_are_still_told_from_the_resting_story():
+    """s42 stood and revived t969; s55 and s72 then filed under a live 20-day-old thread."""
+    w = world_mod.seed()
+    engine = w.update_thread(None, "Fire Station Makes Its Case for a Second Engine",
+                             "Coffee meeting with the Harrow Street traders set for Friday")
+    w.thread(engine).next_development = "On Saturday the second-engine signature sheet goes up on the counter"
+    w.thread(engine).waits_until = (date.fromisoformat(w.last_date) + timedelta(days=1)).isoformat()
+    old = w.update_thread(None, "Fire Station Campaign Gathers Signatures", "so far")
+    w.thread(old).opened = (date.fromisoformat(w.last_date) - timedelta(days=20)).isoformat()
+    w.thread(old).phase, w.thread(old).faded_ts = "faded", time.time() - 86400
+    w.update_thread(old, "Fire Station Campaign Gathers First Signatures", "so far")      # s42 stands
+    assert w.thread(old).phase == "developing"
+    assert writers._story_to_rest(_Item("Fire Station Campaign Heads for Town Hall", old), w) == engine
+    w.thread(old).faded_ts = time.time() - 10 * 86400                                    # revived long ago
+    assert writers._story_to_rest(_Item("Fire Station Campaign Heads for Town Hall", old), w) == old
+
+
+def test_a_copy_opened_yesterday_is_still_a_copy():
+    w, plaque = _plaque()
+    copy = w.update_thread(None, "Academy Waits on Cannery Plaque Wording", "so far")
+    w.thread(copy).opened = (date.fromisoformat(w.last_date) - timedelta(days=1)).isoformat()
+    assert writers._story_to_rest(_Item("Cannery Plaque Wording Still Unsettled", copy), w) == plaque
+
+
 def test_the_writer_is_asked_off_the_copy(monkeypatch):
     from newsroom import llm
     from newsroom.models import Segment
