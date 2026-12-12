@@ -93,6 +93,7 @@ PHASES = ("emerging", "developing", "peak", "resolving", "closed", "faded")
 # 2026-10-27: 38 joined, near enough all the same story (twelve threads were the fire engine).
 SAME_STORY_WORDS = 3
 SAME_STORY_SHARE = 0.6
+RESTING_COPY_WORDS, RESTING_COPY_TITLE, RESTING_COPY_SHARE = 3, 2, 0.6     # World.resting_copy
 SAME_STORY_SHARE_FADED = 0.75   # fire, station, engine of four came back; boat, crew, wait of five didn't
 _STORY_STOP = frozenset("""a an the and or but of to in on at by for with from as is are was were be been it its his
 her their this that these those after before over under up down out into off again still now new old more than
@@ -670,6 +671,29 @@ class World:
                 if best is None or rank > best[2]:
                     best = (t, shared, rank)
         return best[:2] if best else None
+
+    @_locked
+    def resting_copy(self, headline: str) -> Thread | None:
+        """The pooled thread a headline is a copy of, by a looser rule than same_story: two words of its title and
+        three of its title, status and next step together, most of the headline's own words. In the 2026-12-11 short
+        replay resting stories came back under new threads the pool rule couldn't see ("Academy Waits on Cannery
+        Plaque Wording" opened t1026 beside the resting t942, "Three Words on the Cannery Loft Plaque"), or by
+        reviving a faded one (t969, the fire station's signatures, beside the resting t1020); only the senior
+        editor's merge, hours on, joined them. Against the news of 28 Nov to 11 Dec it tied 12 of 545 headlines, most
+        of them copies too (the town hall clock, the harbour lights, the wall survey). For steering a writer off a
+        story, not for filing: a wrong tie costs one ask."""
+        new = _story_words(headline)
+        if len(new) < RESTING_COPY_WORDS:
+            return None
+        best = None
+        for t in self.waiting_threads():
+            title = _story_words(t.title)
+            told = new & (title | _story_words(t.status) | _story_words(t.next_development))
+            if (len(new & title) >= RESTING_COPY_TITLE and len(told) >= RESTING_COPY_WORDS
+                    and len(told) >= RESTING_COPY_SHARE * len(new)):
+                if best is None or len(told) > best[1]:
+                    best = (t, len(told))
+        return best[0] if best else None
 
     @_locked
     def person(self, person_id: str | None) -> Person | None:

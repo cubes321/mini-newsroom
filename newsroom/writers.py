@@ -2522,7 +2522,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
         def again_(sc) -> bool:
             """Is `sc` on a story just covered or resting, or a subject the programme has had today?"""
             head = getattr(sc, "headline", "") or ""
-            if _same_story_again(_story_of(sc, world), world, show, seg.type,
+            if _same_story_again(_story_to_rest(sc, world), world, show, seg.type,
                                  seg.nominal_start_ts or schedule.now(), head):
                 return True
             if seg.part == "close":
@@ -2547,7 +2547,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 return old
             return new
 
-        if again := _same_story_again(_story_of(script, world), world, show, seg.type,
+        if again := _same_story_again(_story_to_rest(script, world), world, show, seg.type,
                                       seg.nominal_start_ts or schedule.now(), headline):
             said = f"[{again}]" if world.thread(again) else f"\"{again}\""
             pooled = (rest := world.thread(again)) and world.waiting(rest)
@@ -2928,7 +2928,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
         # One more ask naming them all, taken if it is off every one and books nobody just on; else it stands. Not
         # part two or a booked guest: their story comes with them.
         if not (cont or booked) and (still := _same_story_again(
-                _story_of(script, world), world, show, seg.type, seg.nominal_start_ts or schedule.now(),
+                _story_to_rest(script, world), world, show, seg.type, seg.nominal_start_ts or schedule.now(),
                 getattr(script, "headline", "") or "")):
             said = f"[{still}]" if world.thread(still) else f"\"{still}\""
             others = [s for s in _resting_stories(world, show, seg.type, airs_ts)
@@ -3441,6 +3441,21 @@ def _story_of(script, world: World) -> str | None:
         return tid
     same = world.same_story(getattr(script, "headline", "") or "")
     return same[0].id if same else None
+
+
+def _story_to_rest(script, world: World) -> str | None:
+    """_story_of for the rest checks: or else the pooled story it is a copy of, where it would open a thread, revive
+    a faded one or file under one opened today, the ways a resting story came back in the 2026-12-11 short replay
+    (World.resting_copy). By its headline or that thread's title: t969's revived "Fire Station Campaign Gathers
+    Signatures" told the resting second engine, whatever the headline filed under it."""
+    tid = _story_of(script, world)
+    t = world.thread(tid)
+    if t and (world.waiting(t) or (t.phase != "faded" and t.opened != world.last_date)):
+        return tid
+    for text in (getattr(script, "headline", "") or "", t.title if t else ""):
+        if text and (copy := world.resting_copy(text)) and copy.id != tid:
+            return copy.id
+    return tid
 
 
 def _same_story_again(thread_id: str | None, world: World, show: schedule.Show, seg_type: SegmentType,
