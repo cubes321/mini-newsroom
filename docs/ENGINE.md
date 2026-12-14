@@ -167,8 +167,8 @@ hour aired the test card), put The Kettle's On at 19:00. The second filled the r
 | 20:20 | **The soap**, 20 minutes: titles, nine planned scenes asked at 100 s, which Haiku writes at 60-77 (six of 170 s until 2026-11-19, which aired at about 65 s; twelve rehearsed shorter still), all of them aired before the close (`Show.whole_order`), side scenes and a break for the spare minutes, the cliffhanger last | the scene engine |
 | 20:40 | **Factual**: *Tideline*, coastal wildlife with Rowan Polglase (built 2026-11-14, `entertainment/wildlife.py`), alternating with a town celebrity's travelogue (docs/FACTUAL.md) | The Kettle's On's booking, the soap's episode shape |
 | 21:00 | **The TV movie**, an hour and a half (an hour until 2026-11-23; built 2026-11-23, first aired 2026-11-24: "The TV movie" below), with *The Late News* after a short film | the scene engine |
-| 22:30 | **Comedy**, a different kind each night (not built: the closedown is at 22:30 until it is) | the monologue, the panel, the scene engine |
-| 23:00 | **Late-night drama**: an anthology first (not built) | the scene engine |
+| 22:30 | **Comedy**, a different kind each night. The first, *Open Mic at the Harbour Lights* (built 2026-12-14, `entertainment/openmic.py`: "Open Mic" below), every night for now | the monologue, the panel, the scene engine |
+| 23:00 | **Late-night drama**: an anthology first (not built: the closedown is at 23:00 until it is) | the scene engine |
 | 23:30 | the closedown (midnight once there is something good for the last half hour) | |
 
 - **The Kettle's On first**: the cheap one. It reuses Channel 7's interview and phone-in items through the
@@ -323,6 +323,42 @@ actors, the credits name the characters.
   - a genre each film in turn (a mystery, a romance, a thriller, a comedy), and a Port Wexley Christmas film for the
     launch;
   - the closedown moves to 22:30 while the movie is the last programme.
+
+## Open Mic, the stand-up (2026-12-14)
+
+Channel 8's 22:30 half hour, the comedy's first kind (chosen by the user 2026-12-14 from docs/CHANNEL8_PROPOSALS.md,
+the rest parked in TODO.md). `entertainment/openmic.py`; tests in tests/test_openmic.py.
+
+- **The night:** Des Kneebone (`hw_host`, High Water's host) comperes in the back room of the Harbour Lights, the darts
+  pub at the top of Harbour Row. He opens; acts 1 to 3 are locals having a go (two filled only 17 minutes in the
+  rehearsal); Des does a spot of his own; act 4 is a visiting headliner; then trails and Des's goodnight. The closedown is at 23:00.
+- **The booking:** the locals are drawn in code, as High Water's climbers are. They are grown-up residents with a
+  job, nobody `creative.busy`, nobody on Channel 8 in the last fortnight (High Water's `_lately_on_channel8`, which
+  now counts the comics too) and nobody on the mic in the last 60 days. A small town also draws its worthies, never
+  its officials. One call on the soap's route (Sonnet) books each act's manner, seven to nine bits (set-up,
+  punchline and tag), a closer that calls back, the headliner's name and home town, and Des's one-liners. The headliner is
+  nobody in the town: a name the town already has sends the booking to the stand-in. They speak in a guest voice of
+  their gender, pinned for the run (`world.PINNED_VOICES`).
+- **Fiction** (`writers.FICTION_SHOWS`): a set is a performance, so nothing said becomes a memory, a quotable line or
+  the news. `check` asks once more if an act's item isn't that act's set or names anyone from the town.
+- **The laughs** come from the booking (`openmic.heard`): a laugh after the line that says a booked punchline, a
+  bigger one after its tag, applause as an act comes on and after their closer. In the rehearsals Haiku left its own
+  marks off two sets in three, asked or not. Where the writer does end a line with `[laugh]`, `[big laugh]` or
+  `[applause]` (Open Mic's rules amend `writers._COMMON_RULES`' "no brackets", which had stopped every mark), the
+  stronger counts.
+  - `workers.PRE_VOICE_HOOKS` (new) lifts the marks off before the voicing and notes where the room reacts. A line
+    that was only a mark gives its reaction to the line before. It first gives back to the act any line of Des's in
+    the middle of their set: `writers.wrong_mouths` hands Des a line that names the act ("They said, Gwendolyn,
+    it's beautiful").
+  - `workers.VOICED_HOOKS` (new) puts each reaction in after its line, as a line of its own with the speaker's mouth
+    shut, as The Last Ferry's band does.
+  - The recordings are `assets/laughs/<laugh|big|applause>_<n>.wav`, to be made with the Stable Audio 3 app in
+    Pinokio (`uv run python -m entertainment.openmic laughs`, GPU): the user's suggestion on 2026-12-14, for this show,
+    where Stable Audio had been kept off air for its licence (12-06). With none there the show airs dry, logged once.
+- **A set is short** (under 16 lines of the act's): asked once more, then it stands, as a second failure would give
+  the slot to the shorter template. A word at the bar with the headliner is booked as a backup for time to spare.
+- **No film, no comedy:** `openmic.rotation` puts the closedown at 22:30 on a night `movie_night` has no film, since
+  its 21:00 is the closedown then.
 
 ## The soap engine, built (2026-11-13)
 

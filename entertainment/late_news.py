@@ -3,7 +3,7 @@
 A film too short for 21:00 to 22:30 (The Last Lot, 57 minutes with its cards) leaves twenty minutes that adverts
 can't fill. After its credits, the film's show hands over to this one (Show.then, producer.THEN_MIN_S) until 22:30:
 Dana Ferris at Channel 7's news desk, with Gordon's weather, a reporter's piece and a studio guest, as the rolling
-news, then a last round-up and goodnight before the closedown. It is the town's own news, filed as Channel 7's is
+news, then a last round-up and goodnight before Open Mic (the closedown until 2026-12-14). It is the town's own news, filed as Channel 7's is
 (not fiction, unlike the film): the desk's stories, read for Channel 8's viewers.
 
 The ident is the continuity announcer over Channel 7's news tune, borrowed with the rest.
@@ -41,7 +41,8 @@ PLACE = {
         "open": ("PLACE IN THE SHOW: this OPENS The Late News on Channel 8, straight after tonight's film: a brief good "
                  "evening to the viewers staying with us after the film, then the top story."),
         "close": ("PLACE IN THE SHOW: this CLOSES The Late News on Channel 8: the night's main story in a sentence or "
-                  "two, then Dana says goodnight from all at WTV. Nothing follows but the end of Channel 8's evening."),
+                  "two, then Dana says goodnight from The Late News and hands back to Channel 8 for what follows (said below: "
+                  "Open Mic since 2026-12-14, the closedown before)."),
     },
 }
 

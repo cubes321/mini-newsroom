@@ -76,6 +76,9 @@ Harriet's aprons.
   filming *Salt Row*), could join for a run of episodes, which would make a story for Channel 7. She is American,
   which would suit an incomer storyline.
 - **Seasonal episodes**: the soap borrows the town's calendar (Bonfire Night, Christmas Eve), as real soaps do.
+  Built 2026-12-14 (`soap.SEASONS`, `soap.season`): the episode planner hears of the country's occasions near
+  tonight (Valentine's Day, Mothering Sunday, Easter, Halloween, Bonfire Night, Christmas from 14 December, New
+  Year's Eve) and lets the street feel them, never the town's own events (its carols, parades or lights).
 
 ## How it airs (entertainment/soap.py, built 2026-11-13)
 

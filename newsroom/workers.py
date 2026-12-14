@@ -135,6 +135,12 @@ IDLE_JOBS: list[tuple] = []
 # A show whose items are made ahead (entertainment/movie_night.py: a film voiced before it airs): hook(seg, world)
 # fills the planned segment and returns it, ready, or returns None for the station to make that one as usual.
 READY_HOOKS: dict = {}
+# A show's own touches round the voicing, by show id (entertainment/openmic.py, 2026-12-14): hook(seg, world).
+# PRE_VOICE_HOOKS run on the finished script's lines before they are voiced (the comedy's [laugh] marks come
+# off, noted in seg.work); VOICED_HOOKS after, before the cache (the laughs go in as lines of their own, as The
+# Last Ferry's band does), so a cached segment comes back with them.
+PRE_VOICE_HOOKS: dict = {}
+VOICED_HOOKS: dict = {}
 # The editors' meeting goes ahead of those bookings while the next programme is further off than this: its five
 # calls take a few minutes, and the bookings then hear what it agreed (_idle_work).
 MEETING_LEAD_S = 30 * 60
@@ -382,6 +388,8 @@ def generate(seg: Segment, world: World, buffer: Buffer | None = None) -> Segmen
     world_mod.save(world)
     pictures.offer(seg, world)                    # shadow mode: queued, never waited on (pictures.py)
 
+    if seg.show in PRE_VOICE_HOOKS:
+        PRE_VOICE_HOOKS[seg.show](seg, world)
     voice_segment(seg, world, h)
     if buffer:
         buffer.mark(seg, SegmentState.voiced)
@@ -389,6 +397,8 @@ def generate(seg: Segment, world: World, buffer: Buffer | None = None) -> Segmen
         from .assets import band_line
 
         seg.lines.insert(0, band_line("button" if seg.part == "cont" else "walkon"))
+    if seg.show in VOICED_HOOKS:
+        VOICED_HOOKS[seg.show](seg, world)
 
     seg.state = SegmentState.ready
     _save_cached(seg, h)

@@ -1,5 +1,85 @@
 # Handover
 
+## Open Mic and seasonal Marina Row (2026-12-14): the 22:30 stand-up built and rehearsed dry, not yet aired
+
+The user read the assessment of docs/CHANNEL8_PROPOSALS.md (the proposals are theirs; untracked) and chose two:
+the stand-up at 22:30 and seasonal soap episodes. The other twelve are parked, each with its verdict, in TODO.md's
+Channel 8 section, "to look at again once we've had a few more nights".
+
+**Before its first night (the user):**
+1. **The laughs.** Start the Stable Audio 3 app in Pinokio once the GPU is free, then run
+   `uv run python -m entertainment.openmic laughs`. It makes four takes each of a laugh, a big laugh and applause,
+   in `assets/laughs/`. Listen to them, and delete any you don't like; the command makes only what's missing.
+   **Confirm this first:** Stable Audio was kept off air for its licence on 12-06, and on 12-14 the user suggested it
+   ("stable audio 3 might manage it in pinokio") without settling the licence question. With no files the show airs
+   dry and says so in the log once.
+2. **By ear and by eye:** the ident's music (Channel 8's Wits music stands in), and the set (`set_openmic`,
+   a placeholder painted from two colours) on a contact sheet.
+3. `data/night_channel8.ps1` now runs 330 minutes (to about 23:20), for the 23:00 closedown. It is untracked.
+
+**Built** (`entertainment/openmic.py`, docs/ENGINE.md "Open Mic"; tests/test_openmic.py, 23):
+- **The night:** Des Kneebone comperes in the Harbour Lights' back room. Three locals and a visiting headliner,
+  Des's spot, trails, and the closedown at 23:00.
+  - **The locals** are drawn in code: not busy on Channel 7, not on Channel 8 lately, not on the mic for 60 days.
+  - **The booking** is one Sonnet call: each act's manner, seven to nine bits (set-up, punchline, tag), a closer,
+    the headliner's name and home, and Des's gags.
+  - **Fiction** (`writers.FICTION_SHOWS`): no set becomes a memory or the news. An act names nobody from the town.
+  - **No film, no comedy:** on a night with no film, the 22:30 is the closedown (`openmic.rotation`).
+  - **Through the producer:** every act airs, in order, even after a film that ran over (`Show.whole_order`); a word
+    at the bar with the headliner is the backup past `loop_from`. With `loop_from` at the order's end the producer
+    divided by zero as it looked one item ahead, which the film tests found first.
+- **Engine:**
+  - `workers.PRE_VOICE_HOOKS` and `workers.VOICED_HOOKS`.
+  - `World.openmics`.
+  - High Water's `_lately_on_channel8` counts the comics.
+  - **The Late News** no longer ends the evening: its close's own brief said "Nothing follows but the end of Channel
+    8's evening" while the generic close said "Open Mic follows at 22:30". It now hands back to Channel 8.
+  - Three tests changed on purpose: the film's slot now hands over to Open Mic (`test_movie_night.py`: 22:35,
+    The Late News's close, and that test's name), and the editor has one more programme (`test_creative.py`).
+- **Seasonal Marina Row** (`soap.SEASONS`, `soap.season`): the episode planner hears of the country's occasions
+  near tonight (Christmas from 14 December), never the town's own events. The scene writers hear of it too: their
+  TOWN CALENDAR says nothing is on in town and to make up no festival. 3 tests.
+  - **Rehearsed once** on a copy of the town: "Tamsin Has the Flu" answers the last cliffhanger and keeps the arc, and
+    Christmas colours it from the street's own homes (a hamper to soften Queenie, the Mermaid's raffle prize "a frozen
+    turkey, since before he was born", Queenie's card list). No town event came in.
+  - Its first attempt hit Sonnet's 32,000 tokens and failed validation, and the second came good. **The before arm
+    did the same** (the same copy of the town with no season line: 5,060 in / 32,000 out, then "A Place Laid, Nobody
+    Coming"). So it is not the season: **open, found on the way:** tonight's Marina Row plan runs out once before
+    it succeeds, a second Sonnet call (about three minutes) a night. The 12-04 and 12-07 nights didn't hit it.
+- **Mutations:** 30 of 30 killed on Open Mic and the Late News, and 5 on the seasons, with the no-op controls
+  surviving. The suite passes: 1,686.
+
+**Rehearsed dry, five times** (an in-memory copy of the real town; the real booking and writer; no voices, no
+sound, nothing written to data/). The Channel 7 station was on air (12 hours from 18:43, `--obs`), so there was no
+voiced scratch run: it would have played into the cable OBS was recording and taken the live station's CPU. What
+the rehearsals changed:
+- **The writer marked no laugh at all.** `writers._COMMON_RULES` tells every writer "no brackets", the same shape
+  as the earlier per-turn prompt conflicts. Open Mic's rules now amend that clause, and a test pins it.
+- **The writer still left the marks off two sets in three, asked again or not.** So the laughs come from the booking
+  (`openmic.heard`): a laugh after the line that says a booked punchline, a bigger one after its tag, and applause
+  as an act comes on and after their closer. The model's own marks still count.
+  - On the last rehearsal: 0 marks in either set, and 16 reactions placed in each, every one on a punchline, a tag,
+    an act coming on or a closer (read line by line in rehearsals 4 and 5). About 16 canned reactions a set from four
+    takes of each kind: judge the density by ear on the first night.
+- **`writers.wrong_mouths` gave Des a line of the act's.** "They said, Gwendolyn, it's beautiful" names her, so it
+  looked like someone talking to her. The pre-voice hook gives back to the act any Des line between their first and
+  last.
+- **Too short.** Five bits, said a line each, ran about 100 s. Bits gained tags, and the acts went from two locals to
+  three: about 227 s a local and 195 s for the headliner, which the voices' 2.29 words a second puts at about 23
+  minutes, plus breaks and trails.
+- **The material is good:**
+  - Ruth Caddick budgeting six laughs "and a small contingency for pity".
+  - The headliner's sea, "a very big puddle with management".
+  - A knitted lighthouse that "looked like a very thin barber… I think she's grown it out".
+- **Each booking took 52 to 103 s on Sonnet.** Booking opens at 19:00.
+
+**Taken by default** (the questions went unanswered; each is easy to change): Des comperes, so he is on at 18:00
+and 22:30; three locals (`LOCALS`), where two were offered; the set is a placeholder; the show is fiction, so the
+town never hears of a set.
+
+**Open:** not aired; a voiced scratch run (after the Channel 7 station ends); the laughs not made, pending the
+licence; the set's art and the ident's music; what the producer does with the real lengths on air.
+
 ## The 12-06 night reviewed (2026-12-07): cut short at 23:10, and the result stacked by the sport
 
 Channel 7 on the real town, Sunday from 19:01 (`station-2026-12-06-1901.log`, `--obs`, no pictures: ComfyUI is parked,

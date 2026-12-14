@@ -159,6 +159,9 @@ def _lately_on_channel8(world: World) -> set[str]:
     for q in getattr(world, "quizzes", []):
         if q.get("date", "") >= since:
             names |= {m for t in q["teams"] for m in t["members"]}
+    for k in getattr(world, "openmics", []):             # Open Mic's locals (openmic.py)
+        if k.get("date", "") >= since:
+            names |= {a["name"] for a in k["acts"] if a.get("local")}
     return names
 
 

@@ -27,7 +27,7 @@ import random
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from pydantic import BaseModel, Field
@@ -66,6 +66,56 @@ SPARES_PER_BREAK = 3
 # box), aired after the plan's seven on 2026-12-04. A quiet moment now stands in only for a side scene the order was
 # planned for before the episode was booked.
 QUIET_NEEDED = SPARES - SPARES_MIN
+
+
+# The seasons a soap keeps, as real soaps do (docs/MARINA_ROW.md, "Seasonal episodes"; chosen by the user
+# 2026-12-14): the country's occasions, never the town's own (newsroom/calendar.py's carols on the quay or Harbour of
+# Lights are the town's news, and the street is fiction). (name, its day in a year, days of build-up before it,
+# days after it still counted, what a street does with it.) Channel 8 airs one night in two or three, so a build-up
+# is long enough to catch a night: Christmas's starts in mid-December.
+@dataclass(frozen=True)
+class Season:
+    name: str
+    day: object                    # (year) -> date
+    before: int
+    after: int
+    what: str
+
+
+def _easter(y: int) -> date:
+    from newsroom.calendar import easter
+    return easter(y)
+
+
+SEASONS: tuple[Season, ...] = (
+    Season("Valentine's Day", lambda y: date(y, 2, 14), 3, 0, "cards, flowers, a table for two, who sends what to whom"),
+    Season("Mothering Sunday", lambda y: _easter(y) - timedelta(days=21), 3, 0,
+           "cards and flowers, a Sunday lunch out, who rings their mother and who doesn't"),
+    Season("Easter", _easter, 2, 1, "the long weekend, eggs for the children, a roast, the first busy days of the year"),
+    Season("Halloween", lambda y: date(y, 10, 31), 3, 0, "pumpkins in windows, children in costumes at the doors"),
+    Season("Bonfire Night", lambda y: date(y, 11, 5), 3, 0,
+           "sparklers, a bonfire, who goes to watch the fireworks with whom"),
+    Season("Christmas", lambda y: date(y, 12, 25), 11, 1,
+           "decorations going up, cards, presents bought or forgotten, who spends the day with whom, the dinner"),
+    Season("New Year's Eve", lambda y: date(y, 12, 31), 4, 1,
+           "a party or a quiet night in, who is kissed at midnight, resolutions"),
+)
+
+
+def season(day: date) -> str:
+    """The episode planner's line for a season on its way or just past, or "" when none is near."""
+    for s in SEASONS:
+        for y in (day.year - 1, day.year, day.year + 1):
+            when = s.day(y)
+            gap = (when - day).days
+            if -s.after <= gap <= s.before:
+                at = ("today" if gap == 0 else "tomorrow" if gap == 1 else f"in {gap} days" if gap > 0
+                      else "yesterday" if gap == -1 else f"{-gap} days ago")
+                return (f"\n\nTHE SEASON: {s.name} is {at} ({when:%A} {when.day} {when:%B}). Let the street feel it, "
+                        f"as soaps do: {s.what}. It colours tonight's scenes, a side scene or two may be about it, "
+                        "and the arc's beats for tonight still happen. The street keeps it on its own sets: never "
+                        "the town's own events (its carols, parades, lights or bonfire).")
+    return ""
 
 
 @dataclass(frozen=True)
@@ -297,7 +347,8 @@ def commission(world: World, series: Series) -> dict:
             + f"TONIGHT, in the arc (episode {step + 1} of {ARC_EPISODES}):\n{beats}"
             + (f"\nThe arc's turning point: {arc['turning_point']}" if arc.get("turning_point") else "")
             + creative.for_planner(world, series.id)
-            + f"\n\nTonight is {date.fromisoformat(world.last_date):%A %d %B}.")
+            + f"\n\nTonight is {date.fromisoformat(world.last_date):%A %d %B}."
+            + season(date.fromisoformat(world.last_date)))
     system = _EPISODE.format(title=series.title, bible=series.bible, scenes=SCENES, spares=SPARES)
     try:
         ep = llm.complete_json(TASK, Episode, system, user, max_tokens=PLAN_TOKENS, timeout_s=PLAN_TIMEOUT_S)
@@ -419,7 +470,19 @@ def for_prompt(world: World, series: Series) -> str:
     return (f"THE SERIES: {series.bible}\n\nTHE CHARACTERS:\n{_people(series)}\n\n{_previously(world, series)}\n\n"
             f"TONIGHT'S EPISODE, \"{ep['title']}\" (episode {ep['number']}):\n{plan}\nIt ends on the cliffhanger: "
             f"{ep['cliffhanger']}"
-            + (f"\n\nSCENES ALREADY WRITTEN TONIGHT (keep to what they say; don't repeat them):\n{done}" if done else ""))
+            + (f"\n\nSCENES ALREADY WRITTEN TONIGHT (keep to what they say; don't repeat them):\n{done}" if done else "")
+            + _season_for_writers(date.fromisoformat(ep["date"])))
+
+
+def _season_for_writers(day: date) -> str:
+    """The season the plan was told of, for the scene writers too: their TOWN CALENDAR says nothing is on in town and
+    to make up no festival, which a Christmas plan's tinsel would seem to break. "" when no season is near."""
+    line = season(day)
+    if not line:
+        return ""
+    name = line.split("THE SEASON: ", 1)[1].split(" is ", 1)[0]
+    return (f"\n\nTHE SEASON: {name}, as the plan has it: the country's, not one of the town's events, so the street "
+            f"may feel it in what is said (the TOWN CALENDAR's rule is about the town's own events).")
 
 
 def after(seg, world: World, series: Series) -> None:

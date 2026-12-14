@@ -63,11 +63,12 @@ coming.
 | 20:20 | *Marina Row* | the soap, 20 minutes |
 | 20:40 | *Tideline* or *The Coast Road* | 20 minutes: coastal wildlife, or Lorna Quayle's travelogue |
 | 21:00 | The TV movie | an hour and a half: a film from the bank, with three ad breaks; after a short film, *The Late News* (Dana, borrowed from Channel 7) until 22:30 |
-| 22:30 | Closedown | "back tomorrow at six, with High Water" |
+| 22:30 | *Open Mic at the Harbour Lights* | the stand-up, half an hour: Des comperes three locals and a visiting headliner |
+| 23:00 | Closedown | "back tomorrow at six, with High Water" |
 
 The 20:40 slot rotates (`schedule.ROTATIONS`, `travelogue.rotation`): whichever of the two aired less recently
 goes on, and once a leg of *The Coast Road* is booked for the night it keeps the slot. So does the 21:00
-(`movie_night.rotation`): the film fit to air that aired longest ago; with none, the closedown is at 21:00. Channel 8
+(`movie_night.rotation`): the film fit to air that aired longest ago; with none, the closedown is at 21:00 (and Open Mic gives way to it too). Channel 8
 has no special days. Its shows are described in `docs/ENGINE.md` ("Channel 8's evening") and their own docs.
 
 ## The shows

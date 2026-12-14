@@ -244,8 +244,30 @@ bottom with the date.
     In order: the game engine and its tests; the booking, items and checks, rehearsed offline; the gauge, Des's look,
     the set, his voice and the ident (each approved); the town talk and a scratch Channel 8 run.
   - **Comedy**, 22:30 to 23:00 (from 22:00 until the movie's hour became an hour and a half, 2026-11-23): a stand-up night, then a comedy panel game; a sketch show with recurring sketches
-    next; the sitcom after the soap and the TV movie.
+    next; the sitcom after the soap and the TV movie. **The stand-up built 2026-12-14**: *Open Mic at the Harbour
+    Lights* (`entertainment/openmic.py`, docs/ENGINE.md "Open Mic"), Des comperes three locals and a visiting
+    headliner; the closedown at 23:00. Open: the laughs (`python -m entertainment.openmic laughs` once the GPU is
+    free and the Stable Audio app is running, then by ear); the set's art and the ident's music; its first real night.
   - **Late-night drama**, 23:00 to 23:30: an anthology of self-contained tales first; series later.
+  - **The 2026-12-14 proposals, parked** (docs/CHANNEL8_PROPOSALS.md): the user chose the stand-up night at 22:30
+    and seasonal Marina Row episodes, and to look at the rest again **after a few more Channel 8 nights**, once the
+    five shows now on (fair or weak on 12-04 and 12-07) have settled. With the assessment's verdict:
+    - *Harbour Trades*, a third 20:40 strand (Harbour Row's crafts, filmed by day): the best fit; after Tideline's
+      12-05 fixes have been seen on air, since it would share Tideline's engine. Needs a narrator (look, voice).
+    - *Sea Fret*, the 23:00 anthology: the agreed late drama, after the stand-up; brings in off-screen voices.
+    - *The Night Tide*, a 23:30 close (tides, the coastal forecast, a thought for the night): only once 22:30 and
+      23:00 are filled; perhaps a short strip before the goodnight rather than half an hour.
+    - *Tall Tales*, true or bluff, rotating with Wits at 20:00: airs made-up claims about real residents, and halves
+      Wits while it's being fixed. Perhaps the comedy's panel game later, with bluffs about the town's past only.
+    - *Stage Fright*, the sitcom: last in the agreed comedy order.
+    - *WTV Lifeboat Telethon*: needs Channel 8 special days (`schedule.special_day` returns none for any grid but
+      Channel 7's) and the whole cast; for a date the user picks.
+    - Assessed as poor fits: *The Wexley Ledger* (Hugh Tremayne is Channel 7's history presenter; the lore bank is
+      40 facts, already shared by Wits and High Water), *Lantern Light* (Hugh's Christmas Tales on Channel 7, and the
+      anthology's ground), *The Night Light* (a third phone-in; night callers inventing events), *Attic & Anchor* and
+      *Salt & Soil* (the Kettle's "what's it worth", garden and mending experts), *Bell & Buoy* / *Letter & Line* (a
+      third game; the 17:00 hour isn't up against Channel 7, as one channel airs a night). Also the seasonal Wits
+      specials (Channel 8 has no special days).
   - **Off-screen voices** for the drama, the TV movie and the comedy (the user, 2026-11-24; look at it when the drama
     and comedy are built): a character who speaks without being on the set, such as a voice from the next room,
     someone at the door, or a tannoy. Phone calls can borrow the phone-in's parts: the telephone band (`tts.telephone`)

@@ -285,6 +285,7 @@ class World:
     kettles: list[dict] = field(default_factory=list)     # The Kettle's On (entertainment/kettle.py): {date, dish, sofa, expert, ...}
     slipways: list[dict] = field(default_factory=list)    # The Slipway (entertainment/slipway.py): {date, feature, howto, pupil, ...}
     highwaters: list[dict] = field(default_factory=list)  # High Water (entertainment/highwater_show.py): {date, climbers, game, prizes, ...}
+    openmics: list[dict] = field(default_factory=list)    # Open Mic (entertainment/openmic.py): {date, acts, des, ...}
     # Channel 8's dramas (entertainment/soap.py), by series id: {arc, episodes}. Fiction: no reader of the town's
     # news looks here; talk.py takes a cliffhanger from an episode once it has aired.
     soaps: dict[str, dict] = field(default_factory=dict)

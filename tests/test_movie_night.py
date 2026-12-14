@@ -99,7 +99,8 @@ def test_the_nights_film_is_picked_once_kept_in_the_world_and_another_airs_the_n
     make_film("High Tide", 118.0)
     first = schedule.show_at(_ts(21, 5)).id
     assert first in ("movie-low-water", "movie-high-tide")
-    assert schedule.show_at(_ts(22, 0)).id == first and schedule.show_at(_ts(22, 35)).id == "closedown"
+    assert schedule.show_at(_ts(22, 0)).id == first and schedule.show_at(_ts(22, 35)).id == "openmic"
+    assert schedule.show_at(_ts(23, 5)).id == "closedown"                    # after the stand-up (2026-12-14)
     assert channel8.bank_aired[first] == [DAY.isoformat()]
     N._picked.clear()                                 # a restart: the world's record holds the night
     assert schedule.show_at(_ts(21, 5)).id == first
@@ -181,7 +182,7 @@ def test_a_short_film_hands_over_to_the_late_news_after_its_credits_until_the_cl
 
     folder = make_film("Last Lot", 85.0)              # 57 minutes with its cards, as The Last Lot
     assert folder.name in N.fit_to_air()
-    plan = _plan(_ts(21, 0))
+    plan = _plan(_ts(21, 0), stop_show="openmic")    # the stand-up follows at 22:30 (2026-12-14)
     shows = [s.show for s in plan]
     film_id = N.show_id(folder.name)
     first_news = shows.index(late_news.SHOW)
@@ -193,7 +194,7 @@ def test_a_short_film_hands_over_to_the_late_news_after_its_credits_until_the_cl
     assert news[0].type is T.bumper and (news[1].type, news[1].part) == (T.bulletin, "open")
     assert (news[-1].type, news[-1].part) == (T.bulletin, "close") and [s.part for s in news].count("close") == 1
     assert {T.weather, T.field_report, T.interview} <= {s.type for s in news}
-    assert plan[-1].show == "closedown"
+    assert plan[-1].show == "openmic"
     assert abs(plan[-1].nominal_start_ts - _ts(22, 30)) < 2 * 60    # the news closes on time
     assert schedule.SHOWS[film_id].then == late_news.SHOW
 
@@ -213,7 +214,7 @@ def test_a_film_that_fills_the_slot_has_no_late_news(channel8):
     from newsroom import schedule
 
     folder = make_film("Low Water", 120.0)
-    assert {s.show for s in _plan(_ts(21, 0))} == {N.show_id(folder.name), "closedown"}
+    assert {s.show for s in _plan(_ts(21, 0), stop_show="openmic")} == {N.show_id(folder.name), "openmic"}
     assert schedule.SHOWS[N.show_id(folder.name)].then == ""
 
 
@@ -240,7 +241,7 @@ def test_the_late_news_is_gone_once_channel_8_is_off():
     assert late_news.SHOW not in writers.NEWS_SHOWS and late_news.SHOW not in writers.SAME_STORY_SHOWS
 
 
-def test_the_late_news_is_told_it_opens_after_the_film_and_closes_the_evening_with_nothing_after(channel8):
+def test_the_late_news_is_told_it_opens_after_the_film_and_hands_over_to_what_follows_at_half_past_ten(channel8):
     from entertainment import late_news
     from newsroom import schedule, writers
 
@@ -255,4 +256,7 @@ def test_the_late_news_is_told_it_opens_after_the_film_and_closes_the_evening_wi
     _, user = prompt("", _ts(22, 15))
     assert "MIDDLE of The Late News" in user and "15 minutes of The Late News are still to come" in user
     _, user = prompt("close", _ts(22, 29))
-    assert "CLOSES The Late News" in user and "END of The Late News" in user and "no programme follows" in user
+    assert "CLOSES The Late News" in user and "END of The Late News" in user
+    # Open Mic follows it since 2026-12-14; the closedown, before, was "no programme follows"
+    assert "Open Mic follows at 22:30" in user and "no programme follows" not in user
+    assert "Nothing follows" not in user                                 # its own brief no longer says otherwise

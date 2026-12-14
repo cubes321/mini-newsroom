@@ -450,3 +450,47 @@ def test_every_planned_scene_airs_before_the_cliffhanger_even_when_the_scenes_ru
         planned = [b for b in briefs if b and b.startswith("{s")]
         assert planned == ["{s%d}" % k for k in range(1, soap.SCENES + 1)], (factor, briefs)
         assert briefs[-1] == "{s%d}" % soap.SCENES
+
+
+def test_a_season_near_tonight_reaches_the_episode_planner_and_none_otherwise(channel, monkeypatch):
+    """Seasonal episodes (the user, 2026-12-14): the country's occasions, never the town's own events."""
+    w = world_mod.seed()
+    w.last_date = "2026-12-14"
+    seen = _stub(monkeypatch)
+    soap.commission(w, M)
+    episode_user = seen[1][3]
+    assert "THE SEASON: Christmas is in 11 days (Friday 25 December)" in episode_user
+    assert "THE SEASON" not in seen[0][3]                       # the arc is planned as before
+
+    w2 = world_mod.seed()
+    w2.last_date = "2026-12-13"                                 # a day before the build-up
+    seen = _stub(monkeypatch)
+    soap.commission(w2, M)
+    assert "THE SEASON" not in seen[1][3]
+
+
+def test_the_seasons_edges_and_the_turn_of_the_year():
+    assert "Christmas is tomorrow" in soap.season(date(2026, 12, 24))
+    assert "Christmas is yesterday" in soap.season(date(2026, 12, 26))
+    assert soap.season(date(2026, 12, 27)).startswith("\n\nTHE SEASON: New Year's Eve is in 4 days")
+    assert "New Year's Eve is yesterday" in soap.season(date(2027, 1, 1))     # last year's, across the turn
+    assert soap.season(date(2027, 1, 2)) == ""
+    assert "Bonfire Night is in 3 days" in soap.season(date(2026, 11, 2))
+    assert soap.season(date(2026, 11, 1)) == "" and soap.season(date(2026, 11, 6)) == ""
+    assert "Easter is today (Sunday 28 March)" in soap.season(date(2027, 3, 28))
+    assert "Mothering Sunday is today (Sunday 7 March)" in soap.season(date(2027, 3, 7))
+
+
+def test_the_scene_writers_hear_of_the_season_the_plan_was_told_of(channel, monkeypatch):
+    """Their TOWN CALENDAR says nothing is on in town and to make up no festival: the season says why it may be felt."""
+    w = world_mod.seed()
+    w.last_date = "2026-12-20"
+    _stub(monkeypatch)
+    soap.commission(w, M)
+    assert "THE SEASON: Christmas, as the plan has it" in soap.for_prompt(w, M)
+    w2 = world_mod.seed()
+    w2.last_date = "2026-12-01"
+    _stub(monkeypatch)
+    soap.commission(w2, M)
+    assert "THE SEASON" not in soap.for_prompt(w2, M)
+
