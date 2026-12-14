@@ -7,12 +7,25 @@ the stand-up at 22:30 and seasonal soap episodes. The other twelve are parked, e
 Channel 8 section, "to look at again once we've had a few more nights".
 
 **Before its first night (the user):**
-1. **The laughs.** Start the Stable Audio 3 app in Pinokio once the GPU is free, then run
-   `uv run python -m entertainment.openmic laughs`. It makes four takes each of a laugh, a big laugh and applause,
-   in `assets/laughs/`. Listen to them, and delete any you don't like; the command makes only what's missing.
-   **Confirm this first:** Stable Audio was kept off air for its licence on 12-06, and on 12-14 the user suggested it
-   ("stable audio 3 might manage it in pinokio") without settling the licence question. With no files the show airs
-   dry and says so in the log once.
+1. **The laughs: made, now listen.** Twelve takes are in `assets/laughs/` (made 2026-12-14 once the GPU was free:
+   Stable Audio 3, small-sfx, 28 s for all twelve). Listen, and delete any you don't like; `uv run python -m
+   entertainment.openmic laughs` makes only what's missing. **The show plays them on air from now on**, so this is
+   also the licence decision: Stable Audio was kept off air for its licence on 12-06, and the user suggested it for
+   this show on 12-14. To air dry instead, move the folder aside (the show logs it once).
+   - Measured, not heard: each is its full length (3, 4, 5 s), levelled, unclipped, starts on cue, swells in the first
+     second and tails off, and the four of a kind differ. Laugh to big laugh to applause runs tonal to noisy, as voices
+     to clapping should. The short laughs are still going at 3 s and end on the 0.3 s fade: judge that by ear.
+   - **Fixed before the first take:** `make_laughs` went through `sfx.generate`'s cartoon settings, which add
+     "a single cartoon sound effect" to the prompt, steer away from any voice (the app's own notes say vocal sounds
+     come out poorly with that negative) and cut every take to 2 s. `sfx.generate` takes `style`, `negative` and
+     `longest` now, the cartoons' as defaults; Open Mic passes a room's. A test pins it (the old call fails it; a
+     reworded comment, the control, passes).
+   - **Made again, each take its own room.** The user: "each set of laughs sound very similar". One prompt and four
+     seeds had made them so, measured as tone colour (40-band mean spectra) 0.967-0.991 alike within a kind, against
+     0.87-0.93 between kinds. Each take now has its own description (`PROMPTS`): within-kind 0.944 laugh, 0.864 big,
+     0.918 applause, and the big laughs' arcs 0.84 to 0.53 alike. Still closest: applause 2-4 (0.97-0.99, though
+     their arcs differ) and laughs 1 and 3 (0.98). The first set is kept outside the repo for comparison only. A test
+     pins a different description per take (every take the first room, or one description duplicated, fails it).
 2. **By ear and by eye:** the ident's music (Channel 8's Wits music stands in), and the set (`set_openmic`,
    a placeholder painted from two colours) on a contact sheet.
 3. `data/night_channel8.ps1` now runs 330 minutes (to about 23:20), for the 23:00 closedown. It is untracked.
@@ -47,7 +60,7 @@ Channel 8 section, "to look at again once we've had a few more nights".
     Coming"). So it is not the season: **open, found on the way:** tonight's Marina Row plan runs out once before
     it succeeds, a second Sonnet call (about three minutes) a night. The 12-04 and 12-07 nights didn't hit it.
 - **Mutations:** 30 of 30 killed on Open Mic and the Late News, and 5 on the seasons, with the no-op controls
-  surviving. The suite passes: 1,686.
+  surviving. The suite passes: 1,688.
 
 **Rehearsed dry, five times** (an in-memory copy of the real town; the real booking and writer; no voices, no
 sound, nothing written to data/). The Channel 7 station was on air (12 hours from 18:43, `--obs`), so there was no
@@ -77,8 +90,8 @@ the rehearsals changed:
 and 22:30; three locals (`LOCALS`), where two were offered; the set is a placeholder; the show is fiction, so the
 town never hears of a set.
 
-**Open:** not aired; a voiced scratch run (after the Channel 7 station ends); the laughs not made, pending the
-licence; the set's art and the ident's music; what the producer does with the real lengths on air.
+**Open:** not aired; a voiced scratch run (after the Channel 7 station ends); the laughs made but not yet heard
+by the user; the set's art and the ident's music; what the producer does with the real lengths on air.
 
 ## The 12-06 night reviewed (2026-12-07): cut short at 23:10, and the result stacked by the sport
 

@@ -400,3 +400,57 @@ def test_a_booked_line_is_heard_through_small_changes_and_not_in_a_different_lin
     assert not openmic.says("My doctor said I should get more exercise.", "I said yes. It said, 'Really?'")
     assert openmic.says("I said yes, and it said: really?", "I said yes. It said, 'Really?'")
 
+
+def test_the_laughs_are_asked_for_as_a_room_full_of_people_not_a_cartoon_effect(tmp_path, monkeypatch):
+    """make_laughs went through sfx.py's cartoon defaults: "cartoon sound effect", a negative prompt against any
+    voice (a laugh is voices) and every take cut to 2 s. Each kind is asked for as a room, kept its full length,
+    and levelled to LAUGH_RMS."""
+    import numpy as np
+    import soundfile as sf
+
+    from entertainment import sfx
+
+    asked = []
+
+    def fake(url, what, out, seconds=4, seed=7, style=sfx.STYLE, negative=sfx.NEGATIVE, longest=sfx.LONGEST):
+        asked.append((what, seconds, style, negative, longest))
+        sr = 44100
+        take = 0.3 * np.random.default_rng(seed).normal(size=(int((seconds + 2) * sr), 2)).astype(np.float32)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(out, take, sr)
+        return sfx.tidy(out, longest)
+
+    monkeypatch.setattr(openmic, "LAUGHS_DIR", tmp_path)
+    monkeypatch.setattr(sfx, "generate", fake)
+    made = openmic.make_laughs(takes_n=1)
+    assert sorted(m.name for m in made) == ["applause_1.wav", "big_1.wav", "laugh_1.wav"]
+    for what, seconds, style, negative, longest in asked:
+        assert "cartoon" not in style and "voice" not in negative.split(", ") and longest == seconds
+    for kind, (seconds, _) in openmic.PROMPTS.items():
+        a, sr = sf.read(tmp_path / f"{kind}_1.wav", dtype="float32")
+        assert abs(len(a) / sr - seconds) < 0.05, kind
+        assert abs(float(np.sqrt(np.mean(np.square(a[: -sr // 2])))) - openmic.LAUGH_RMS) < 0.01, kind
+    assert openmic.make_laughs(takes_n=1) == []                       # made once: existing takes are kept
+
+
+def test_each_take_of_a_kind_is_asked_for_as_a_different_room(tmp_path, monkeypatch):
+    """One prompt and four seeds made four takes the user heard as "very similar" (2026-12-14). Every take of a
+    kind gets its own description."""
+    import numpy as np
+    import soundfile as sf
+
+    from entertainment import sfx
+
+    asked = {}
+
+    def fake(url, what, out, seconds=4, seed=7, **kw):
+        asked[out.stem] = what
+        sf.write(out, 0.1 * np.random.default_rng(seed).normal(size=4410).astype(np.float32), 44100)
+        return out
+
+    monkeypatch.setattr(openmic, "LAUGHS_DIR", tmp_path)
+    monkeypatch.setattr(sfx, "generate", fake)
+    openmic.make_laughs()
+    for kind in openmic.PROMPTS:
+        mine = [asked[f"{kind}_{n}"] for n in range(1, openmic.TAKES + 1)]
+        assert len(set(mine)) == openmic.TAKES, (kind, mine)

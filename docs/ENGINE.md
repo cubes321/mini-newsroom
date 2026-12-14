@@ -352,9 +352,12 @@ the rest parked in TODO.md). `entertainment/openmic.py`; tests in tests/test_ope
     it's beautiful").
   - `workers.VOICED_HOOKS` (new) puts each reaction in after its line, as a line of its own with the speaker's mouth
     shut, as The Last Ferry's band does.
-  - The recordings are `assets/laughs/<laugh|big|applause>_<n>.wav`, to be made with the Stable Audio 3 app in
-    Pinokio (`uv run python -m entertainment.openmic laughs`, GPU): the user's suggestion on 2026-12-14, for this show,
-    where Stable Audio had been kept off air for its licence (12-06). With none there the show airs dry, logged once.
+  - The recordings are `assets/laughs/<laugh|big|applause>_<n>.wav`, made with the Stable Audio 3 app in Pinokio
+    (`uv run python -m entertainment.openmic laughs`, GPU; four of each made 2026-12-14): the user's suggestion for
+    this show, where Stable Audio had been kept off air for its licence (12-06). With none there the show airs dry,
+    logged once. They are asked for as a room (`ROOM`, `ROOM_NEGATIVE`, full length), not with `sfx.py`'s cartoon
+    defaults, which steer away from voices and cut to 2 s, and each take of a kind as a different room: one prompt
+    with four seeds made four takes the user heard as the same.
 - **A set is short** (under 16 lines of the act's): asked once more, then it stands, as a second failure would give
   the slot to the shorter template. A word at the bar with the headliner is booked as a backup for time to spare.
 - **No film, no comedy:** `openmic.rotation` puts the closedown at 22:30 on a night `movie_night` has no film, since

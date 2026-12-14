@@ -246,8 +246,8 @@ bottom with the date.
   - **Comedy**, 22:30 to 23:00 (from 22:00 until the movie's hour became an hour and a half, 2026-11-23): a stand-up night, then a comedy panel game; a sketch show with recurring sketches
     next; the sitcom after the soap and the TV movie. **The stand-up built 2026-12-14**: *Open Mic at the Harbour
     Lights* (`entertainment/openmic.py`, docs/ENGINE.md "Open Mic"), Des comperes three locals and a visiting
-    headliner; the closedown at 23:00. Open: the laughs (`python -m entertainment.openmic laughs` once the GPU is
-    free and the Stable Audio app is running, then by ear); the set's art and the ident's music; its first real night.
+    headliner; the closedown at 23:00. Open: the laughs by ear (twelve made 2026-12-14 in `assets/laughs/`; delete
+    any that don't sound right and run `python -m entertainment.openmic laughs` again); the set's art and the ident's music; its first real night.
   - **Late-night drama**, 23:00 to 23:30: an anthology of self-contained tales first; series later.
   - **The 2026-12-14 proposals, parked** (docs/CHANNEL8_PROPOSALS.md): the user chose the stand-up night at 22:30
     and seasonal Marina Row episodes, and to look at the rest again **after a few more Channel 8 nights**, once the

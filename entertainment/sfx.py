@@ -20,6 +20,8 @@ log = logging.getLogger(__name__)
 
 URL = "http://127.0.0.1:7860"
 NEGATIVE = "music, melody, singing, speech, voice, talking"
+STYLE = "a single cartoon sound effect, close and clean, no music"
+LONGEST = 2.0                      # seconds: a cartoon effect is a twang or a thud, not a drum roll
 
 
 def _get(url: str, timeout: float = 30):
@@ -27,15 +29,17 @@ def _get(url: str, timeout: float = 30):
         return r.read()
 
 
-def generate(url: str, what: str, out: Path, seconds: int = 4, seed: int = 7) -> Path:
-    """One effect: the Gradio /generate call (28 listed inputs and a hidden 29th), the take trimmed."""
+def generate(url: str, what: str, out: Path, seconds: int = 4, seed: int = 7, style: str = STYLE,
+             negative: str = NEGATIVE, longest: float = LONGEST) -> Path:
+    """One effect: the Gradio /generate call (28 listed inputs and a hidden 29th), the take trimmed to `longest`.
+    The defaults are the cartoons'; Open Mic's laughs pass their own, since a laugh is voices (2026-12-14)."""
     import numpy as np
     import soundfile as sf
 
     api = url.rstrip("/") + "/gradio_api"
     params = json.loads(_get(api + "/info"))["named_endpoints"]["/generate"]["parameters"]
-    prompt = f"{what}, a single cartoon sound effect, close and clean, no music"
-    over = {"prompt": prompt, "negative_prompt": NEGATIVE, "seconds_total": int(seconds) + 2, "seed": seed,
+    prompt = f"{what}, {style}" if style else what
+    over = {"prompt": prompt, "negative_prompt": negative, "seconds_total": int(seconds) + 2, "seed": seed,
             "file_format": "wav", "file_naming": "output.wav", "batch_size": 1}
     data = [over.get(p["parameter_name"], p.get("parameter_default")) for p in params] + [None]
     req = urllib.request.Request(api + "/call/generate", data=json.dumps({"data": data}).encode(),
@@ -60,13 +64,10 @@ def generate(url: str, what: str, out: Path, seconds: int = 4, seed: int = 7) ->
         shutil.copy(src, out)
     else:
         out.write_bytes(_get(audio["url"], 300))
-    return tidy(out)
+    return tidy(out, longest)
 
 
-LONGEST = 2.0                      # seconds: a cartoon effect is a twang or a thud, not a drum roll
-
-
-def tidy(path: Path) -> Path:
+def tidy(path: Path, longest: float = LONGEST) -> Path:
     """An effect cut to its moment: from where it gets going (Stable Audio's takes started 0.2-1.2 s in, so
     the sound landed late) for at most LONGEST seconds (it fills whatever length it is asked for, repeating
     its thumps for five), faded out."""
@@ -79,7 +80,7 @@ def tidy(path: Path) -> Path:
     env = np.sqrt(np.convolve(m ** 2, np.ones(w) / w, mode="same"))
     on = np.nonzero(env > 0.25 * env.max())[0]
     start = max(0, int(on[0]) - int(0.03 * sr)) if len(on) else 0
-    a = a[start: start + int(LONGEST * sr)]
+    a = a[start: start + int(longest * sr)]
     fade = min(len(a), int(0.3 * sr))
     a[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
     sf.write(path, a, sr)

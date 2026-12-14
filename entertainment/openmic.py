@@ -73,13 +73,34 @@ MARK = re.compile(r"\s*\[(laugh|big laugh|applause)\]", re.I)
 ANY_MARK = re.compile(r"\s*\[[^\]]{1,30}\]")                       # any other stage mark: never voiced
 KINDS = {"laugh": "laugh", "big laugh": "big", "applause": "applause"}
 STRENGTH = ("laugh", "big", "applause")
+# Each take its own room (2026-12-14): one prompt with four seeds gave four takes of a kind the user heard as "very
+# similar", and measured so (tone colour 0.97-0.99 alike within a kind, against 0.87-0.93 between kinds).
 PROMPTS = {
-    "laugh": ("a small audience in a pub back room laughing warmly at a joke, twenty people, close, no music", 3),
-    "big": ("a small pub comedy club audience bursting into big laughter, a few claps and a whoop, close, no music", 4),
-    "applause": ("a small pub audience clapping and cheering a comedian, warm, twenty people, no music", 5),
+    "laugh": (3, (
+        "a small pub audience chuckling warmly at a joke, a ripple of laughter that fades, twenty people",
+        "scattered laughter in a small room, a few people laughing, one man's deep chuckle, then quiet",
+        "a pub back room audience giving a short surprised burst of laughter, women and men, close",
+        "a soft titter of laughter from a small seated audience, a couple of snorts and giggles",
+    )),
+    "big": (4, (
+        "a pub comedy audience roaring with laughter, belly laughs, a man wheezing, a hand slapping a table",
+        "a small comedy club crowd bursting into big laughter with a whoop and a few claps",
+        "forty people in helpless laughter in a small room, a woman shrieking with laughter, laughter rolling on",
+        "a pub audience groaning then breaking into loud laughter, a couple of claps",
+    )),
+    "applause": (5, (
+        "a small pub audience clapping and cheering a comedian, whistles, warm",
+        "enthusiastic applause from forty people in a small room, a few whoops, the clapping fading",
+        "polite steady applause from a seated pub audience, no cheering",
+        "a pub crowd clapping hard and stamping their feet, cheering",
+    )),
 }
 TAKES = 4                               # recordings of each kind, drawn in turn so a laugh isn't the same one twice
 LAUGH_RMS = 0.05                        # under the voices (ambience.VOICE_RMS is 0.085)
+# Not sfx.py's cartoon settings: those add "cartoon sound effect" to the prompt, steer away from any voice (a laugh
+# IS voices) and cut every take to 2 s, which would have made a 5 s round of applause 2 s of something else.
+ROOM = "recorded live in the room, natural, no music"
+ROOM_NEGATIVE = "music, melody, singing, speech, words, talking, microphone feedback"
 
 
 # ------------------------------------------------------------------ the booking
@@ -533,12 +554,13 @@ def make_laughs(url: str = "", takes_n: int = TAKES) -> list[Path]:
 
     LAUGHS_DIR.mkdir(parents=True, exist_ok=True)
     made = []
-    for kind, (what, seconds) in PROMPTS.items():
-        for n in range(1, takes_n + 1):
+    for kind, (seconds, rooms) in PROMPTS.items():
+        for n, what in enumerate(rooms[:takes_n], start=1):
             out = LAUGHS_DIR / f"{kind}_{n}.wav"
             if out.exists():
                 continue
-            sfx.generate(url or sfx.URL, what, out, seconds=seconds, seed=100 * STRENGTH.index(kind) + n)
+            sfx.generate(url or sfx.URL, what, out, seconds=seconds, seed=100 * STRENGTH.index(kind) + n,
+                         style=ROOM, negative=ROOM_NEGATIVE, longest=float(seconds))
             data, sr = sf.read(str(out), dtype="float32")
             rms = float(np.sqrt(np.mean(np.square(data)))) or 1.0
             sf.write(str(out), np.clip(data * (LAUGH_RMS / rms), -1.0, 1.0), sr, subtype="PCM_16")   # as the band's
