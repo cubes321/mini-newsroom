@@ -236,9 +236,11 @@ extra_body = { thinking = { type = "disabled" } }
 max_tokens = 2000
 timeout_s = 60
 
-# The same Flash (V4.1-Flash-1017 since October) thinking, for the back office: on third-party
-# benchmarks it matches or beats v4-pro (Artificial Analysis index 39 to 36, about twice as fast)
-# except on knowledge-heavy tests and hallucination, at about a quarter of the price.
+# The same Flash thinking, for the back office: on third-party benchmarks it matches or beats v4-pro
+# (Artificial Analysis index 39 to 36, about twice as fast) except on knowledge-heavy tests and
+# hallucination, at about a quarter of the price. V4.1-Flash-1017 from October; DeepSeek moved the
+# alias to V4.1-Flash-1214 on 2026-12-14 (same price). A replay of 16 of 12-11's calls: all valid at
+# the first try, about a quarter more tokens (mostly reasoning), largest 12.5k of the 32k.
 [llm.providers.deepseek_flash_think]
 kind = "openai"
 base_url = "https://api.deepseek.com"
