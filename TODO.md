@@ -1104,6 +1104,19 @@ bottom with the date.
   out; DeepSeek Flash thinking 97 calls, 920 k in and 297 k out; Sonnet 8; two other Anthropic calls. Prompts grew
   that week (Haiku's seven-night mean was 3.31 M in); the pool change of 2026-11-26 should bring the back office
   down.
+  **Checked on the consoles 2026-12-06** (both bill by UTC day, which is the town's in winter). The night of
+  12-05 (Channel 7, 21:05 to 09:05) cost about **$1.20**: Haiku $0.41 (517 calls), Sonnet $0.58 (10 calls: the
+  senior editor's review about $0.085 each, every two hours while the town moves, and the meeting's three), DeepSeek
+  about $0.20 (84 calls), Opus about $0.03 (the creative editor's two). Rates taken from the clean slice of 12-06
+  00:00 to 09:55, when only the station ran, and checked on the 12-02 evening: per million tokens weighted as
+  Anthropic prices them (input 1, cache read 0.1, 1-hour cache write 2, output 5), Haiku $0.10, Sonnet $2.0,
+  DeepSeek about $0.12. A live programme hour costs $0.08 to $0.17, an overnight hour of repeats about $0.02.
+  Round the clock (18 to 19 live hours) that is about **$2.50 to $3 a day for Channel 7**: Haiku about $1.2, the
+  senior editor and meeting about $1, DeepSeek about $0.4; Channel 8's evening adds perhaps $0.50 to $1. The 30 days
+  to 12-06 billed $99.64 at Anthropic, and DeepSeek $6.56 in November and $1.93 in December to the 6th, but most of it is one-off work (11-23 $27.41 and
+  11-26/27 $25 of Sonnet: the TV movies), not running. **Over LAUNCH.md's $1-2.** The lever is the senior editor
+  (Sonnet, effort high, a 28 k-token board each time, never cached as its calls are two hours apart): every three
+  or four hours, a lower effort, or Flash. Decide before the Ko-fi goal is set.
 
 ## Done
 
