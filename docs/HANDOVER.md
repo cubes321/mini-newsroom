@@ -129,10 +129,12 @@ Channel 8 section, "to look at again once we've had a few more nights".
     middling, and one never answered the cliffhanger and contradicted itself. One high plan seated Sal both behind
     the door and at Queenie's tea at four. **So effort stays high: the thinking buys the continuity.** Episode 6
     may need more; 48,000 leaves about 13k above the highest seen.
-  - **Open, found on the way: `Episode.summary` has 600 and fails the whole plan past it**, as `knows` did. 2 of
-    the 8 replays ran over (691 and 603), one of them the best plan read; 1 of 27 logged plans failed on it, and the
-    median is 541. It is read by the next episodes' planner (`_previously`) and the creative editor. The same
-    `_clip_words` treatment as `knows` would keep a good episode.
+  - **`Episode.summary` failed a whole plan past 600 (fixed 2026-12-15)**, as `knows` did. 2 of the 8 replays ran
+    over (691 and 603), one of them the best plan read; 1 of 27 logged plans failed on it, and the median is 541.
+    It is read by the next episodes' planner (`_previously`) and the creative editor. It now has 800 and is cut at
+    a word past that (`_clip_words`). A test pins the real 691-character summary whole and a runaway cut; 2
+    mutations killed (the cap back at 600, the clip removed), the comment control surviving. The suite passes:
+    1,694.
 - **Mutations:** 30 of 30 killed on Open Mic and the Late News, and 5 on the seasons, with the no-op controls
   surviving. The suite passes: 1,688.
 - **A child was booked as a stand-up (fixed 2026-12-15).** Both voiced scratch runs booked "Lily Bramwell (Child,

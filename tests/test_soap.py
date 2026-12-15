@@ -82,6 +82,22 @@ def test_a_long_knows_keeps_the_episode_whole_and_only_a_runaway_one_is_cut_at_a
     assert len(cut) <= 320 and cut.endswith("…") and not cut[:-1].endswith(" ")
 
 
+def test_a_long_summary_keeps_the_episode_whole_and_only_a_runaway_one_is_cut_at_a_word():
+    """A summary of 691 characters against 600 threw away the best of eight replayed episode-5 plans (2026-12-15);
+    1 of 27 logged plans failed so, and the median summary is 541."""
+    summary = ("Kerra tells Davey that she herself will be behind the green door at number nine, a school friend's "
+               "empty house where she'll sleep after a late Saturday shift; Davey will knock and say little. Davey "
+               "admits to Sal he is three months behind on the boat's loan, and she quietly offers help, which he "
+               "refuses too fast. He asks Queenie to think about selling; she is furious and says the loft is all she "
+               "has left of his father. Harriet gives Kerra a Saturday double and nearly gives her away to Queenie, who "
+               "tells Kerra she has put 'just the Loft' by. Sal refuses to lie for Tamsin. Tristan lets slip that "
+               "Harriet thinks only Queenie's name would carry the Row. Queenie questions Sal about Tamsin.")
+    assert len(summary) == 691
+    assert _episode(summary=summary).summary == summary
+    cut = _episode(summary="Davey owes the bank and Sal offers her savings from the tin. " * 20).summary
+    assert len(cut) <= 800 and cut.endswith("…") and not cut[:-1].endswith(" ")
+
+
 def _stub(monkeypatch, scene=None, fail=False):
     seen = []
 

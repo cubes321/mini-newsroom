@@ -186,7 +186,10 @@ class Episode(BaseModel):
     last_line: str = Field(min_length=3, max_length=200, description="the episode's closing line, said by a "
                                                                      "character in the last scene, that leaves it")
     said_by: str = Field(description="who says the last line: an exact name from the last scene")
-    summary: str = Field(min_length=20, max_length=600, description="what happens, for the episodes to come")
+    # Given room, then cut at a word, not failed, as `knows`: at 600, 1 of 27 logged plans failed on it (the median is
+    # 541), and on 2026-12-15 the best of eight replayed plans went for 691. The next episodes' planner reads it.
+    summary: Annotated[str, _clip_words(800)] = Field(min_length=20, max_length=800,
+                                                      description="what happens, for the episodes to come")
     spares: list[Scene] = Field(min_length=SPARES_MIN, max_length=SPARES,
                                 description="short side scenes that change nothing in the story, for spare minutes")
 
