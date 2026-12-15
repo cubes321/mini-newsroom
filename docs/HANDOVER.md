@@ -23,6 +23,14 @@ fails, each right on the second attempt. All 14 OBS files have sound, none a sil
   of 22 asks; most in the 23:00 rolling news (23:13 to 23:48), when fog and Harbour of Lights week left a thin
   pool. On air no worse than 12-09 (the 23:00 hour: 47 distinct titles in 61 news items, against 49 in 59); each
   costs a Haiku re-ask. Likely the looser tie of 12-12 (`9393a01`) firing where there is nothing else to tell.
+  - **Traced and fixed 12-15 (`47133eb`, unaired): mostly one copy seeded by the desk.** At 21:50 the story desk
+    seeded t1093 "Quay String Lights Still in Their Box Before the Parade" from Jasper Fowle's loose end, two hours
+    after t967 (the boats' strings of lights) went to the pool until Friday. The writers kept taking the open
+    t1093, and `_story_to_rest` told them it was t967: 28 of the night's 51 pool asks (none on 12-09, before the
+    check), and five of the 14 rest asks that stood went back to it. `desk.seed` (the desk's and the senior editor's
+    seeds) now checks `World.resting_copy` first: a copy opens nothing and its people join the resting story.
+    Test: `tests/test_resting_copies.py`. Still open: copies a writer opens itself (thread_id null on a re-ask, as
+    t1096 the second engine and t1098 the pool figure in the 23:00 hour), which the senior editor merges later.
 
 ## Open Mic and seasonal Marina Row (2026-12-14): the 22:30 stand-up built and rehearsed dry, not yet aired
 
