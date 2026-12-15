@@ -66,6 +66,22 @@ def _episode(**kw):
                     "beats": f"spare beat {i + 1}", "ends_on": "a laugh"} for i in range(soap.SPARES_MIN)], **kw})
 
 
+def test_a_long_knows_keeps_the_episode_whole_and_only_a_runaway_one_is_cut_at_a_word():
+    """The 2026-12-15 scratch evening's seasonal episode was thrown away, and the stand-in aired, for one scene's
+    knows of 249 characters against 240: 5 of 20 logged plans failed so, the longest knows 265."""
+    knows = ("Queenie knows the figure, because Davey told her, and that it would clear the loan; she doesn't know how "
+             "far behind he is. Harriet's hamper sits unopened on the oilcloth. Kerra has gone back out. Queenie has a "
+             "price for the loft and has not said it.")
+    assert len(knows) == 249
+    ep = _episode()
+    scenes = [s.model_dump() for s in ep.scenes]
+    scenes[8]["knows"] = knows
+    assert _episode(scenes=scenes).scenes[8].knows == knows
+    scenes[8]["knows"] = "Queenie knows about the loft and Kerra's apron " * 12
+    cut = _episode(scenes=scenes).scenes[8].knows
+    assert len(cut) <= 320 and cut.endswith("…") and not cut[:-1].endswith(" ")
+
+
 def _stub(monkeypatch, scene=None, fail=False):
     seen = []
 

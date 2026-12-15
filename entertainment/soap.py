@@ -162,7 +162,11 @@ class Arc(BaseModel):
 class Scene(BaseModel):
     set: str = Field(description="a set id from THE SETS")
     characters: list[str] = Field(min_length=2, max_length=3, description="exact names, the one at mark a first")
-    knows: str = Field(min_length=3, max_length=240, description="who knows what as the scene starts")
+    # Given room, then cut at a word, not failed: at 240, 5 of 20 logged plans failed on one scene's knows (the longest
+    # 265), and on the 2026-12-15 scratch evening a whole seasonal episode went for 249 and the stand-in aired. It is
+    # read only by the scene's writer, as "As it starts: ...".
+    knows: Annotated[str, _clip_words(320)] = Field(min_length=3, max_length=320,
+                                                    description="who knows what as the scene starts")
     beats: str = Field(min_length=8, max_length=400, description="what happens, in two or three sentences")
     # A scene is only what its people say, so an action has no way onto the screen: "Sal's pen along the bar" and
     # "the plates ringing" never aired (the rehearsal of 2026-11-14), and "Sal reads the last clause twice" was said.

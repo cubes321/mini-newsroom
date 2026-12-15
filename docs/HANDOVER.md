@@ -92,6 +92,15 @@ Channel 8 section, "to look at again once we've had a few more nights".
     did the same** (the same copy of the town with no season line: 5,060 in / 32,000 out, then "A Place Laid, Nobody
     Coming"). So it is not the season: **open, found on the way:** tonight's Marina Row plan runs out once before
     it succeeds, a second Sonnet call (about three minutes) a night. The 12-04 and 12-07 nights didn't hit it.
+    **2026-12-15: it is thinking, not a long episode.** Sonnet thinks at effort high and that counts against
+    max_tokens: the first attempt returned 2,891 characters for 32,000 tokens, the second 10,056 for 23,289.
+  - **The `knows` cap threw a good episode away (fixed 2026-12-15).** On the voiced scratch evening the second
+    attempt was a whole nine-scene Christmas episode (the pudding stirred, Harriet's hamper), rejected because scene
+    9's `knows` ran to 249 characters against 240; the stand-in aired, and only 3 of its 13 scenes touched the
+    season. Of 20 plans in the logged calls, 5 failed on `knows`; 8 of 267 ran past 240, the longest 265. `knows`
+    now has 320 and is cut at a word past that (`_clip_words`, as `Arc.turning_point`); it is read only by the
+    scene's writer. A test pins the real 249-character text whole and a runaway cut; 2 mutations killed (the cap
+    back at 240, the clip removed), the comment control surviving. The suite passes: 1,691.
 - **Mutations:** 30 of 30 killed on Open Mic and the Late News, and 5 on the seasons, with the no-op controls
   surviving. The suite passes: 1,688.
 - **A child was booked as a stand-up (fixed 2026-12-15).** Both voiced scratch runs booked "Lily Bramwell (Child,
