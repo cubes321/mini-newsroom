@@ -49,8 +49,8 @@ from .models import (
     WeatherScript,
     script_schema,
 )
-from .world import (RETURN_EXPIRE_S, SAME_FIRST_NAME, Person, World,status_words, said_date, said_next, said_status,
-                    same_story_words, tells_next_as_done)
+from .world import (RETURN_EXPIRE_S, SAME_FIRST_NAME, Person, Thread, World, _story_words, status_words, said_date,
+                    said_next, said_status, same_story_words, tells_next_as_done)
 
 log = logging.getLogger(__name__)
 
@@ -2967,6 +2967,18 @@ def script_segment(seg: Segment, world: World) -> Segment:
             else:
                 log.warning("%s slot %d: %r is still a story just covered; it stands",
                             seg.type.value, seg.slot_id, getattr(script, "headline", ""))
+                # Standing without a thread of its own, it files under the story it was told off, not a new one
+                # beside it: on 2026-12-14 at 23:46 "Thorne Says Pool Options Reach Council on Seventeenth" stood on
+                # the resting t847 and opened t1099, a fresh thread the next writers were offered until the senior
+                # editor merged it at 00:50. Its status stays the story's own: an item on a story told too soon is
+                # not the story so far.
+                # Not on a guest's tie alone (_guest_resting_story), which steers but never files.
+                if world.thread(still) and not world.thread(getattr(script, "thread_id", None)) \
+                        and hasattr(script, "thread_id") and _story_to_rest(script, world, guests=False) == still:
+                    script.thread_id = still
+                    if hasattr(script, "thread_status"):
+                        script.thread_status = None
+                    log.info("%s slot %d: files under %s, not a new thread", seg.type.value, seg.slot_id, still)
         # Someone taking back a name or fact on air, often what an ask above put in the prompt: one more ask, taken
         # only if it books the same people (the asks above chose them); else the code mends what it can.
         if slips := self_corrections(script):
@@ -3443,7 +3455,7 @@ def _story_of(script, world: World) -> str | None:
     return same[0].id if same else None
 
 
-def _story_to_rest(script, world: World) -> str | None:
+def _story_to_rest(script, world: World, guests: bool = True) -> str | None:
     """_story_of for the rest checks: or else the pooled story it is a copy of, where it would open a thread, revive
     a faded one or file under a fresh one, the ways a resting story came back in the 2026-12-11 short replay
     (World.resting_copy). By its headline or that thread's title: t969's revived "Fire Station Campaign Gathers
@@ -3457,10 +3469,34 @@ def _story_to_rest(script, world: World) -> str | None:
     for text in (getattr(script, "headline", "") or "", t.title if t else ""):
         if text and (copy := world.resting_copy(text)) and copy.id != tid:
             return copy.id
+    if guests and (back := _guest_resting_story(script, world, t)) and back.id != tid:
+        return back.id
     return tid
 
 
+def _guest_resting_story(script, world: World, t) -> Thread | None:
+    """The pooled story a guest brings back with them: one whose people they are on, sharing two words of its
+    title with the headline (or the fresh thread's title; one is too few: "station" ties the fire station's officer to
+    the engine whatever she talks about). On 2026-12-14 every resting story back on the news under a new
+    thread came in by an interview, straight after "has been on before; asking again with what they said": Bea
+    Kowalczyk's "Station Officer Says Second Engine Needed Before Winter" beside the resting t1020, "Fire Station
+    Makes Its Case for a Second Engine" (two words, too few for resting_copy), Oliver Fenwick-Hale's harbour wall
+    money (t847), Marjorie Pell's cannery history (t1027); about 12 items until the editors merged them. Steering
+    only, as a wrong tie costs one ask: never for filing, nor the desk's seeds (World.resting_copy is theirs)."""
+    guest = world.person_by_name(getattr(script, "guest_name", None))
+    if guest is None:
+        return None
+    words = _story_words(getattr(script, "headline", "") or "") | (_story_words(t.title) if t else set())
+    best = None
+    for pooled in world.waiting_threads():
+        shared = words & _story_words(pooled.title)
+        if guest.id in pooled.people and len(shared) >= GUEST_COPY_WORDS and (best is None or len(shared) > best[1]):
+            best = (pooled, len(shared))
+    return best[0] if best else None
+
+
 COPY_REVIVED_S = 3 * 86400
+GUEST_COPY_WORDS = 2              # _guest_resting_story
 
 
 def _fresh(t, world: World) -> bool:

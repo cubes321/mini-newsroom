@@ -18,8 +18,8 @@ def _plaque():
 
 
 class _Item:
-    def __init__(self, headline, thread_id=None):
-        self.headline, self.thread_id = headline, thread_id
+    def __init__(self, headline, thread_id=None, guest_name=None):
+        self.headline, self.thread_id, self.guest_name = headline, thread_id, guest_name
 
 
 def test_a_copy_of_a_resting_story_is_found_by_its_words():
@@ -132,3 +132,52 @@ def test_the_desk_seeds_no_copy_of_a_resting_story():
     again = desk.seed(w, NewThread(title="Quay String Lights Still in Their Box Before the Parade",
                                    status="Still boxed.", next_development="On Wednesday they go up."))
     assert again.id != lights
+
+
+def _engine(w):
+    """t1020 as it rested from 20:50 on 2026-12-14, with Bea Kowalczyk, the station officer, on it."""
+    bea = w.ensure_person("Bea Kowalczyk", "station officer")
+    engine = w.update_thread(None, "Fire Station Makes Its Case for a Second Engine",
+                             "Fire station presents its figures for a second engine at the open day.")
+    w.thread(engine).people = [bea.id]
+    w.thread(engine).waits_until = (date.fromisoformat(w.last_date) + timedelta(days=2)).isoformat()
+    return engine
+
+
+def test_a_returning_guest_brings_their_resting_story():
+    """22:59 on 2026-12-14: Bea Kowalczyk, asked again with what she said before, gave the resting second engine
+    under no thread (two words, too few for resting_copy); it opened t1096 and aired four times in 18 minutes."""
+    w = world_mod.seed()
+    engine = _engine(w)
+    item = _Item("Station Officer Says Second Engine Needed Before Winter", None, "Bea Kowalczyk")
+    assert w.resting_copy(item.headline) is None
+    assert writers._story_to_rest(item, w) == engine
+    assert writers._story_to_rest(item, w, guests=False) is None         # steering only, never for filing
+    assert writers._story_to_rest(_Item(item.headline), w) is None       # nobody on the story
+    assert writers._story_to_rest(_Item("Bea Kowalczyk Hangs the Station's Christmas Wreath", None,
+                                        "Bea Kowalczyk"), w) is None    # her, but another story
+    w.thread(engine).waits_until = ""                                   # back on its day
+    assert writers._story_to_rest(item, w) is None
+
+
+def test_an_item_that_stands_files_under_the_story_it_was_told_off(monkeypatch):
+    """23:46 on 2026-12-14: Gerald Thorne's item stood on the resting t847 and opened t1099 beside it."""
+    from newsroom import llm
+    from newsroom.models import Segment
+    w, plaque = _plaque()
+    status = w.thread(plaque).status
+    asked = []
+
+    def write(task, schema, system, user, **_):
+        asked.append(user)
+        head = "Academy Waits on Cannery Plaque Wording"
+        return schema.model_validate({"headline": head, "lower_third": head[:40], "thread_id": None,
+                                      "thread_status": "Wording agreed at last",
+                                      "lines": [{"speaker": "anchor", "text": f"{head}. More soon."}]})
+    monkeypatch.setattr(llm, "complete_json", write)
+    before = len(w.threads)
+    seg = Segment(slot_id=5, type=T.bulletin, show="news", target_s=30)
+    writers.script_segment(seg, w)
+    assert len(asked) >= 2 and seg.headline == "Academy Waits on Cannery Plaque Wording"     # it stood
+    assert seg.thread_id == plaque and len(w.threads) == before
+    assert w.thread(plaque).status == status                             # not the story so far

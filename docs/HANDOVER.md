@@ -29,8 +29,23 @@ fails, each right on the second attempt. All 14 OBS files have sound, none a sil
     t1093, and `_story_to_rest` told them it was t967: 28 of the night's 51 pool asks (none on 12-09, before the
     check), and five of the 14 rest asks that stood went back to it. `desk.seed` (the desk's and the senior editor's
     seeds) now checks `World.resting_copy` first: a copy opens nothing and its people join the resting story.
-    Test: `tests/test_resting_copies.py`. Still open: copies a writer opens itself (thread_id null on a re-ask, as
-    t1096 the second engine and t1098 the pool figure in the 23:00 hour), which the senior editor merges later.
+    Test: `tests/test_resting_copies.py`.
+  - **Copies a writer opens itself, traced and steered 12-15 (unaired).** Ground truth from the night's merge
+    lines: six writer-opened threads merged away, every one opened by an interview straight after "has been on
+    before; asking again with what they said". Four were resting stories back under a new thread, about 12 items
+    until merged (30 to 75 min): t1096 Bea Kowalczyk's second engine (t1020), t1091 Marjorie Pell's cannery
+    history (t1027), t1090 Oliver Fenwick-Hale's wall money (t847), all unflagged (two words, too few for
+    `resting_copy`); and t1099 Gerald Thorne's, flagged on t847, stood, and opened a thread anyway. (t1087 and t1092
+    were the pool, a live story from another angle: the editors' call, not a leak.) Two changes, in the writers only:
+    - `_guest_resting_story`: a guest on a resting story's people, sharing two words of its title (one was too few:
+      "station"), ties a new or fresh item to it, so the rest ask steers it off. Steering only: never for filing,
+      nor the desk's seeds (`World.resting_copy` stays as it was). Over the month's 76 news interviews it could tie 23
+      against every thread (an upper bound: most were on established threads, which it never judges); the loose ones
+      are places ("fire station", "cliff road", "harrow street"), each costing one ask.
+    - An item that stands on a story it was told off, with no thread of its own, files under that story (status
+      left alone) instead of opening one beside it; not on a guest's tie alone. A later re-ask taken (a
+      self-correction, a calendar slip) can still bring back a script with no thread.
+    Tests: `tests/test_resting_copies.py`. Next night: look for "files under" and fewer merges of new threads.
 
 ## Open Mic and seasonal Marina Row (2026-12-14): the 22:30 stand-up built and rehearsed dry, not yet aired
 
