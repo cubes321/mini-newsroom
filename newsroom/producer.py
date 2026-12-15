@@ -31,8 +31,9 @@ when the film is short (entertainment/movie_night.py). With less than THEN_MIN_S
 A show with trails (Show.trails) airs its order once. When the order is planned, the time left before its closing is
 one break, an `ad_break` item of part "trails" sized to it (at least TRAILS_MIN_S, at most TRAILS_MAX_S), which the
 player fills as it airs with the channel's cards and adverts up to the show's end, less what is left of the show after
-it (`work["fill_to"]`); then the closing. A show whose order depends on tonight's booking is asked for it as it
-starts (schedule.TONIGHT).
+it (`work["fill_to"]`); then the closing. With Show.trails_last the break comes after the closing instead, filled to
+the show's end: a drama whose closing is its last scene and its credits runs whole, and the channel's break follows
+it. A show whose order depends on tonight's booking is asked for it as it starts (schedule.TONIGHT).
 """
 from __future__ import annotations
 
@@ -97,6 +98,8 @@ class Producer:
         over = self.cursor_ts >= self._ends
         if over and cur.closing and not self._closed and self._pos >= 2:
             return cur                    # the hour turned during a long item: the goodbye runs a little over
+        if cur.trails_last and self._closed and not self._tail and self._ends - self.cursor_ts >= TRAILS_MIN_S:
+            return cur                    # its trails, after its closing (Show.trails_last)
         if over or self._closed:
             return schedule.show_at(max(self.cursor_ts, self._ends))
         return cur
@@ -136,8 +139,13 @@ class Producer:
         self._item_pos = None                     # the item's place in the show's order: None for the closing
         if self._closing:
             return self._closing.pop(0)
+        if show.trails_last and self._closed and not self._tail:          # _show_now: there is room for them
+            self._tail = True
+            left = min(TRAILS_MAX_S, self._ends - self.cursor_ts)
+            log.info("schedule: %s has closed; %d s of trails from slot %d", show.id, left, self.next_slot)
+            return schedule.Item(schedule.T.ad_break, part="trails", brief="trails", target_s=round(left))
         done = (show.once or show.trails) and self._pos >= len(show.pattern)     # its order airs once, and it has
-        if show.trails and done and show.closing and not self._closed and not self._tail:
+        if show.trails and not show.trails_last and done and show.closing and not self._closed and not self._tail:
             self._tail = True
             left = min(TRAILS_MAX_S, self._ends - self.cursor_ts - show.closing_s)
             if left >= TRAILS_MIN_S:
@@ -229,6 +237,8 @@ class Producer:
             seg.work["order_pos"] = self._item_pos
         if item.part == "trails":
             seg.work["fill_to"] = self._ends              # the player fills it to the show's end, less its closing
+            if show.trails_last:
+                seg.work["after_closing"] = True          # the show is over: the break opens on the channel's ident
         if show.location:                                 # a special night: the whole show out there
             seg.work["location"] = show.location
             if show.fireworks:

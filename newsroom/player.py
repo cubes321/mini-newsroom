@@ -73,6 +73,11 @@ OVERLAY_HOOKS: dict = {}
 # A show's own say over the view, by show id: (segment, view, line index) -> None, after the engine has set it (Channel 8's
 # wildlife films: the hide view, filmed by day). scenes.SCENES draws a mode a show adds.
 VIEW_HOOKS: dict = {}
+# A show's own cards round each of its ad breaks, by show id: hook(seg) -> seg, the break as filled with its adverts
+# (entertainment/soap.py: "End of Part One" and "Part Two", 2026-12-15).
+BREAK_HOOKS: dict = {}
+# The kinds of card in a break whose sound is music of their own, so the bed stays silent under them.
+MUSIC_CARDS: set[str] = {"ident"}
 # A show's word that one of its segments went out, by show id: (segment, world) -> None. For records that must
 # outlive the archive (MAX_ARCHIVE is about a night): the wildlife log's sightings.
 AIRED_HOOKS: dict = {}
@@ -269,7 +274,8 @@ class Player:
                 self._unheard = True
                 log.warning("slot %d line %d: no audio (%s); the picture runs on", self.current.slot_id,
                             self.line_idx + 1, e)
-        if self.current.type is SegmentType.bumper or self._kind() == "ident":
+        if (self.current.type is SegmentType.bumper or self._kind() == "ident"
+                or self._card_kind() in MUSIC_CARDS):
             self._set_music(0.0)            # the tune is the sound
         elif self.current.type in CARDS:
             self._set_music(0.25)       # the card's line is silence; the bed is the sound
@@ -281,6 +287,15 @@ class Player:
 
     def _kind(self) -> str:
         return (self.current.work.get("continuity") or {}).get("kind", "") if self.current else ""
+
+    def _card_kind(self) -> str:
+        """The kind of the card on now in a break of cards and adverts (a show's trails, a soap's parts): the last
+        card cue at or before the line playing."""
+        if not self.current or self.current.type is not SegmentType.ad_break:
+            return ""
+        at = sum(l.duration_s or 0.0 for l in self.current.lines[:self.line_idx]) + 0.01
+        cues = [c for c in self.current.cues if c.kind == "advert" and c.at_s <= at]
+        return ((max(cues, key=lambda c: c.at_s).payload.get("card") or {}).get("kind", "")) if cues else ""
 
     def _line_done(self, now: float) -> bool:
         line = self.current.lines[self.line_idx]
@@ -633,6 +648,8 @@ class Player:
                 seg = continuity.trails_break(seg, self._trails_s(seg, now), self.ads, self.cont, now)
             elif seg.type is SegmentType.ad_break and not seg.lines:
                 seg = adverts.break_segment(seg, self.ads)     # its adverts are picked as it airs
+                if seg.show in BREAK_HOOKS:                    # the show's own cards round them (a soap's parts)
+                    seg = BREAK_HOOKS[seg.show](seg)
             if (not seg.work.get("at_ts") and seg.lines
                     and (pin := self._pin_within(now, seg.lines[0].duration_s or 0.0)) is not None):
                 self._cut_to(pin, now)               # its first line would run into the mark: left out

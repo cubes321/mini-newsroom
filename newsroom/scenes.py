@@ -310,7 +310,11 @@ def _elapsed(v: View, t: float) -> float:
 @lru_cache(maxsize=8)
 def ident_onsets(show: str) -> list[float]:
     """The tune's note times in this show's arrangement: the ident lands a piece on each."""
-    from . import jingle
+    from . import assets, jingle
+
+    music = assets.IDENT_MUSIC.get(show, show)
+    if music in jingle.ONSETS:                       # a tune of its own (Marina Row's theme)
+        return jingle.onsets(voicing=music)
     return jingle.onsets(voicing=show if show in jingle.VOICINGS else "news")
 
 

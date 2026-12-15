@@ -9,8 +9,9 @@ for each episode. Both are on the "soap" route (Sonnet unless config.toml routes
 The episode is written live, scene by scene, as interview items whose every line is a character (speaker "guest",
 guest_name the character), like Wexley Wits' rounds. Each scene's brief carries its plan ("{s3}"), and every
 scene is given the whole episode and what the scenes before it say, since they are written side by side before
-any airs. The cliffhanger scene is the show's closing item, so it lands at the end of the slot; spare minutes go
-to adverts before it.
+any airs. The cliffhanger scene is the show's closing item, with the end credits after it, and spare minutes go to
+the channel's trails after those (Show.trails_last). The opening titles, the breaks' part cards, the sting on the
+last line and the credits are entertainment/soap_cards.py's.
 
 Fiction inside the town (writers.FICTION_SHOWS): no character becomes a resident, gets a memory or makes the
 news, and its archive entries say only that it aired. Its actors are residents. On air it is bare
@@ -54,6 +55,7 @@ SCENE_S = 100.0                    # asked 250 words, Haiku writes 110-160 (60-7
 PLAN_TOKENS = 48000
 PLAN_TIMEOUT_S = 540.0
 SPARE_S = 60.0                     # a side scene
+TITLES_S, CREDITS_S = 27.0, 35.0           # the opening titles and the end credits, as the theme runs (soap_cards.py)
 ARC_EPISODES = 6
 BOOK_FROM = "18:30"
 TASK = "soap" if "soap" in CONFIG.llm.routes else "senior_editor"     # Sonnet, either way, as config.toml stands
@@ -608,8 +610,11 @@ def template(seg_type, world, rng: random.Random, part: str, work: dict, brief: 
 # ------------------------------------------------------------------ the show
 
 def show(series: Series, spares: int = SPARES) -> Show:
-    """Titles, the scenes, the plan's side scenes for spare minutes (three, then a break), the channel's trails for
-    any minutes left, and the cliffhanger scene last, at the end of the slot. The order airs once (Show.trails)."""
+    """The bumper and the opening titles, the scenes, the plan's side scenes for spare minutes (three, then a break),
+    then the cliffhanger scene and the end credits (the closing), and the channel's trails for any minutes left after
+    them (Show.trails_last: before 2026-12-15 the trails came before the cliffhanger, and the episode seemed to end
+    five minutes early). The order airs once (Show.trails). The titles, the credits and the breaks' part cards are
+    entertainment/soap_cards.py's."""
     scenes = tuple(I(T.interview, brief="{s%d}" % (k + 1), target_s=SCENE_S) for k in range(SCENES - 1))
     side: list = []
     for k in range(1, spares + 1):
@@ -618,16 +623,56 @@ def show(series: Series, spares: int = SPARES) -> Show:
             side.append(T.ad_break)       # none after the last: the trails are the break there
     return Show(
         series.id, series.title.upper(), series.title.upper(), series.colour,
-        pattern=(T.bumper, *scenes, *side),
-        loop_from=SCENES,                 # the side scenes: the closing may come any time after the planned scenes
+        pattern=(T.bumper, I(T.bumper, brief="titles", target_s=TITLES_S), *scenes, *side),
+        loop_from=SCENES + 1,             # the side scenes: the closing may come any time after the planned scenes
         whole_order=True,                 # every planned scene airs, however long they ran
         trails=True,
-        closing=(I(T.interview, brief="{s%d}" % SCENES, target_s=SCENE_S),),
+        trails_last=True,
+        closing=(I(T.interview, brief="{s%d}" % SCENES, target_s=SCENE_S),
+                 I(T.bumper, brief="credits", target_s=CREDITS_S)),
         target_s={T.bumper: 10.0, T.interview: SCENE_S, T.ad_break: 60.0},
         cast=("guest",), lead="guest", cast_by_type={T.interview: ("guest",)},
         station=f"{series.title}, the soap on Channel 8, Port Wexley's second channel",
         tone=series.tone, light=False, repeats_overnight=False,
     )
+
+
+def _part(show_id: str, pos: int | None) -> int:
+    """Which part of the episode a break at `pos` in the order ends: one more than the breaks before it."""
+    sh = schedule.SHOWS.get(show_id)
+    if sh is None or pos is None:
+        return 1
+    return 1 + sum(schedule.as_item(e).type is T.ad_break for e in sh.pattern[:pos])
+
+
+def fill(seg, world: World, series: Series):
+    """workers.READY_HOOKS: the opening titles and the end credits, made from tonight's episode; None for the rest,
+    which the station makes as usual."""
+    from . import soap_cards
+
+    if seg.type is not T.bumper or seg.brief not in ("titles", "credits"):
+        return None
+    ep = tonight(world, series)
+    music = soap_cards.ensure_music()
+    return (soap_cards.titles if seg.brief == "titles" else soap_cards.credits)(seg, series, ep, music)
+
+
+def break_cards(seg, series: Series):
+    """player.BREAK_HOOKS: a break inside the episode opens on "End of Part One" and closes on "Part Two". The
+    trails, after the credits, are the channel's, and have none."""
+    from . import soap_cards
+
+    if seg.part == "trails" or not seg.lines or (music := soap_cards.ensure_music(render_now=False)) is None:
+        return seg                    # no adverts: the player passes it over; and never a 20-second render here
+    return soap_cards.part_cards(seg, series, _part(seg.show, seg.work.get("order_pos")), music)
+
+
+def add_sting(seg, world: World, series: Series) -> None:
+    """workers.VOICED_HOOKS: the sting after the cliffhanger's last line, on the held shot."""
+    from . import soap_cards
+
+    if seg.brief == "{s%d}" % SCENES and seg.lines:
+        seg.lines.append(soap_cards.sting_line(soap_cards.ensure_music()["sting"], seg.lines[-1]))
 
 
 _SCENE = """
@@ -669,8 +714,10 @@ def tonights_order(series: Series, sh: Show) -> Show:
 
 def register(series: Series):
     """Put the series on air through the engine's registries. Returns an undo."""
-    from newsroom import assets, continuity, locations, player, scenes, world as world_mod, workers, writers
+    from newsroom import assets, continuity, jingle, locations, player, scenes, world as world_mod, workers, writers
     from newsroom.writers import _COMMON_RULES
+
+    from . import soap_cards
 
     sh = show(series)
     saved_marks, saved_ids = dict(locations.MARKS), dict(locations.BY_ID)
@@ -684,7 +731,8 @@ def register(series: Series):
     player.SEATS[sh.id] = 3
     player.BARE_SHOWS.add(sh.id)
     assets.IDENTS[sh.id] = (assets.CONFIG.paths.assets / f"bumper_{sh.id}.wav", series.ident or series.title)
-    assets.IDENT_MUSIC[sh.id] = "inquiry"                         # the cello in the minor, until it has its own theme
+    assets.IDENT_MUSIC[sh.id] = sh.id                             # its own theme's first bars (soap_cards.ident_stem)
+    jingle.ONSETS[sh.id] = soap_cards.IDENT_ONSETS
     assets.IDENT_VOICES[sh.id] = continuity.VOICE
     # The engine calls these with its own arguments, by position: the series goes in by closure.
     workers.IDLE_JOBS.append((lambda world, now=None: should_commission(world, series, now),
@@ -700,6 +748,16 @@ def register(series: Series):
     writers.AFTER_HOOKS[sh.id] = lambda seg, world: after(seg, world, series)
     player.AIRED_HOOKS[sh.id] = lambda seg, world: stamp(seg, world, series)
     writers.LINE_CAPS[sh.id] = 28
+    # Its titles, part cards, sting and credits (soap_cards.py)
+    workers.READY_HOOKS[sh.id] = lambda seg, world: fill(seg, world, series)
+    workers.VOICED_HOOKS[sh.id] = lambda seg, world: add_sting(seg, world, series)
+    player.BREAK_HOOKS[sh.id] = lambda seg: break_cards(seg, series)
+    player.VIEW_HOOKS[sh.id] = lambda seg, v, line_idx: soap_cards.view(seg, v)
+    player.MUSIC_CARDS.add(soap_cards.PART_KIND)
+    modes = {soap_cards.TITLES_MODE: soap_cards.draw_titles, soap_cards.CREDITS_MODE: soap_cards.draw_credits,
+             soap_cards.PART_MODE: soap_cards.draw_part}
+    scenes.SCENES.update(modes)
+    scenes.NO_CLOCK.update(modes)
     for reg in (writers.BOOKED_SHOWS, writers.DEBATE_SHOWS, writers.UNFILED_SHOWS, writers.FICTION_SHOWS):
         reg.add(sh.id)
     undo_creative = creative.register(
@@ -724,8 +782,13 @@ def register(series: Series):
             world_mod.PINNED_VOICES.pop(p.character, None)
         for reg in (player.SEATS, assets.IDENTS, assets.IDENT_MUSIC, assets.IDENT_VOICES, writers.SHOW_SYSTEMS,
                     writers.BRIEF_HOOKS, writers.PROMPT_HOOKS, writers.TEMPLATE_HOOKS, writers.CHECK_HOOKS,
-                    writers.AFTER_HOOKS, writers.LINE_CAPS, player.AIRED_HOOKS):
+                    writers.AFTER_HOOKS, writers.LINE_CAPS, player.AIRED_HOOKS, workers.READY_HOOKS,
+                    workers.VOICED_HOOKS, player.BREAK_HOOKS, player.VIEW_HOOKS):
             reg.pop(sh.id, None)
+        jingle.ONSETS.pop(sh.id, None)
+        for mode in modes:
+            scenes.SCENES.pop(mode, None)
+            scenes.NO_CLOCK.discard(mode)
         writers._PLACE.pop((sh.id, T.interview), None)
         for reg in (player.BARE_SHOWS, writers.BOOKED_SHOWS, writers.DEBATE_SHOWS, writers.UNFILED_SHOWS,
                     writers.FICTION_SHOWS):

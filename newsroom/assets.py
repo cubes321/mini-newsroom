@@ -195,7 +195,7 @@ def ensure_bumper(show: str = "news") -> Path:
         log.info("baking bumper from %s -> %s", stem.name, path.name)
         ident = tts.synthesize(text, voice_id, CONFIG.paths.cache / f"_ident_{key}.wav", lang=lang)
         voice, _ = sf.read(str(ident.wav_path), dtype="float32")
-        voicing = music if music in jingle.VOICINGS else "news"
+        voicing = music if jingle.has_voicing(music) else "news"
         _write(path, _ident_mix(_load(stem), voice, jingle.onsets(voicing=voicing)[-1] + VOICE_AFTER_S))
         said_path(path).write_text(said, encoding="utf-8")
         return path

@@ -90,6 +90,9 @@ class Show:
                                      # Channel 8's shows went round stock items that repeated and made up the town
                                      # (the creative editor, 2026-12-04); the plans and their booked backups fill the
                                      # slot now. Needs a closing.
+    trails_last: bool = False        # with trails: the break comes after the closing, not before it (producer.py).
+                                     # Marina Row's cliffhanger is its closing, and with the trails before it the
+                                     # episode seemed to end five minutes early (the user, 2026-12-15)
     briefs: dict[T, tuple[str, ...]] = field(default_factory=dict, hash=False)   # angles, in turn, per type
     location: str = ""               # a backdrop id: the whole show is out there, no studio (a special night)
     fireworks: tuple[str, str] = ()  # ("19:30", "19:50"): fireworks overhead then, on location

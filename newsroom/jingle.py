@@ -302,8 +302,19 @@ def _events(m: Motif, transpose: int, tempo: float, minor: bool) -> list[tuple[f
     return out
 
 
+# A show's ident to a tune of its own, not the station's in a voicing (Marina Row's theme, 2026-12-15): its note
+# times, for the logo's five pieces and the spoken ident after the last, by its music's name (assets.IDENT_MUSIC).
+ONSETS: dict[str, list[float]] = {}
+
+
+def has_voicing(name: str) -> bool:
+    return name in VOICINGS or name in ONSETS
+
+
 def onsets(name: str = DEFAULT, voicing: str = "news") -> list[float]:
     """When each note of the tune starts, in seconds: the logo reveals one piece per onset."""
+    if voicing in ONSETS:
+        return list(ONSETS[voicing])
     transpose, tempo = VOICINGS[voicing]
     return [s for s, _, _ in _events(MOTIFS[name], transpose, tempo, voicing in MINOR_VOICINGS)]
 

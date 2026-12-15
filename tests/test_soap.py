@@ -117,11 +117,14 @@ def _stub(monkeypatch, scene=None, fail=False):
 def test_marina_row_follows_wits_bare_and_never_wraps_onto_a_scene(channel):
     assert schedule.show_at(_at(20, 25)).id == "marina" and schedule.show_end(_at(20, 25)) == _at(20, 40)
     sh = schedule.get("marina")
-    loop = [sh.item(pos) for pos in range(soap.SCENES, len(sh.pattern))]          # the spare minutes, once
+    assert sh.loop_from == soap.SCENES + 1 and sh.item(1).type is T.bumper and sh.item(1).brief == "titles"
+    loop = [sh.item(pos) for pos in range(sh.loop_from, len(sh.pattern))]          # the spare minutes, once
     briefs = [it.brief for it in loop if it.type is T.interview]
     assert briefs == ["{x%d}" % k for k in range(1, soap.SPARES + 1)] and sh.trails    # never one twice, no wrap
     assert [it.type for it in loop[:4]] == [T.interview] * 3 + [T.ad_break]           # three side scenes, a break
-    assert sh.closing[0].brief == "{s%d}" % soap.SCENES                   # the cliffhanger lands at the end
+    # The cliffhanger, then the credits (2026-12-15), and the trails after them
+    assert [(it.type, it.brief) for it in sh.closing] == [(T.interview, "{s%d}" % soap.SCENES), (T.bumper, "credits")]
+    assert sh.trails_last
     assert "marina" in player.BARE_SHOWS and "marina" in writers.FICTION_SHOWS and player.SEATS["marina"] == 3
     assert world_mod.PINNED_VOICES["Queenie Kernick"] == ("bf_trethowan", 1.0, "b")
     assert scenes.PINNED_LOOKS["Sal Annear"] == M.characters["Sal Annear"].look
@@ -423,9 +426,11 @@ def test_tonights_order_has_the_plans_side_scenes_and_no_quiet_moment(channel, m
     assert len(M.quiet) >= soap.QUIET_NEEDED
 
 
-def test_marina_row_ends_on_its_cliffhanger_at_twenty_to_nine_with_trails_before_it(channel, monkeypatch):
-    """At the lengths of 2026-12-04 (scenes 33-95 s, side scenes about 50), the plan's seven side scenes, the
-    trails, and the cliffhanger scene by 20:40."""
+def test_marina_row_ends_on_its_cliffhanger_and_credits_with_the_trails_after_them_by_twenty_to_nine(channel,
+                                                                                                    monkeypatch):
+    """At the lengths of 2026-12-04 (scenes 33-95 s, side scenes about 50), the titles, the plan's seven side scenes,
+    the cliffhanger scene, the credits, and the trails after them (Show.trails_last, 2026-12-15: before then the
+    trails came first and the episode seemed to end five minutes early), done by 20:40."""
     from newsroom.buffer import Buffer
     from newsroom.producer import Producer
 
@@ -444,10 +449,13 @@ def test_marina_row_ends_on_its_cliffhanger_at_twenty_to_nine_with_trails_before
             ended = ts
             break
         segs.append(seg)
-        p.cursor_ts = ts + {T.bumper: 6, T.ad_break: seg.target_s}.get(seg.type, 66 if seg.brief.startswith("{s") else 50)
+        p.cursor_ts = ts + ({T.ad_break: seg.target_s, T.bumper: seg.target_s if seg.brief else 6}.get(seg.type)
+                            or (66 if seg.brief.startswith("{s") else 50))
     assert ended is not None and abs(ended - _at(20, 40)) <= 60
+    assert segs[1].brief == "titles"
     assert [s.brief for s in segs if s.brief.startswith("{x")] == ["{x%d}" % k for k in range(1, 8)]
-    assert [s for s in segs if s.part == "trails"] and segs[-1].brief == "{s%d}" % soap.SCENES
+    assert [s.brief for s in segs[-3:]] == ["{s%d}" % soap.SCENES, "credits", "trails"]
+    assert segs[-1].part == "trails" and segs[-1].work["fill_to"] == _at(20, 40)
 
 
 def test_a_series_with_few_quiet_moments_asks_the_one_that_comes_round_to_differ(channel, monkeypatch):
@@ -481,7 +489,8 @@ def test_every_planned_scene_airs_before_the_cliffhanger_even_when_the_scenes_ru
             p.cursor_ts = ts + seg.target_s * (1.0 if seg.type in (T.bumper, T.ad_break) else factor)
         planned = [b for b in briefs if b and b.startswith("{s")]
         assert planned == ["{s%d}" % k for k in range(1, soap.SCENES + 1)], (factor, briefs)
-        assert briefs[-1] == "{s%d}" % soap.SCENES
+        end = briefs.index("credits")
+        assert briefs[end - 1] == "{s%d}" % soap.SCENES and briefs[end + 1:] in ([], ["trails"])
 
 
 def test_a_season_near_tonight_reaches_the_episode_planner_and_none_otherwise(channel, monkeypatch):

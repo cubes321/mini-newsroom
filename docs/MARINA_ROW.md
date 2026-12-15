@@ -100,6 +100,16 @@ Harriet's aprons.
   written in front of a line goes, directions in brackets or as lines of their own are dropped, and a speaker
   calling themselves by name loses the name; the planned closing line is never touched. No captions,
   ticker or clock; each scene on its own set with its cast on their marks, in their actors' looks and voices.
+- **Titles, parts and credits (2026-12-15, entertainment/soap_cards.py)**: with the trails before the cliffhanger
+  and no credits, the episode seemed to end five minutes early and then stopped dead (the user, watching the
+  2026-12-15 evening). Now: the bumper, then opening titles to the soap's own theme (the four sets, empty, then the
+  title over the Row and "Episode 5" with its title); each break inside the episode opens on "End of Part One" and
+  closes on "Part Two" (cards of the break itself, `player.BREAK_HOOKS`, so the closing never comes between them);
+  the cliffhanger's last line gets a sting on the held shot; then the end credits over its set, darkened
+  (tonight's characters and their actors, the writers, the music, Channel 8's card); then the trails, after it all
+  (`Show.trails_last`), which open on the channel's ident as a gap does. The theme is code-rendered in three
+  arrangements, chosen by ear (`python -m entertainment.soap_cards audition <folder>`); it renders once into
+  data/soap/_theme.
 - **Fiction**: no character becomes a resident, no headline or story comes of it, and its archive entries keep
   only that they aired. Its actors are residents, with their own voices.
 

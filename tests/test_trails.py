@@ -60,7 +60,7 @@ def test_the_order_airs_once_then_trails_sized_to_the_closing_then_the_closing(o
     trails = [s for s in trial if s.part == "trails"]
     assert len(trails) == 1 and trails[0].type is T.ad_break
     assert trails[0].target_s == min(TRAILS_MAX_S, 1200 - 770 - 45)
-    assert trails[0].work["fill_to"] == END
+    assert trails[0].work["fill_to"] == END and not trails[0].work.get("after_closing")
     assert trial[-1].part == "close" and trial[-2] is trails[0]
     assert not [s for s in trial if s.brief == "item 0" and s.slot_id > trails[0].slot_id]     # never round again
     assert segs[len(trial)].show == "after"
@@ -80,6 +80,30 @@ def test_too_little_time_for_trails_is_none(on_air):
     on_air["trial"] = replace(SHOW, pattern=SHOW.pattern[:2] + tuple(I(T.links, brief=f"item {k}") for k in range(n)))
     trial = [s for s in _plan() if s.show == "trial"]
     assert not [s for s in trial if s.part == "trails"] and trial[-1].part == "close"
+
+
+def test_trails_last_puts_the_break_after_the_closing_filled_to_the_shows_end(on_air):
+    """Show.trails_last (Marina Row, 2026-12-15): the order, the closing, then the trails, sized to the end of the slot
+    with nothing of the show after them; then AFTER at the hour, not early."""
+    on_air["trial"] = replace(SHOW, trails_last=True)
+    segs = _plan()
+    trial = [s for s in segs if s.show == "trial"]
+    assert [s.brief for s in trial if s.type is T.links][-1] == "close"
+    assert trial[-1].part == "trails" and trial[-2].part == "close"
+    assert trial[-1].target_s == min(TRAILS_MAX_S, 1200 - 770 - 45)
+    assert trial[-1].work["fill_to"] == END and trial[-1].work["after_closing"]
+    assert len([s for s in trial if s.part == "trails"]) == 1
+    assert segs[len(trial)].show == "after"
+
+
+def test_trails_last_with_too_little_time_left_goes_straight_on(on_air):
+    n = int((1200 - 50 - 45 - TRAILS_MIN_S + 30) // 90)
+    on_air["trial"] = replace(SHOW, trails_last=True,
+                              pattern=SHOW.pattern[:2] + tuple(I(T.links, brief=f"item {k}") for k in range(n)))
+    segs = _plan()
+    trial = [s for s in segs if s.show == "trial"]
+    assert not [s for s in trial if s.part == "trails"] and trial[-1].part == "close"
+    assert segs[len(trial)].show == "after"
 
 
 def test_tonights_order_comes_from_the_hook_as_the_show_starts(on_air, monkeypatch):
@@ -143,10 +167,12 @@ class _Ads:
 
 
 class _Cards:
-    def __init__(self, programmes=True):
-        self.programmes, self.n = programmes, 0
+    def __init__(self, programmes=True, ident=True):
+        self.programmes, self.ident, self.n = programmes, ident, 0
 
     def pick(self, kind, show, now=None):
+        if kind == "ident":
+            return _piece("ident", "Channel 8", 6.0) if self.ident else None
         if kind == "programmes":
             return _piece("programmes", "Later on Channel 8", 14.0) if self.programmes else None
         self.n += 1
@@ -159,11 +185,13 @@ def _kinds(seg: Segment) -> list[str]:
 
 
 @pytest.mark.parametrize("length", [45.0, 120.0, 240.0])
-def test_the_break_opens_on_the_programme_card_and_lands_near_its_length(length):
-    seg = continuity.trails_break(Segment(slot_id=9, type=T.ad_break, part="trails", show="trial"), length,
-                                  _Ads(), _Cards())
+def test_the_break_opens_on_the_ident_then_the_programme_card_and_lands_near_its_length(length):
+    """After a show's closing (Show.trails_last) the ident first, as a gap opens: straight from Marina Row's end to
+    the programme card was abrupt (the user, 2026-12-15)."""
+    seg = continuity.trails_break(Segment(slot_id=9, type=T.ad_break, part="trails", show="trial",
+                                          work={"after_closing": True}), length, _Ads(), _Cards())
     kinds = _kinds(seg)
-    assert kinds[0] == "card:programmes"
+    assert kinds[:2] == ["card:ident", "card:programmes"]
     assert abs(seg.duration_s - length) <= continuity.TRAILS_OVER_S
     assert "ad" in kinds
     for i in range(len(kinds) - continuity.TRAILS_EVERY):         # never more than TRAILS_EVERY adverts running
@@ -180,8 +208,21 @@ def test_a_break_too_short_for_anything_is_empty():
 
 def test_with_no_programme_card_it_starts_on_an_advert():
     seg = continuity.trails_break(Segment(slot_id=9, type=T.ad_break, part="trails", show="trial"), 90.0,
-                                  _Ads(), _Cards(programmes=False))
+                                  _Ads(), _Cards(programmes=False, ident=False))
     assert _kinds(seg)[0] == "ad"
+
+
+def test_with_no_ident_it_starts_on_the_programme_card():
+    seg = continuity.trails_break(Segment(slot_id=9, type=T.ad_break, part="trails", show="trial",
+                                          work={"after_closing": True}), 90.0, _Ads(), _Cards(ident=False))
+    assert _kinds(seg)[:2] == ["card:programmes", "ad"]
+
+
+def test_trails_before_a_closing_have_no_ident():
+    """Inside the show, the presenter's goodbye still to come (Wexley Wits, The Kettle's On): no ident there."""
+    seg = continuity.trails_break(Segment(slot_id=9, type=T.ad_break, part="trails", show="trial"), 90.0,
+                                  _Ads(), _Cards())
+    assert _kinds(seg)[:2] == ["card:programmes", "ad"]
 
 
 def test_the_player_fills_it_to_the_shows_end_less_its_closing_and_shows_the_card(on_air):

@@ -392,7 +392,7 @@ TRAILS_EVERY = 2                # adverts between two cards
 def trails_break(seg: Segment, length_s: float, ads_pool, cont_pool: Pool | None = None,
                  now: float | None = None) -> Segment:
     """Fill a show's trails (Show.trails, producer.py) to about `length_s`: the programme card ("Later on Channel 8")
-    first, then adverts, TRAILS_EVERY at a time, with a card (a trail, a notice, the tides) between, as a gap has them
+    first (after the channel's ident, for trails after the show's closing), then adverts, TRAILS_EVERY at a time, with a card (a trail, a notice, the tides) between, as a gap has them
     (GAP_PATTERN) but joined into one segment like an ad break. A piece that would run it past `length_s` by more than
     TRAILS_OVER_S is left out, so the closing comes on time; a break shorter than that has nothing in it, and the
     player passes it straight over. Each piece is a cue: an advert's card as an ad break has it, a card's slide as
@@ -402,11 +402,19 @@ def trails_break(seg: Segment, length_s: float, ads_pool, cont_pool: Pool | None
     p, now = cont_pool or pool(), now or schedule.now()
     pieces: list[Segment] = []
     total, n = 0.0, 0
-    card = p.pick("programmes", seg.show, now)
+    # After a show's closing (Show.trails_last) the channel's ident first, as a gap opens (GAP_PATTERN): straight from
+    # Marina Row's credits to the programme card was abrupt (the user, 2026-12-15). Trails before a closing are
+    # inside the show, the presenter's goodbye still to come, so none there.
+    ident = p.pick("ident", seg.show, now) if seg.work.get("after_closing") else None
+    lead = [x for x in (ident, p.pick("programmes", seg.show, now)) if x is not None]
+    card = None
     while total < length_s - TRAILS_OVER_S and n < 40:
         n += 1
-        piece = card if card is not None else ads_pool.pick(now)
-        card = None
+        if lead:
+            piece = lead.pop(0)
+        else:
+            piece = card if card is not None else ads_pool.pick(now)
+            card = None
         if piece is None:
             piece = p.pick("card", seg.show, now)            # no advert to be had: a card
             if piece is None:

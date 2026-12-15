@@ -1,5 +1,29 @@
 # Handover
 
+## Marina Row's titles, parts and credits (2026-12-15): built and tested, not yet aired
+
+Watching the 12-15 Channel 8 evening the user found Marina Row ended abruptly, "about 20:30": the last side scene
+cut straight into 5 minutes of trails, and the cliffhanger scene came after them (20:37 on the broadcast clock), then
+straight into Tideline. Built the same evening (`entertainment/soap_cards.py`, docs/MARINA_ROW.md "Titles, parts and
+credits"):
+
+- **Opening titles** after the bumper (about 27 s): the four sets, empty, dissolving, then the title over the Row and
+  "Episode N" with its title. A bumper with brief "titles", filled by `workers.READY_HOOKS` as the film's are.
+- **End of Part One / Part Two** cards inside each break of the episode (`player.BREAK_HOOKS`, the cards as cues of
+  the break, so the closing never lands between a card and its break; the bed silent under them, `MUSIC_CARDS`).
+- **A sting** after the cliffhanger's last line, on the held shot (`workers.VOICED_HOOKS`), then **end credits**
+  (about 35 s) over its set: tonight's characters and their actors, the writers, the music, Channel 8's card.
+- **Trails after the credits** (`Show.trails_last`, producer.py), opening on the channel's ident (only trails after
+  a closing: other shows' trails come before the presenter's goodbye and are unchanged).
+- **The theme**: an original tune, code-rendered, piano arrangement chosen by ear 12-15 over fiddle and flute
+  (audition in `data/contact-sheets/2026-12-15-marina-row-theme/`); cards approved on
+  `data/contact-sheets/2026-12-15-marina-row-titles-credits.png`. Rendered once into data/soap/_theme (done
+  12-15, about 20 s; never on the player's thread). The bumper's music is now the theme's first two bars
+  (`assets/music/ident_marina.wav`, `jingle.ONSETS` for the logo), in place of The Inquiry's borrowed cello.
+- **Open:** `assets/bumper_marina.wav` is re-baked from the new stem on the next run that plans the bumper (or by
+  hand once no station is on air). No continuity voice over the credits: "continues tomorrow" would be wrong, as
+  Channel 8 isn't nightly. Not yet seen on a running station: a scratch run of the 20:20 slot is the check.
+
 ## The 12-14 night reviewed (2026-12-15): clean, and the first real night on DeepSeek Flash 1214
 
 Channel 7 on the real town, Monday 18:43 to 06:43 (`station-2026-12-14-1843.log`, `--obs`, no pictures). Reviewed
