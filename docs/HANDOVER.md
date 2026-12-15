@@ -1,5 +1,29 @@
 # Handover
 
+## The 12-14 night reviewed (2026-12-15): clean, and the first real night on DeepSeek Flash 1214
+
+Channel 7 on the real town, Monday 18:43 to 06:43 (`station-2026-12-14-1843.log`, `--obs`, no pictures). Reviewed
+from the log, the call log (`data/llm_calls/2026-12-14.jsonl`, `2026-12-15.jsonl`) and `silencedetect`; no frames
+sampled. **Clean:** 664 segments, 49 adverts, 0 s filler, 0 errors, worst p99 19.6 ms. Haiku 577 calls, 3 validation
+fails, each right on the second attempt. All 14 OBS files have sound, none a silence over 3 s.
+
+- **DeepSeek Flash 1214 (the alias moved on 12-14, see config.toml) held.** 75 calls, one retry (documentary_research:
+  a timeline entry over its 300 characters). The replay's "about a quarter more output" is reasoning, not script:
+  visible output per call is about 12-09's (special sections 292 tokens vs 273, outlines 1,253 vs 1,128, story desk
+  923 vs 768), reasoning about double (sections 2,074 vs 1,050, story desk 5,517 vs 3,329; the editor's fell, 3,521
+  vs 5,334). Every NEXT the story desk dated was a real weekday and date; no weekday slips from DeepSeek all night
+  (two from Haiku, both dropped in code). The special editor is pickier: 4 specials, the documentary and 1 more
+  after midnight, against 9 and the documentary on 12-09, every pass with a reason ("specials within the last seven
+  days"). Read in full: "The Pool Figure That Isn't There", consistent and on the council rule (no figure before
+  the January papers); two guests both say "January isn't a no". Channel 8 has not yet had a night on 1214.
+- **The 12-12 fixes held** on a fog day with no ferry: the ferry was told tied up all night. One false flag: the
+  23:05 weather gave *tomorrow's* timetable, `ferry_off_slips` asked again, and the second draft said outright that
+  it hadn't run today.
+- **Open, low: the rest check stands 14 times.** "is still a story just covered; it stands" 14 times (2 on 12-09),
+  of 22 asks; most in the 23:00 rolling news (23:13 to 23:48), when fog and Harbour of Lights week left a thin
+  pool. On air no worse than 12-09 (the 23:00 hour: 47 distinct titles in 61 news items, against 49 in 59); each
+  costs a Haiku re-ask. Likely the looser tie of 12-12 (`9393a01`) firing where there is nothing else to tell.
+
 ## Open Mic and seasonal Marina Row (2026-12-14): the 22:30 stand-up built and rehearsed dry, not yet aired
 
 The user read the assessment of docs/CHANNEL8_PROPOSALS.md (the proposals are theirs; untracked) and chose two:
