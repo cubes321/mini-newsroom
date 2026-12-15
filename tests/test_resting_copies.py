@@ -98,3 +98,37 @@ def test_the_writer_is_asked_off_the_copy(monkeypatch):
     writers.script_segment(seg, w)
     assert len(asked) == 2 and f"NOT [{plaque}]" in asked[1] and "that story is resting until" in asked[1]
     assert seg.headline == "Harbour Lights Go Up Early"
+
+
+def _lights():
+    """t967 as it went to the pool at 19:49 on 2026-12-14, until Friday."""
+    w = world_mod.seed()
+    lights = w.update_thread(None, "Boats Try Their Strings of Lights Ahead of the Harbour of Lights",
+                             "Strings of lights to be tried again on Saturday before the Harbour of Lights.")
+    w.thread(lights).next_development = ("On Friday 18 December the two boats are tried one at a time at the fish "
+                                         "quay, both strings lit before the Harbour of Lights")
+    w.thread(lights).waits_until = (date.fromisoformat(w.last_date) + timedelta(days=4)).isoformat()
+    assert w.waiting(w.thread(lights))
+    return w, lights
+
+
+def test_the_desk_seeds_no_copy_of_a_resting_story():
+    """21:50 on 2026-12-14: t1093 seeded beside the resting t967, then 28 pool asks in the late news."""
+    from newsroom import desk
+    from newsroom.models import NewThread
+    w, lights = _lights()
+    before = len(w.threads)
+    who = w.people[0]
+    got = desk.seed(w, NewThread(title="Quay String Lights Still in Their Box Before the Parade",
+                                 status="The lights for the quay are still boxed.",
+                                 next_development="On Wednesday 16 December the lights are strung on the quay.",
+                                 people=[who.name]))
+    assert got.id == lights and len(w.threads) == before
+    assert who.id in w.thread(lights).people                         # their part joins the resting story
+    other = desk.seed(w, NewThread(title="Wexley Gulls Cast About for a Keeper Before the New Year",
+                                   status="The Gulls need a keeper.", next_development="On Tuesday a trial."))
+    assert other.id != lights and len(w.threads) == before + 1      # anything else still opens
+    w.thread(lights).waits_until = ""                                # back on its day: a new thread may open
+    again = desk.seed(w, NewThread(title="Quay String Lights Still in Their Box Before the Parade",
+                                   status="Still boxed.", next_development="On Wednesday they go up."))
+    assert again.id != lights

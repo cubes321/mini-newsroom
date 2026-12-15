@@ -507,13 +507,24 @@ def _apply(world: World, p: StoryPlan, only: set[str] | None, reach: set[str]) -
 
 
 def seed(world: World, nt: NewThread, who: str = "story desk") -> Thread:
-    """Open a new thread from a plan, with its people, and spend the guest's loose end it grew from."""
+    """Open a new thread from a plan, with its people, and spend the guest's loose end it grew from. Not where it
+    is a copy of a story resting in the pool (World.resting_copy): its people join that one instead. On 2026-12-14
+    the desk seeded t1093 "Quay String Lights Still in Their Box Before the Parade" from Jasper Fowle's loose end two
+    hours after t967, the boats' strings of lights, went to the pool until Friday; the news's writers took the open
+    t1093 again and again and were told it was the resting t967 (28 of the night's 51 pool asks, 23:00 to 23:50)."""
     people = _resolve_people(world, nt.people)
     guest = world.loose_ends_taken(nt.from_guest) if nt.from_guest else None
     if nt.from_guest and guest is None:
         log.info("%s seeded from %r's loose end, but nobody has that name", who, nt.from_guest)
     if guest is not None and guest.id not in people:
         people.insert(0, guest.id)                 # their loose end is news now, not a chat to come
+    if resting := world.resting_copy(nt.title):
+        for pid in people:
+            if pid not in resting.people and len(resting.people) < THREAD_PEOPLE:
+                resting.people.append(pid)
+        log.info("%s seed %r not opened: a copy of %s, resting until %s (%s)", who, nt.title, resting.id,
+                 resting.waits_until, resting.title[:60])
+        return resting
     t = world.seed_thread(nt.title, nt.status,
                           _no_scripted_result(world, nt.next_development, who, f"{nt.title} {nt.status}"), people)
     log.info("seeded thread %s: %s%s", t.id, t.title, f" (from {guest.name}'s loose end)" if guest else "")
