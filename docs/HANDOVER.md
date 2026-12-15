@@ -116,6 +116,23 @@ Channel 8 section, "to look at again once we've had a few more nights".
     now has 320 and is cut at a word past that (`_clip_words`, as `Arc.turning_point`); it is read only by the
     scene's writer. A test pins the real 249-character text whole and a runaway cut; 2 mutations killed (the cap
     back at 240, the clip removed), the comment control surviving. The suite passes: 1,691.
+  - **The plan's room grows with the arc (fixed 2026-12-15): `soap.PLAN_TOKENS` 32,000 → 48,000, `PLAN_TIMEOUT_S`
+    420 → 540.** Every logged first attempt since 2026-11-14 (same model throughout): 8-15k tokens out at arc
+    episodes 1-2, 18-26k at 3-4, and at 5 about 31k of thinking before the JSON began, at 115 tokens a second. The
+    prompt didn't double, but thinking more than doubled: what grew is what it must juggle (the last three episodes
+    634 → 1,980 characters, the open threads 870 → 2,238; the season line is 414 and the no-season arm above capped
+    too). Sonnet 5.5 refuses a separate thinking budget (`budget_tokens` is a 400), so room and effort are the
+    only levers. **Measured:** the logged episode-5 call replayed 4 times at each effort, max_tokens 64,000, the
+    plans read blind before unblinding. High: 25.0k, 34.5k, 29.9k, 29.5k out, 211-294 s, all inside the new room.
+    Medium: 3.7-4.0k (it barely thinks), 33-36 s. Read blind, the three best were all high (each answers who is
+    behind the green door, hits the three arc beats and files Queenie's 'just the Loft'); the medium plans were
+    middling, and one never answered the cliffhanger and contradicted itself. One high plan seated Sal both behind
+    the door and at Queenie's tea at four. **So effort stays high: the thinking buys the continuity.** Episode 6
+    may need more; 48,000 leaves about 13k above the highest seen.
+  - **Open, found on the way: `Episode.summary` has 600 and fails the whole plan past it**, as `knows` did. 2 of
+    the 8 replays ran over (691 and 603), one of them the best plan read; 1 of 27 logged plans failed on it, and the
+    median is 541. It is read by the next episodes' planner (`_previously`) and the creative editor. The same
+    `_clip_words` treatment as `knows` would keep a good episode.
 - **Mutations:** 30 of 30 killed on Open Mic and the Late News, and 5 on the seasons, with the no-op controls
   surviving. The suite passes: 1,688.
 - **A child was booked as a stand-up (fixed 2026-12-15).** Both voiced scratch runs booked "Lily Bramwell (Child,

@@ -48,8 +48,11 @@ SCENES = 9                         # 2026-11-19: six of 170 s aired at about 65 
 SCENE_S = 100.0                    # asked 250 words, Haiku writes 110-160 (60-77 s a scene); 200 asked gave fewer
 # The plan's call: Sonnet thinks at effort high, and thinking counts against max_tokens. A six-scene plan ran out at
 # 16,000 and was cut off mid-JSON (2026-11-19); nine took 15,082 of them. Its own room, so twelve don't run out.
-PLAN_TOKENS = 32000
-PLAN_TIMEOUT_S = 420.0
+# 2026-12-15: the thinking grows as the arc goes on (first attempts: 8-15k at episodes 1-2, 18-26k at 3-4, about 31k
+# of thinking at 5, which ran out at 32,000 with the JSON just begun), so 48,000. At the 115 tokens a second of the
+# capped call, 48,000 is about 420 s, so the timeout moves with it; a call that fits spends no more for the room.
+PLAN_TOKENS = 48000
+PLAN_TIMEOUT_S = 540.0
 SPARE_S = 60.0                     # a side scene
 ARC_EPISODES = 6
 BOOK_FROM = "18:30"
