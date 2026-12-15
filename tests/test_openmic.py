@@ -137,6 +137,22 @@ def test_the_locals_are_grown_ups_with_a_job_and_nobody_busy_on_channel_seven(ch
     assert all(x["local"] for x in again)
 
 
+def test_a_child_is_never_drawn_and_a_grown_up_whose_role_names_children_still_is(channel):
+    # Both scratch runs of 2026-12-15 booked "Lily Bramwell (Child, guy competition entrant)" for 22:30 in a pub:
+    # is_teen is for casting teenage voices and doesn't say "child".
+    w = _town()
+    for n, r in (("Lily Bramwell", "Child, guy competition entrant"), ("Alfie Rowe", "kid, crab-line champion"),
+                 ("Sophie Wrigley", "children's party entertainer, Port Wexley"),
+                 ("Eleanor Vance-Tully", "novelist, The Post Boat Girl")):
+        w.ensure_person(n, r, "resident")
+    drawn = set()
+    for day in range(1, 29):                                    # a month of draws
+        w.last_date = f"2027-02-{day:02d}"
+        drawn |= {x["name"] for x in openmic.locals_(w)}
+    assert not drawn & {"Lily Bramwell", "Alfie Rowe"}
+    assert {"Sophie Wrigley", "Eleanor Vance-Tully"} <= drawn
+
+
 def test_a_small_town_draws_its_worthies_too_but_never_its_officials(channel):
     w = world_mod.seed()                                        # one resident with a job: too few for two
     kinds = {p.name: p.kind for p in w.people}

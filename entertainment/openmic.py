@@ -189,6 +189,12 @@ def _off_the_mic(world: World) -> set[str]:
                                          for a in k["acts"] if a.get("local")}
 
 
+# A child's role, as the town writes them: world.is_teen is for casting teenage voices and says nothing of a child,
+# so both scratch runs of 2026-12-15 booked "Child, guy competition entrant" for 22:30 in a pub. Never "children's"
+# (a party entertainer, a choir leader), and "boy"/"girl" only leading the role (an author of The Post Boat Girl).
+CHILD_ROLE = re.compile(r"\b(child|kids?|toddler|baby|infant)\b|\bage(d)? ([1-9]|1[0-7])\b|^\s*(boy|girl)\b", re.I)
+
+
 def locals_(world: World) -> list[dict]:
     """Tonight's locals: a seeded draw on the date among grown-up residents with a job, not busy on Channel 7
     (unless that leaves fewer than two) and not on the mic or Channel 8 lately."""
@@ -198,7 +204,7 @@ def locals_(world: World) -> list[dict]:
 
     def drawn(kinds: tuple[str, ...], out: set[str]) -> list:
         return sorted((p for p in world.people if p.kind in kinds and not world_mod.is_teen(p.role)
-                       and p.name not in out and p.role and p.role != "resident"
+                       and not CHILD_ROLE.search(p.role or "") and p.name not in out and p.role and p.role != "resident"
                        and not world.presenter_named(p.name)), key=lambda p: p.name)
     pool = drawn(("resident",), resting)
     if len(pool) < LOCALS:                             # a new town: its worthies too, never its officials

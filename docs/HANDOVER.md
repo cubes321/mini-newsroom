@@ -65,7 +65,8 @@ Channel 8 section, "to look at again once we've had a few more nights".
 **Built** (`entertainment/openmic.py`, docs/ENGINE.md "Open Mic"; tests/test_openmic.py, 23):
 - **The night:** Des Kneebone comperes in the Harbour Lights' back room. Three locals and a visiting headliner,
   Des's spot, trails, and the closedown at 23:00.
-  - **The locals** are drawn in code: not busy on Channel 7, not on Channel 8 lately, not on the mic for 60 days.
+  - **The locals** are drawn in code: not busy on Channel 7, not on Channel 8 lately, not on the mic for 60 days,
+    and never a child (`openmic.CHILD_ROLE`, 2026-12-15, below).
   - **The booking** is one Sonnet call: each act's manner, seven to nine bits (set-up, punchline, tag), a closer,
     the headliner's name and home, and Des's gags.
   - **Fiction** (`writers.FICTION_SHOWS`): no set becomes a memory or the news. An act names nobody from the town.
@@ -93,6 +94,14 @@ Channel 8 section, "to look at again once we've had a few more nights".
     it succeeds, a second Sonnet call (about three minutes) a night. The 12-04 and 12-07 nights didn't hit it.
 - **Mutations:** 30 of 30 killed on Open Mic and the Late News, and 5 on the seasons, with the no-op controls
   surviving. The suite passes: 1,688.
+- **A child was booked as a stand-up (fixed 2026-12-15).** Both voiced scratch runs booked "Lily Bramwell (Child,
+  guy competition entrant)" for 22:30 in a pub. The draw said "grown-up residents" but filtered with
+  `world.is_teen`, which is for casting teenage voices and has no "child". `openmic.CHILD_ROLE` now keeps out a
+  child, a kid, a toddler, a baby, an infant, "aged 9", and a role that STARTS "boy" or "girl". It matches one of
+  the real town's 2,153 people (Lily). "Children's party entertainer" and the author of "The Post Boat Girl" stay
+  drawable, and a test pins both halves; 3 mutations killed (the guard removed, widened to `child\w*`, boy/girl
+  anywhere), the comment control surviving. Tonight's real draw from a copy of the town: Ada Kinsella, Enid Marsh,
+  Ivor Penrose. The suite passes: 1,690 (one of the two new tests is 47133eb's).
 
 **Rehearsed dry, five times** (an in-memory copy of the real town; the real booking and writer; no voices, no
 sound, nothing written to data/). The Channel 7 station was on air (12 hours from 18:43, `--obs`), so there was no
