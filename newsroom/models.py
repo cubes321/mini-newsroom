@@ -17,7 +17,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, BaseModel, BeforeValidator, Field, create_model, model_validator
+from pydantic import AfterValidator, AliasChoices, BaseModel, BeforeValidator, Field, create_model, model_validator
 
 from .locations import BACKDROP_IDS
 
@@ -273,8 +273,22 @@ Memo = Annotated[str | None, _clip_words(140)]
 # No example headline in it: it goes to every script, and the models copy an example's words.
 _HEADLINE_HELP = ("this item's own headline on the running order, a few words in Title Case; never empty: an item "
                   "with no story of its own has one too, saying what it shows")
-Headline = Annotated[str, _clip_words(90), Field(description=_HEADLINE_HELP)]
-Caption = Annotated[str, _clip_phrase(60)]
+# A stub where the words belong: on 2026-12-16 at 21:30 a Haiku bulletin came back as one unfinished line ("Port
+# Wexley's Sixth Form cookery group has...") under "headline": "Placeholder", "lower_third": "Placeholder", passed
+# every check and went out with both on screen. Failing it here makes the call try again with the error.
+_STUB_WORDS = {"placeholder", "tbd", "tba", "todo", "headline", "title", "caption", "lower third", "n/a", "xxx", "..."}
+
+
+def _not_a_stub(v: str) -> str:
+    t = v.strip().strip("[](){}<>").strip().lower()
+    if t in _STUB_WORDS or "placeholder" in t or "lorem ipsum" in t:
+        raise ValueError(f"{v!r} is a placeholder, not words for the screen: write this item's real words, "
+                         "and the whole script with them")
+    return v
+
+
+Headline = Annotated[str, _clip_words(90), AfterValidator(_not_a_stub), Field(description=_HEADLINE_HELP)]
+Caption = Annotated[str, _clip_phrase(60), AfterValidator(_not_a_stub)]
 # Models sometimes write "speaker_id" (the prompts say "speaker id"); accept both.
 SPEAKER_KEY = AliasChoices("speaker", "speaker_id")
 
@@ -448,7 +462,7 @@ class CallScript(BaseModel):
     lines: list[CallLine] = Field(min_length=3, max_length=14)
     headline: Headline = Field(min_length=4, max_length=90)
     # "Have Your Say: " and the whole question overran 60 in the first run, and a retry costs a call.
-    lower_third: Annotated[str, _clip_phrase(60)] = Field(min_length=4, max_length=60)
+    lower_third: Caption = Field(min_length=4, max_length=60)
     # Stripped first: a name of three spaces passed min_length and writers._guest_of took its first word.
     caller_name: Annotated[str, BeforeValidator(lambda v: v.strip() if isinstance(v, str) else v)] = Field(
         min_length=3, max_length=40, description="the caller's first name and surname")
@@ -476,10 +490,10 @@ class FeatureScript(BaseModel):
     lines: list[GuestLine] = Field(min_length=3, max_length=14)
     headline: Headline = Field(min_length=4, max_length=90)
     # On screen ("Report from ..."): cut at a word, not failed; a retry cost a whole feature on 2026-10-30.
-    location: Annotated[str, _clip_phrase(60)] = Field(min_length=4, max_length=60,
-                                                      description="the place in words, never a backdrop id")
+    location: Caption = Field(min_length=4, max_length=60,
+                              description="the place in words, never a backdrop id")
     backdrop: Backdrop
-    lower_third: Annotated[str, _clip_phrase(60)] = Field(min_length=4, max_length=60)   # likewise, the same day
+    lower_third: Caption = Field(min_length=4, max_length=60)   # likewise, the same day
     guest_name: str | None = Field(default=None, max_length=40)
     guest_role: str | None = Field(default=None, max_length=80)
     guest_gender: Gender = None
@@ -513,7 +527,7 @@ class ReviewScript(BaseModel):
     five that the town remembers; the owner, the cook or one of the players may speak for it."""
     lines: list[GuestLine] = Field(min_length=3, max_length=14)
     headline: Headline = Field(min_length=4, max_length=90)
-    lower_third: Annotated[str, _clip_phrase(60)] = Field(min_length=4, max_length=60)
+    lower_third: Caption = Field(min_length=4, max_length=60)
     place: Annotated[str, _clip_words(40)] = Field(
         max_length=40, description="its name as on the sign or the poster: 'The Gull's Rest', 'Saltby Players'")
     kind: Annotated[str, _clip_words(24)] = Field(
@@ -522,8 +536,8 @@ class ReviewScript(BaseModel):
         max_length=40, description="where it is, in a few words, never the town's own name: 'the back lane above "
                                    "the harbour'")
     # On screen ("Report from ..."): cut at a word, not failed; a retry cost a whole feature on 2026-10-30.
-    location: Annotated[str, _clip_phrase(60)] = Field(min_length=4, max_length=60,
-                                                      description="the place in words, never a backdrop id")
+    location: Caption = Field(min_length=4, max_length=60,
+                              description="the place in words, never a backdrop id")
     backdrop: Backdrop
     stars: int = Field(ge=1, le=5, description="out of five: most places three or four, a five is rare, a one rarer")
     verdict: Annotated[str, BeforeValidator(_no_stars), _clip_words(80)] = Field(
