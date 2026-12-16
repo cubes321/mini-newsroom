@@ -657,6 +657,20 @@ def fill(seg, world: World, series: Series):
     return (soap_cards.titles if seg.brief == "titles" else soap_cards.credits)(seg, series, ep, music)
 
 
+def view(seg, v, series: Series) -> bool:
+    """player.VIEW_HOOKS: the soap's cards. Titles or credits made before tonight's episode was booked take it up as
+    they play, if it has been since (a scratch night's titles, 2026-12-15, aired with no episode under the title)."""
+    from newsroom import world as world_mod
+
+    from . import soap_cards
+
+    card = seg.work.get("card")
+    if (card and card.get("card") in ("titles", "credits") and not card.get("booked") and not seg.repeat
+            and (w := world_mod.current()) is not None and (ep := tonight(w, series))):
+        soap_cards.rebook(card, series, ep)
+    return soap_cards.view(seg, v)
+
+
 def break_cards(seg, series: Series):
     """player.BREAK_HOOKS: a break inside the episode opens on "End of Part One" and closes on "Part Two". The
     trails, after the credits, are the channel's, and have none."""
@@ -752,7 +766,7 @@ def register(series: Series):
     workers.READY_HOOKS[sh.id] = lambda seg, world: fill(seg, world, series)
     workers.VOICED_HOOKS[sh.id] = lambda seg, world: add_sting(seg, world, series)
     player.BREAK_HOOKS[sh.id] = lambda seg: break_cards(seg, series)
-    player.VIEW_HOOKS[sh.id] = lambda seg, v, line_idx: soap_cards.view(seg, v)
+    player.VIEW_HOOKS[sh.id] = lambda seg, v, line_idx: view(seg, v, series)
     player.MUSIC_CARDS.add(soap_cards.PART_KIND)
     modes = {soap_cards.TITLES_MODE: soap_cards.draw_titles, soap_cards.CREDITS_MODE: soap_cards.draw_credits,
              soap_cards.PART_MODE: soap_cards.draw_part}

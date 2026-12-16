@@ -181,3 +181,22 @@ def test_undo_takes_the_soaps_onsets_away():
     undo()
     assert M.id not in jingle.ONSETS and M.id not in workers.READY_HOOKS and M.id not in player.BREAK_HOOKS
     assert soap_cards.TITLES_MODE not in scenes.SCENES
+
+
+def test_titles_made_before_the_booking_take_it_up_as_they_play(channel, music, monkeypatch):
+    """A scratch night (2026-12-15) booked the episode four minutes after its titles were made: they aired with no
+    "Episode 6" under the title."""
+    w = world_mod.seed()
+    monkeypatch.setattr(world_mod, "_WORLD", w)
+    hook = workers.READY_HOOKS[M.id]
+    titles = hook(Segment(slot_id=1, type=T.bumper, show=M.id, brief="titles"), w)
+    credits = hook(Segment(slot_id=2, type=T.bumper, show=M.id, brief="credits"), w)
+    v = scenes.View(show=M.id)
+    player.VIEW_HOOKS[M.id](titles, v, 0)
+    assert "episode" not in v.scene and v.scene["booked"] is False                       # not booked: no episode
+    ep = _booked(w, monkeypatch)
+    player.VIEW_HOOKS[M.id](titles, v, 0)
+    assert v.scene["episode"] == ep["number"] and v.scene["episode_title"] == ep["title"] and v.scene["booked"]
+    player.VIEW_HOOKS[M.id](credits, v, 0)
+    assert v.scene["set"] == ep["scenes"][-1]["set"]
+    assert {ch for ch, _ in v.scene["cast"]} == {who for sc in ep["scenes"] + ep["spares"] for who in sc["characters"]}

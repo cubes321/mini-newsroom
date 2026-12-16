@@ -224,9 +224,7 @@ def titles(seg, series, ep: dict | None, music: dict[str, Path]):
     row = next((s for s in sets if s.endswith("_row")), sets[-1])
     order = [s for s in sets if s != row] + [row]                       # the street last: the title goes over it
     card = {"card": "titles", "title": series.title, "sets": order, "colour": list(series.colour)}
-    if ep:
-        card |= {"episode": ep.get("number"), "episode_title": ep.get("title", "")}
-    return _card_segment(seg, music["titles"], card)
+    return _card_segment(seg, music["titles"], rebook(card, series, ep))
 
 
 def cast_tonight(series, ep: dict | None) -> list[list[str]]:
@@ -243,10 +241,22 @@ def cast_tonight(series, ep: dict | None) -> list[list[str]]:
 
 def credits(seg, series, ep: dict | None, music: dict[str, Path]):
     """Over the last scene's set (the cliffhanger's), darkened."""
-    last = ((ep or {}).get("scenes") or [{}])[-1].get("set") or next(iter(series.sets))
-    card = {"card": "credits", "title": series.title, "set": last, "cast": cast_tonight(series, ep),
-            "year": date.fromisoformat(ep["date"]).year if ep and ep.get("date") else date.today().year}
-    return _card_segment(seg, music["credits"], card)
+    return _card_segment(seg, music["credits"], rebook({"card": "credits", "title": series.title}, series, ep))
+
+
+def rebook(card: dict, series, ep: dict | None) -> dict:
+    """The card's part that comes from tonight's episode, and "booked" if it did. The titles can be made before the
+    episode is booked: a scratch night on 2026-12-15 booked it four minutes after, and they aired with no "Episode 6"
+    under the title. So the view asks again as they play (entertainment/soap.py, view)."""
+    if card.get("card") == "titles":
+        if ep:
+            card |= {"episode": ep.get("number"), "episode_title": ep.get("title", "")}
+    else:
+        last = ((ep or {}).get("scenes") or [{}])[-1].get("set") or next(iter(series.sets))
+        card |= {"set": last, "cast": cast_tonight(series, ep),
+                 "year": date.fromisoformat(ep["date"]).year if ep and ep.get("date") else date.today().year}
+    card["booked"] = bool(ep)
+    return card
 
 
 def part_cards(seg, series, part: int, music: dict[str, Path]):
