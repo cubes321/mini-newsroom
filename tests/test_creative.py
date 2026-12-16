@@ -354,7 +354,19 @@ def test_no_plan_is_read_close_to_air_or_once_the_booking_has_run_long(editor, m
     assert [s[1] for s in seen] == [soap.Arc, soap.Episode]
     assert creative.vet(w, "marina", "episode", "a plan", started=time.monotonic() - 300, margin=False) is None
     assert creative.vet(w, "kettle", "booking", "a plan", margin=False) is None      # notes only: never vetted
+    monkeypatch.setattr(schedule, "now", lambda: _at(19, 45))                  # a second draft would run past 19:50
+    assert creative.vet(w, "marina", "episode", "a plan", started=time.monotonic() - 300) is None
     assert len(seen) == 2
+
+
+def test_a_long_booking_well_ahead_of_air_is_still_read(editor, monkeypatch):
+    """Marina Row's episode on 2026-12-15: booked at 18:50 for 20:20, after Sonnet's 246 s, and not read."""
+    w = world_mod.seed()
+    monkeypatch.setattr(schedule, "now", lambda: _at(18, 46))
+    seen = _stub(monkeypatch, verdicts=[creative.Verdict(ok=False, notes=["The cliffhanger is answered twice."])])
+    assert creative.vet(w, "marina", "episode", "a plan", started=time.monotonic() - 300) == [
+        "The cliffhanger is answered twice."]
+    assert [s[1] for s in seen] == [creative.Verdict]
 
 
 def test_an_editor_that_cant_be_reached_lets_the_plan_stand(editor, monkeypatch):

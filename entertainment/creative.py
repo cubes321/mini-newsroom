@@ -51,7 +51,10 @@ TASK = "creative" if "creative" in CONFIG.llm.routes else "senior_editor"
 MAX_TOKENS = 16000                 # thinking counts against it, and the Opus provider's own default is 4000
 REVIEW_TIMEOUT_S, VET_TIMEOUT_S = 120, 90
 VET_MARGIN_S = 30 * 60             # no vet this close to air: the booking must not be held
-VET_BUDGET_S = 240                 # nor once the booking has already taken this long
+# Nor one that, with a second draft as long as the first took, would run into that margin: a fixed 240 s budget
+# skipped Marina Row's episode on 2026-12-15, booked at 18:50 for 20:20 after Sonnet's 246 s (its plan has up to 540 s
+# since 92fffda). The budget stands only for a plan with no time to air to go by.
+VET_BUDGET_S = 240
 CATCH_UP_DAYS = 7                  # a night whose review was missed (the station was closed) is still reviewed
 NOTE_DAYS = 21                     # notes older than this are no longer the planner's business
 ITEM_CHARS, SHOW_CHARS = 2500, 40_000    # the words read: each item's, and a programme's in all
@@ -685,10 +688,17 @@ def vet(world: World, show_id: str, what: str, plan_text: str, context: str = ""
     if e is None or not e.vetted or not _on():
         return None
     now = schedule.now()
-    if margin and e.airs_at and now > _at(e.airs_at, now) - VET_MARGIN_S:
-        log.info("creative editor: %s's %s not read: too close to air", e.title, what)
-        return None
-    if started is not None and time.monotonic() - started > VET_BUDGET_S:
+    took = time.monotonic() - started if started is not None else 0.0
+    if margin and e.airs_at:
+        cutoff = _at(e.airs_at, now) - VET_MARGIN_S
+        if now > cutoff:
+            log.info("creative editor: %s's %s not read: too close to air", e.title, what)
+            return None
+        if now + VET_TIMEOUT_S + took > cutoff:
+            log.info("creative editor: %s's %s not read: no time for a second draft before air (the first took %d s)",
+                     e.title, what, took)
+            return None
+    elif took > VET_BUDGET_S:
         log.info("creative editor: %s's %s not read: the booking has taken long enough", e.title, what)
         return None
     user = (f"{_programme(e)}\n\n" + (h + "\n\n" if (h := _history(world, e, numbered=False)) else "")
