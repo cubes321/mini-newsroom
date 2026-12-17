@@ -1,5 +1,64 @@
 # Handover
 
+## The 12-17 day reviewed (2026-12-17): clean on air, but the pool overflowed and three shows repeated themselves
+
+Channel 7 on the real town, Thursday 07:59 to 18:00 (`data/daytime_channel7.cmd`, which now ends at 18:00, not 19:00;
+`station-2026-12-17-0759.log`, `--obs`, no pictures; backup `world.backup-2026-12-17-0759-pre-daytime.json`).
+Reviewed from the log, the call log and `silencedetect`; no frames sampled. Notes in
+`data/contact-sheets/2026-12-17-daytime/` (REVIEW.md, sound.txt, pool_spill.txt). **Clean:** 827 segments, 39 adverts,
+0 s filler, worst p99 13.7 ms. Haiku 1108 calls, 4 validation fails, each right on the second attempt; Sonnet 8,
+DeepSeek 56; no template. Every file from Morning Tide to the 18:00 news has sound, none a silence over 2.5 s.
+Neither 12-16 fix was exercised: no placeholder came back, and The Inquiry doesn't air by day.
+
+- **The running-stories pool overflowed the thread list.** From 13:10, 35 "N threads, all open; keeping them all past
+  the cap of 120", never logged before. Stories waiting for a later day don't count as live and nothing retired them:
+  at each one's day it named another and waited again (the darts thriller had not moved in 29 days, the allotment
+  squash in 26). Waiting: about 50 on 11-28, 68 this morning, 95 at 18:00; the day ended with 132 threads, all open,
+  so `_cap_threads` had dropped every faded and closed thread (faded: 33 on 11-28, 17 this morning, 0). Nothing was
+  left for the desk to revive, and the merged threads' `merged_into` redirects went with them. **Fixed (`d4bfbf9`,
+  pushed, unaired):** `[story] max_pool_threads = 60`; past it `fade_threads` fades the waiting stories that have gone
+  longest without moving (then fewest mentions) and clears their `waits_until`, so a revived one starts afresh. With
+  `max_live_threads = 40` that leaves 20 places under 120 for faded stories (a test holds the two to that).
+  Stories faded together now leave the list least covered first (`_cap_threads` breaks the `faded_ts` tie by mentions).
+  - **What the next real-town run does:** it fades 35 of the 95; the list is still 132, so the first new thread
+    deletes 13 of them and each later one another, until the faded fit under 120. `pool_spill.txt` lists the 35 and
+    marks the 13 (the library leak, the ice machine, the town hall clock...). The well covered (t524 wall survey 74x,
+    t1027 cannery history 24x, t1041 wall hearing 12x) fade but stay longest. What was dropped today isn't restored.
+- **Have Your Say's travel, word for word five times in the hour.** Every link from 09:57 began "Right, let's get you
+  up to speed on the roads and the tide before we go back to the phones" and read the same ferry times; SAID SO FAR
+  showed the last one whole and it was copied (12-11 the same: "Right, let's sort the travel, because the fog has
+  everyone guessing" x5). **Fixed (`0e13414`, pushed, unaired):** a link sees the earlier links by headline and first
+  eight words; the travel (its brief only, not Jonah's opening or sum-up) is told it is an update, shorter, leading on
+  what comes next; `writers.link_echoes` covers the phone-in's links by their opening (not the caption, rightly the
+  same each time), and the re-ask is kept only with no more tide or ferry slips, as the tide check has already run.
+  On past calls it would have asked again for 2 of 3 on 11-06, 2 of 5 on 12-11 and 4 of 5 today.
+- **Out and About went back over its first half.** The cannery-loft painter at 15:03 and 15:37 (Mirela Quoyle, "this
+  time it's a studio"), the Harrow Street market cook at 15:07 and 15:42 ("Dev's back with me"), the estuary birds at
+  15:14 and 15:34. Ten feature angles for thirteen features, handed out in the same order every afternoon, so the
+  eleventh to thirteenth were the first three again (12-11 had the painter's loft twice too). **Fixed (`06a8b40`,
+  pushed, unaired):** fifteen angles (a sport or pastime, a shop worth the trip, an outing with animals, the next town
+  along, out on the water), and `writers._same_outing` asks again for a feature sharing two subject words with one
+  earlier that afternoon. On the four logged afternoons (11-27, 11-28, 12-11, 12-17) two words caught every revisit
+  (Kessick Bay twice, Ruth Ferrar's paintings twice, the painter's loft, the estuary) and nothing else; one would
+  have taken any two items "above" or at "the cannery".
+- **Rock Pool: Gully's beach poem four times in 41 minutes** (16:09, 16:18, "Again" 16:28, "Once More" 16:37). The
+  brief put every poem "on the beach" and `_POEM_WORDS` drops "beach", so the titles left nothing to compare.
+  **Fixed (`06a8b40`):** the brief asks for one thing from the town or the sea, named in the headline (no examples:
+  they come back, as story time's did), and `writers._same_poem` asks again for a poem sharing a subject word with an
+  earlier one, or naming none once there has been one. Poems keep their own word list (`_POEM_LITTLE`): the harbour or
+  the sea is what a poem is about, where `_FORMAT_WORDS` drops them as places. On the logs: 12-11 2 re-asks, 12-17 3.
+- **Open, not fixed:**
+  - "Just covered" re-asks: 57, of which 34 stood (60%, the nights' rate), more per hour than a night, probably a
+    board narrowed by the pool. Worth counting again once the pool cap has run.
+  - 08:28 Fish Quay report: "the first Saltby ferry was running on time at seven". The briefing gives no times for
+    this morning's ferry and low water was 07:24, so there was likely none then; the check read "at seven" as the
+    18:59 gap instead, and it stood after the second ask.
+  - One result-led bulletin stood (12:28, "Wreckers Win Away, Legion Hit One Fifty-Eight").
+  - Two of the phone-in's callers were retired town-hall clerks with the same opening (Edith Carver, Dorothy Quiller).
+- **To watch on the next run:** "pool over its cap" fades (35 on the first, then few), "begins as an earlier link did"
+  on the phone-in, and Out and About's and Rock Pool's "was on ... already today" re-asks, and whether the re-asks
+  come back different (the checks fire in tests and on old logs; the model's rewrites are unseen).
+
 ## The 12-16 night reviewed (2026-12-17): clean but for a placeholder and The Inquiry's stand-in twice
 
 Channel 7 on the real town, Wednesday 19:34 to 07:34 (`station-2026-12-16-1934.log`, `--obs`, no pictures; started
