@@ -1108,8 +1108,13 @@ def link_echoes(script, world: World, show: schedule.Show, part: str = "") -> li
     """What a Coastwide link repeats from the show's earlier links today: its opening words (the first four the
     same, or most of the first eight) or its caption. On 2026-11-22 seven links began "Clive, you've gone quiet
     again, which in your case means..." (two word for word, with the same reply) and four were captioned "The
-    Harbour at First Light". The opening and the goodbye are their own, and are left alone."""
-    if show.id not in LINKS_TRAIL or part in ("open", "close"):
+    Harbour at First Light". The opening and the goodbye are their own, and are left alone.
+
+    Have Your Say's travel too, by its opening only (the travel's caption is rightly the same each time): on
+    2026-12-17 its five links from 09:57 began "Right, let's get you up to speed on the roads and the tide before we
+    go back to the phones" and read the same times, the last one copied from SAID SO FAR (12-11 the same, in fog)."""
+    phone = show.id == phonein.SHOW
+    if (show.id not in LINKS_TRAIL and not phone) or part in ("open", "close"):
         return []
     lines = getattr(script, "lines", []) or []
     first = _first_words(lines[0].text if lines else "")
@@ -1124,7 +1129,7 @@ def link_echoes(script, world: World, show: schedule.Show, part: str = "") -> li
                                 or len(set(first) & set(old)) / max(1, len(set(first) | set(old))) >= 0.6):
             out.append(f"it begins as an earlier link did: \"{' '.join(old)}...\"")
             break
-    for e in earlier:
+    for e in earlier if not phone else ():
         old = _caption_words(e.get("caption", ""))
         if cap and old and len(cap & old) / len(cap | old) >= 0.6:
             out.append(f"its caption is an earlier link's: \"{e['caption']}\"")
@@ -1414,7 +1419,7 @@ def build_prompt(seg_type: SegmentType, world: World, *, target_s: float,
     if show.id in PROMPT_HOOKS:
         user += "\n\n" + PROMPT_HOOKS[show.id](world)
     if show.id == phonein.SHOW and seg_type is not SegmentType.bulletin:
-        user += "\n\n" + phonein.for_prompt(world, seg_type)
+        user += "\n\n" + phonein.for_prompt(world, seg_type, brief)
     if show.id == outabout.SHOW:
         user += "\n\n" + outabout.for_prompt(world)
         if seg_type is SegmentType.review:
@@ -2879,13 +2884,26 @@ def script_segment(seg: Segment, world: World) -> Segment:
                          seg.slot_id)
             else:
                 script = again
-        # A Coastwide link that opens, or is captioned, as an earlier one did: one more ask; the better one stands.
+        # A Coastwide link that opens, or is captioned, as an earlier one did (or the phone-in's travel that opens as
+        # the last did): one more ask; the better one stands.
         if seg.type is SegmentType.links and (echo := link_echoes(script, world, show, seg.part)):
             log.info("%s slot %d: %s; asking once more", seg.type.value, seg.slot_id, "; ".join(echo))
             again = llm.complete_json(seg.type.value, schema, system, user + (
                 "\n\nNOT LIKE THE LAST LINKS: " + "; ".join(echo) + ". Write it again: it begins with other words "
-                "and another idea, and its caption (lower_third) is one of its own."))
-            if len(link_echoes(again, world, show, seg.part)) < len(echo):
+                + ("and another idea, and its caption (lower_third) is one of its own." if show.id != phonein.SHOW else
+                   "and leads on what is next to come (the next ferry gap, the tide turning, the evening): the same "
+                   "times may be needed, but in Jonah's own words this time, shorter, never the last travel again.")))
+            # Not over the tide: the travel is all tide and ferry times, checked above, and told to say them in other
+            # words; the new one stands only with no more slips than the one it replaces.
+            def time_slips(sc) -> int:
+                if "TIDES AT PORT WEXLEY. It is" not in user:
+                    return 0
+                airs = datetime.fromtimestamp(seg.nominal_start_ts or schedule.now())
+                sky = forecast.sky_at(world, airs)
+                said = [clock_read_out(getattr(l, "text", "")) for l in getattr(sc, "lines", [])]
+                return len(tides.clock_slips(said, airs, sky) + tides.tense_slips(said, airs, sky)
+                           + tides.state_slips(said, airs))
+            if len(link_echoes(again, world, show, seg.part)) < len(echo) and time_slips(again) <= time_slips(script):
                 script = again
         # A panellist who speaks to or of themselves: one more ask, naming the lines; the better one stands.
         if debate and (mine := own_name_lines(script)):

@@ -336,3 +336,36 @@ def test_a_caller_with_no_name_is_asked_for_again_not_taken_on_air():
     with pytest.raises(ValidationError):
         _call(w, schema, lines, caller_name="   ")
     assert _call(w, schema, lines, caller_name="  Sandra Polglase ").caller_name == "Sandra Polglase"
+
+
+TRAVEL = ("Right, let's get you up to speed on the roads and the tide before we go back to the phones. The tide is on "
+          "the flood, and the Saltby ferry is running every half hour.")
+TRAVEL_BRIEF = "the travel: the roads, the buses, the ferries and the tide, then back to the phones"
+
+
+def _travel(first):
+    from newsroom.models import BulletinScript
+    return BulletinScript.model_validate({"headline": "Ferry Gaps Tonight", "lower_third": "Travel",
+                                          "lines": [{"speaker": "host_b", "text": first}]})
+
+
+def test_the_travel_is_an_update_not_the_last_one_again(monkeypatch):
+    """2026-12-17: five travel links from 09:57 began "Right, let's get you up to speed on the roads and the tide"
+    and read the same times, the last one copied from SAID SO FAR, which showed it whole."""
+    w = _town()
+    _stub(monkeypatch, _booking(w))
+    phonein.commission(w)
+    show = schedule.get(phonein.SHOW)
+    assert writers.link_echoes(_travel(TRAVEL), w, show) == []
+    assert "THE TRAVEL HAS BEEN GIVEN" not in phonein.for_prompt(w, T.links, TRAVEL_BRIEF)
+    w.record_aired(T.links.value, "Tides Flooding Now", w.threads[0].id, TRAVEL, show=phonein.SHOW,
+                   brief=TRAVEL_BRIEF, caption="Travel")
+    echo = writers.link_echoes(_travel(TRAVEL.replace("flood", "flood now")), w, show)
+    assert len(echo) == 1 and "begins as an earlier link" in echo[0]           # the opening; the caption is free
+    assert writers.link_echoes(_travel("Ferry news first: the gap starts at seven tonight."), w, show) == []
+    assert writers.link_echoes(_travel(TRAVEL), w, show, part="close") == []
+    brief = phonein.for_prompt(w, T.links, TRAVEL_BRIEF)
+    assert "THE TRAVEL HAS BEEN GIVEN 1 TIME THIS MORNING" in brief
+    assert "THE TRAVEL HAS BEEN GIVEN" not in phonein.for_prompt(w, T.links, "Jonah sums up what the callers said")
+    assert "began \"Right, let's get you up to speed on...\")" in brief and "every half hour" not in brief
+    assert "every half hour" in phonein.for_prompt(w, T.call)                  # a caller still hears it all

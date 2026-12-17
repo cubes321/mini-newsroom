@@ -134,7 +134,7 @@ def _rang_before(world: World) -> list[Person]:
     return [p for _, p in sorted(out, key=lambda r: r[0], reverse=True)][:RINGS_BACK]
 
 
-def for_prompt(world: World, seg_type: SegmentType | None = None) -> str:
+def for_prompt(world: World, seg_type: SegmentType | None = None, brief: str = "") -> str:
     """Today's booking for every item in the show, with what has been said so far. A call also gets the
     next kind of caller in turn, and the people who have rung on earlier days."""
     s = today(world) or _record(world, None)          # nothing booked by 10:00: the stand-in, recorded once, no call
@@ -152,9 +152,20 @@ def for_prompt(world: World, seg_type: SegmentType | None = None) -> str:
            + (f"\nTHE STUDIO GUEST, at the desk with Jonah all hour: {s['guest']}" + (f", {guest.role}" if guest else "")
               + f": {s['guest_stance']}" if s["guest"] else "\nNo studio guest today: Jonah answers callers himself.")
            + f"\nThe number to ring: {NUMBER}.")
+    # The travel is shown the earlier links by their headlines and first words only: shown the last one whole, it
+    # copied it, word for word from "Right, let's get you up to speed on the roads and the tide" (2026-12-17, five
+    # times from 09:57; writers.link_echoes asks again when it does).
+    links = seg_type is SegmentType.links
     if aired:
         out += ("\nSAID SO FAR THIS MORNING (don't repeat it; a caller may answer an earlier one):\n" + "\n".join(
-            f"  - {e['type'].replace('_', ' ')}: {e['headline']}: {e['text'][:SO_FAR_CHARS]}" for e in aired[-10:]))
+            f"  - {e['type'].replace('_', ' ')}: {e['headline']}: "
+            + (f"(began \"{' '.join(e['text'].split()[:8])}...\")" if links and e["type"] == SegmentType.links.value
+               else e["text"][:SO_FAR_CHARS]) for e in aired[-10:]))
+    travel = [e for e in aired if e["type"] == SegmentType.links.value and "travel" in (e.get("brief") or "")]
+    if links and travel and "travel" in brief:          # the travel itself, not Jonah's opening or his sum-up
+        out += (f"\nTHE TRAVEL HAS BEEN GIVEN {len(travel)} TIME{'S' * (len(travel) > 1)} THIS MORNING: this is an "
+                "update, not the same bulletin again. Shorter, in other words, opening another way, and leading on "
+                "what comes next (the next ferry gap, the tide turning, the roads later on).")
     if seg_type is SegmentType.call:
         kinds = s["callers"]
         out += f"\nTHIS CALLER (call {calls + 1} of the morning): {kinds[calls % len(kinds)]}."
