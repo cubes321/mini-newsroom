@@ -209,7 +209,8 @@ def test_rock_pool_tells_no_story_twice_and_brings_no_animal_or_make_twice():
     assert same("Hugh Tells the Legend of the Mermaid of Kessick Bay", story) is None
     assert same("Winston Barrow Brings Pebble the Hedgehog", visitor) is None
     assert same("Egg Box Birds To Make At Home", make) is None
-    assert same("Gully Shares a Crab Poem From the Rocks", poem) is None                 # poems keep _repeated's rule
+    assert same("Gully Shares a Crab Poem From the Rocks", poem)[1] == ["crab"]         # one subject a poem (12-17)
+    assert same("Gully Shares a Poem About the Ferry Horn", poem) is None
     assert same("Nettle and the Town Hall Clock", visitor) is None
 
 
@@ -293,3 +294,28 @@ def test_a_story_with_the_same_hero_is_asked_for_again_naming_the_hero(monkeypat
     writers.script_segment(seg, w)
     assert len(asked) == 2 and "this one has nettle in it too. Nothing with nettle in it" in asked[1]
     assert seg.headline == "The Mermaid of Kessick Bay"
+
+
+def test_a_poem_that_names_no_subject_is_asked_again_once_there_has_been_one(monkeypatch):
+    """2026-12-17: "Gully Reads His Silly Beach Poem" at 16:09 and 16:18, "... Again" at 16:28, "... Once More" at
+    16:37. Every poem was about the beach, so its title named no subject to tell them apart."""
+    w = world_mod.seed()
+    show = schedule.get("rockpool")
+    poem = schedule._POEM
+    assert "on the beach" not in poem and "named in the headline" in poem
+    same = lambda head: writers._same_subject(head, w, show, poem)   # noqa: E731
+    assert same("Gully Reads His Silly Beach Poem") is None                              # the first may
+    w.record_aired("links", "Gully Reads His Silly Beach Poem", None, "...", show="rockpool", brief=poem)
+    assert same("Gully Reads His Silly Beach Poem Once More") == ("Gully Reads His Silly Beach Poem", [])
+    assert same("Gully Reads His Beach Poem Again") == ("Gully Reads His Silly Beach Poem", [])
+    assert same("Gully's Poem About the Lighthouse Steps") is None
+    asked = []
+
+    def write(task, schema, system, user):
+        asked.append(user)
+        return schema.model_validate(_make("Gully Reads His Beach Poem Again" if len(asked) == 1
+                                           else "Gully's Poem About the Lighthouse Steps"))
+    monkeypatch.setattr(writers.llm, "complete_json", write)
+    seg = Segment(slot_id=7, type=T.links, show="rockpool", target_s=60, brief=poem)
+    writers.script_segment(seg, w)
+    assert len(asked) == 2 and "headline doesn't say what it is about" in asked[1]

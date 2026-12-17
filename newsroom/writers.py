@@ -2551,13 +2551,16 @@ def script_segment(seg: Segment, world: World) -> Segment:
         script = llm.complete_json(seg.type.value, schema, system, user)
         for _ in range(REPEAT_ASKS if seg.part != "close" else 0):   # asked not to, models do; asked again, they
             head = getattr(script, "headline", "")                    # may do it again, so the retry is checked too
-            same = _same_subject(head, world, show, seg.brief)
+            same = _same_subject(head, world, show, seg.brief, seg.type)
             if done := _repeated(head, world, show, seg.type, seg.brief) or (same and same[0]):
                 log.info("%s slot %d: %r was on %s already today%s; asking for another subject", seg.type.value,
-                         seg.slot_id, done, show.id, f" ({', '.join(same[1])} again)" if same and same[0] == done else "")
+                         seg.slot_id, done, show.id, f" ({', '.join(same[1]) or 'no subject named'} again)"
+                         if same and same[0] == done else "")
                 user += (f"\n\nNOT \"{done}\": that was on {(remembers(show) or show.title).title()} earlier today"
                          + (f", and this one has {' and '.join(same[1])} in it too. Nothing with {' or '.join(same[1])} in "
-                            "it" if same and same[0] == done else "") + ". Write "
+                            "it" if same and same[0] == done and same[1] else
+                            ", and this one's headline doesn't say what it is about: name its one subject there, "
+                            "something no earlier one was about" if same and same[0] == done else "") + ". Write "
                          + ("it again as THIS ITEM says, with other people and other words, from what has happened "
                             "since, under its own headline."
                             if show.id == chamber.SHOW and seg.type in (SegmentType.links, SegmentType.vox_pop) else
@@ -2589,7 +2592,7 @@ def script_segment(seg: Segment, world: World) -> Segment:
                 return True
             if seg.part == "close":
                 return False
-            same = _same_subject(head, world, show, seg.brief)
+            same = _same_subject(head, world, show, seg.brief, seg.type)
             return bool(_repeated(head, world, show, seg.type, seg.brief) or (same and same[0]))
 
         def back_on(new, old) -> bool:
@@ -3277,7 +3280,7 @@ def _repeated(headline: str, world: World, show: schedule.Show, seg_type: Segmen
 # Shares A Brand New Beach Poem" (half the words alike) twice. A poem is what it is about, and the brief puts them all
 # on the beach.
 _POEM_WORDS = frozenset("gully gully's poem poems shares share reads read recites rhyme rhymes silly brand "
-                        "beach".split())
+                        "beach about again once more another latest".split())
 
 
 # The words in a Rock Pool title that say what kind of item it is, or where, rather than what it is about
@@ -3308,12 +3311,77 @@ def _subject_words(headline: str) -> set[str]:
     return out
 
 
-def _same_subject(headline: str, world: World, show: schedule.Show, brief: str) -> tuple[str, list[str]] | None:
+# Words in an Out and About feature's title that say what kind of outing it is, not where or who: "Kessick Bay
+# Cliff Walk" and "Weekend Walk: Ferry, Cliffs And Lighthouse" are two walks, not the same one.
+_OUTING_WORDS = _FORMAT_WORDS | frozenset("walk walks winter afternoon morning evening weekend best where your there "
+                                          "this that".split())
+OUTING_SHARED = 2               # subject words an Out and About feature shares with an earlier one to be its repeat
+
+
+def _same_outing(headline: str, world: World, show: schedule.Show) -> tuple[str, list[str]] | None:
+    """An Out and About feature already on today that this one goes back to, by two words of what its title is about:
+    on 2026-12-17 "Painter Works Above the Old Cannery Floor" (15:03) came back as "Painter Shows Harbour Light From
+    The Cannery Loft" (15:37), and the estuary birds at 15:14 and 15:34; on 12-11 the painter's loft twice; on 11-27
+    Kessick Bay twice and Ruth Ferrar's paintings twice. Across the four afternoons logged, two shared words caught
+    those and nothing else (one would have taken any two items "above" or at "the cannery")."""
+    if show.id != outabout.SHOW:
+        return None
+    new = _subject_words(headline) - _OUTING_WORDS
+    with world.lock:
+        earlier = [e["headline"] for e in world.archive if e["date"] == world.last_date and e.get("show") == show.id
+                   and e["type"] == SegmentType.feature.value and e.get("headline")]
+    for head in reversed(earlier):
+        if len(shared := sorted(new & (_subject_words(head) - _OUTING_WORDS))) >= OUTING_SHARED:
+            return head, shared
+    return None
+
+
+# Not _FORMAT_WORDS for a poem: the harbour, the sea or a gull is what a poem is about, where in a story time it is
+# only where. Only the little words, and how a poem is said to be read ("his own", "a new one").
+_POEM_LITTLE = frozenset("a an and at by for from her his in into its of on our the their to with who what own new "
+                         "first little very big my this that poppy".split())
+
+
+def _poem_subject(headline: str) -> set[str]:
+    out = set()
+    for w in re.findall(r"[a-z]+(?:'[a-z]+)?", (headline or "").lower()):
+        w = w.removesuffix("'s")
+        if w in _POEM_WORDS or w in _POEM_LITTLE:
+            continue
+        if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        if len(w) > 2 and w not in _POEM_WORDS:
+            out.add(w)
+    return out
+
+
+def _same_poem(headline: str, world: World, show: schedule.Show) -> tuple[str, list[str]] | None:
+    """A poem of Gully's already on today that this one is again: one word of what it is about in common, or no
+    subject named at all once there has been a poem (2026-12-17: "Gully Reads His Silly Beach Poem" at 16:09, 16:18,
+    then "Again" and "Once More"). An empty list of words: the title names no subject."""
+    new = _poem_subject(headline)
+    with world.lock:
+        earlier = [e["headline"] for e in world.archive if e["date"] == world.last_date and e.get("show") == show.id
+                   and e.get("brief") == schedule._POEM and e.get("headline")]
+    if earlier and not new:
+        return earlier[-1], []
+    for head in reversed(earlier):
+        if shared := sorted(new & _poem_subject(head)):
+            return head, shared
+    return None
+
+
+def _same_subject(headline: str, world: World, show: schedule.Show, brief: str,
+                  seg_type: SegmentType | None = None) -> tuple[str, list[str]] | None:
     """An item on this brief already on the show today that shares a subject with this one: (its headline, the
     words), or None. For the briefs whose item has one subject (schedule.SUBJECT_BRIEFS): Rock Pool's story time,
     animal visitor and make. One word is enough there, where `_repeated` wants half of them: on 2026-11-27 "Nettle
     the Gull and the Town Hall Clock" came back as "Hugh Tells the Legend of Nettle and the Clock" (two words of
     eight), and the tortoise as "Dumpling the Hundred-Year Tortoise Visits Rock Pool"."""
+    if seg_type is SegmentType.feature and show.id == outabout.SHOW:
+        return _same_outing(headline, world, show)
+    if brief == schedule._POEM:
+        return _same_poem(headline, world, show)
     if brief not in schedule.SUBJECT_BRIEFS:
         return None
     new = _subject_words(headline)

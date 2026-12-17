@@ -250,3 +250,44 @@ def test_a_chip_shop_is_reviewed_indoors():
     assert outabout.backdrop_for("chippy", "harbour") == "tea_room"
     assert outabout.backdrop_for("fish bar", "harbour") == "tea_room"
     assert outabout.backdrop_for("takeaway", "seafront") == "seafront"
+
+
+def test_an_afternoon_has_a_feature_angle_for_every_feature():
+    """Ten angles for thirteen features (2026-12-11 and 12-17): the last three were the first three again."""
+    show = schedule.get("outabout")
+    assert len(show.briefs[T.feature]) >= 15 and len(set(show.briefs[T.feature])) == len(show.briefs[T.feature])
+
+
+def _feature(headline):
+    schema = script_schema(T.feature, schedule.get("outabout").cast_for(T.feature))
+    return schema.model_validate({
+        "headline": headline, "lower_third": "Out and About", "location": "the cannery loft",
+        "backdrop": "harbour", "guest_name": "Mirela Quoyle", "guest_role": "painter", "guest_gender": "f",
+        "lines": [{"speaker": "travel", "text": "I'm up in the old cannery loft."},
+                  {"speaker": "guest", "text": "The light comes off the harbour."},
+                  {"speaker": "travel", "text": "Thank you, Mirela."}]})
+
+
+def test_meg_does_not_go_back_to_a_feature_she_did_this_afternoon(monkeypatch):
+    """2026-12-17: the cannery-loft painter at 15:03 and again at 15:37, the estuary birds at 15:14 and 15:34."""
+    w = _town()
+    show = schedule.get("outabout")
+    for head in ("Painter Works Above the Old Cannery Floor", "Estuary Birds, Lighthouse Ferry And A Farm Day Out",
+                 "Kessick Bay Cliff Walk, Tides And Tea"):
+        w.record_aired(T.feature.value, head, None, "Meg on location.", show="outabout")
+    same = writers._same_subject
+    assert same("Painter Shows Harbour Light From The Cannery Loft", w, show, "", T.feature)[1] == ["cannery", "painter"]
+    assert same("Estuary Walk Among The Wading Birds", w, show, "", T.feature)[1] == ["bird", "estuary"]
+    assert same("Wexley Woods: A Flat Winter Walk", w, show, "", T.feature) is None             # walks are not one walk
+    assert same("The Cannery Sheds And Slipway, A Free Walk Back In Time", w, show, "", T.feature) is None
+    assert same("Painter Shows Harbour Light From The Cannery Loft", w, schedule.get("quayside"), "", T.feature) is None
+    asked = []
+
+    def write(task, schema, system, user):
+        asked.append(user)
+        return _feature("Painter Shows Harbour Light From The Cannery Loft" if len(asked) == 1
+                        else "Rowing Club Takes Beginners Out on the Grey")
+    monkeypatch.setattr(writers.llm, "complete_json", write)
+    writers.script_segment(Segment(slot_id=9, type=T.feature, show="outabout", target_s=150), w)
+    assert len(asked) == 2 and "NOT \"Painter Works Above the Old Cannery Floor\"" in asked[1]
+    assert "Nothing with cannery or painter in it" in asked[1]

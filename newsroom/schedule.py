@@ -167,8 +167,11 @@ _STORY = ("STORY TIME: Hugh Tremayne (\"historian\") reads a legend of the town 
           "frightening; Poppy introduces it in a line, and she and Gully ask one question at the end")
 _GUEST = ("a GUEST with a job children love (a lifeboat volunteer, the lighthouse keeper, a baker, a vet, the bus "
           "driver, a fisherman): what they do all day, the best bit, and one question from Gully")
-_POEM = ("GULLY'S POEM: Gully recites a short silly poem he has written (four to eight rhyming lines) about "
-         "something on the beach; Poppy is kind about it")
+# Not "about something on the beach": every poem was on the beach, so its title named no subject to tell one from
+# another, and on 2026-12-17 the beach poem came four times in 41 minutes ("Again", "Once More"). The headline names
+# what this one is about (writers._same_subject). No examples: an example comes back (story time, above).
+_POEM = ("GULLY'S POEM: Gully recites a short silly poem he has written (four to eight rhyming lines) about one "
+         "thing he has seen in the town or by the sea, named in the headline; Poppy is kind about it")
 # Briefs whose item has the same title every time by design: no repeat check (writers._repeated).
 SAME_TITLE_BRIEFS = (_LETTERS,)
 # Briefs whose item is a story: a retelling shares fewer words than a repeated headline, so the check is stricter.
@@ -556,6 +559,14 @@ SHOWS: dict[str, Show] = {s.id: s for s in (
                 "a little-known corner of town: a lane, a yard, a museum room, a view few people stop for",
                 "something to try: a class, a club night, a taster session anyone can turn up to",
                 "a bit of history you can visit: a monument, an old quay, a marker with a story",
+                # Ten for thirteen features an afternoon (2026-12-11 and 12-17): the eleventh to thirteenth were the
+                # first three again, and Meg went back to the painter in the cannery loft ("this time it's a
+                # studio") and the market cook ("Dev's back with me"). Fifteen go round once.
+                "a sport or a pastime to watch or join: a rowing club, a bowls green, a cliff-top round of golf",
+                "a shop worth the trip: a bookshop, a deli, an antiques barn or a junk shop",
+                "an outing with animals: a riding stables, a donkey field, a dog-friendly walk and a dog-friendly cafe",
+                "the next town along: an afternoon in Saltby or Kessick, what to see and where to stop",
+                "out on the water: a boat trip, a kayak hire or a sea-swimming club, from the people who run it",
             ),
             T.review: (
                 "a cafe or a tea room at the end of a walk",
