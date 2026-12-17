@@ -39,6 +39,10 @@ Related: [STREAMING.md](STREAMING.md) (OBS, Twitch, restarts, titles), [CREDITS.
       Uploaded 15 November ([watch page](https://youtu.be/zj5Z0-OFUYo), Unlisted, 248.5 s like the file): the
       player offers 1440p, 1080p and 720p. Left: Auto's sharpness full-screen on a desktop, and the
       altered-content answer.
+      17 December: new title and description pasted in (disclosure first, chapters, live, Ko-fi and voice
+      credits; the text is in `data/one_off/promo-2026/youtube.md`), and **scheduled public for Sun 20
+      December at 15:00 UK** (10:00 US east coast), the time for the rest of the launch shelf too. Once it is
+      public: set it as the channel trailer (Customisation > Layout).
 - [x] **You: create a Twitch account** for the channel (the same name as the YouTube channel if it's free)
       and turn on **two-factor authentication** (Settings → Security and Privacy). Done 15 November:
       [twitch.tv/portwexley](https://www.twitch.tv/portwexley), with 2FA. Streaming goes by the stream key,
