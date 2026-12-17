@@ -972,7 +972,8 @@ class World:
         if excess <= 0:
             return
         gone = (sorted((t for t in self.threads if t.phase == "closed"), key=lambda t: t.updated)
-                + sorted((t for t in self.threads if t.phase == "faded"), key=lambda t: t.faded_ts))
+                # faded together (the pool's cap fades many at once), the least covered go first
+                + sorted((t for t in self.threads if t.phase == "faded"), key=lambda t: (t.faded_ts, t.mentions)))
         drop = {t.id for t in gone[:excess]}
         self.threads = [t for t in self.threads if t.id not in drop]
         if len(self.threads) > MAX_THREADS:
@@ -997,13 +998,22 @@ class World:
             spare = [t for t in live if t.phase != "peak"
                      and not (t.breaking_ts and 0 <= now - t.breaking_ts < _BREAKING_KEEP_S)]
             capped = sorted(spare, key=lambda t: (t.moved_ts, t.mentions))[:excess]
+        # The pool has a cap of its own. Nothing else retires a waiting story: each time its day came it named a later
+        # one and waited again, so the pool grew from about 50 (2026-11-28) to 95 on 2026-12-17, the list went past
+        # MAX_THREADS with every thread open, and _cap_threads dropped every faded and closed thread to make room
+        # (nothing left for the desk to revive, no merged_into to redirect a follow-up). The ones the town has
+        # talked about least lately fade: the darts thriller had not moved in 29 days, the allotment squash in 26.
+        pool = self.waiting_threads()
+        spill = sorted(pool, key=lambda t: (t.moved_ts, t.mentions))[:max(0, len(pool) - CONFIG.story.max_pool_threads)]
         # "over the cap" in the log is how a night shows whether max_live_threads is too low:
         # quiet fades are stories that stopped; cap fades are live ones squeezed out.
-        for t, why in [(t, "quiet") for t in quiet] + [(t, "over the cap") for t in capped]:
+        for t, why in ([(t, "quiet") for t in quiet] + [(t, "over the cap") for t in capped]
+                       + [(t, f"pool over its cap, waiting for {t.waits_until}") for t in spill]):
             log.info("thread %s faded, %s (%s, %.0fh since it moved, covered %dx): %s", t.id, why, t.phase,
                      (now - t.moved_ts) / 3600, t.mentions, t.title[:60])
             t.phase, t.updated, t.faded_ts = "faded", self.last_date, now
-        return quiet + capped
+            t.waits_until = ""      # revived, it starts afresh (pool_threads may pool it again), not back in the pool
+        return quiet + capped + spill
 
     def _new_thread_id(self) -> str:
         """One past the highest id ever used. Not the list's length: the list is capped at 40,

@@ -410,3 +410,39 @@ def test_a_close_with_no_time_still_stands_on_any_piece_that_day(monkeypatch):
     w.update_thread(sail.id, "The red spinnaker is laid flat", "done")
     _close(w, sail, "Wednesday 4 November: the spinnaker was laid flat and the surname went to the file")
     assert sail.phase == "closed"
+
+
+def test_the_pool_has_a_cap_and_the_stalest_waiting_stories_fade(monkeypatch):
+    """2026-12-17: 95 stories waited in the pool, uncapped, and the list went past MAX_THREADS with every thread open,
+    so _cap_threads dropped every faded and closed one. Past max_pool_threads the stalest fade, out of the pool."""
+    w, story = _town(monkeypatch)
+    object.__setattr__(CONFIG, "story", dataclasses.replace(CONFIG.story, max_pool_threads=3))
+    waiting = []
+    for i in range(5):
+        t = story(f"Running story number {i} on Harbour Row", "2026-10-20", 20, "On Saturday 21 November it moves on")
+        t.moved_ts = 1_800_000_000.0 - (5 - i) * 86400          # story 0 the stalest
+        waiting.append(t)
+    faded = w.fade_threads()
+    assert waiting[0] in faded and waiting[1] in faded
+    assert {t.id for t in w.waiting_threads()} == {t.id for t in waiting[2:]}
+    assert waiting[0].phase == "faded" and waiting[0].waits_until == ""      # revived, it starts afresh
+    w.update_thread(waiting[0].id, "Running story number 0 moves again", "moving")
+    assert waiting[0].phase == "developing" and not w.waiting(waiting[0])
+
+
+def test_the_live_and_pool_caps_leave_room_for_faded_stories_on_the_list():
+    s = CONFIG.story
+    assert s.max_live_threads + s.max_pool_threads <= world_mod.MAX_THREADS - 20
+
+
+def test_stories_faded_together_leave_the_list_least_covered_first(monkeypatch):
+    """The pool's cap fades many at once, with one faded_ts: past MAX_THREADS the least covered of them go first,
+    not whichever is first in the list (2026-12-17: the wall survey, covered 74 times, was among 35)."""
+    w, story = _town(monkeypatch)
+    w.threads = []
+    for i in range(world_mod.MAX_THREADS):
+        t = story(f"Faded story number {i}", "2026-10-20", 50 - (i % 50), "")
+        t.phase, t.faded_ts = "faded", 1.0
+    w.update_thread(None, "A new story on the quay", "new")
+    gone = {f"Faded story number {i}" for i in range(world_mod.MAX_THREADS)} - {t.title for t in w.threads}
+    assert gone == {"Faded story number 49"}                     # covered once, the least

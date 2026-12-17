@@ -138,6 +138,7 @@ class StoryCfg:
     review_every_s: float = 7200.0       # the senior editor reviews the desk's board this often (0: never),
     review_min_pieces: int = 6           # once this many news pieces have aired on stories since its last memo, or a new day
     max_live_threads: int = 40           # past this many open, the stalest fade (world.fade_threads)
+    max_pool_threads: int = 60           # past this many waiting in the pool, the stalest fade too
     fade_oneoff_h: float = 8.0           # hours of air time without a new beat before a thread fades,
     fade_quiet_h: float = 24.0           # for one covered once or twice, most threads,
     fade_resolving_h: float = 12.0       # one winding down,

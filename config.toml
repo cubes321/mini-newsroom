@@ -150,6 +150,10 @@ review_min_pieces = 6
 # Threads fade off the air when they stop moving (hours of air time without a new beat), and past
 # max_live_threads open the stalest fade. A faded thread comes back on a follow-up or from the desk.
 max_live_threads = 40
+# Stories waiting in the pool for a later day don't count as live; past this many, the ones that have gone longest
+# without moving on air fade too (2026-12-17: 95 waiting, every faded and closed thread pushed off the list).
+# With max_live_threads it must leave room under the list's 120 for the faded ones the desk may revive.
+max_pool_threads = 60
 fade_oneoff_h = 8        # covered once or twice
 fade_quiet_h = 24
 fade_resolving_h = 12
