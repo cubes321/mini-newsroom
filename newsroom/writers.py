@@ -1511,33 +1511,69 @@ def _not_the_guest(world: World, guest: str, brief: str, seg_type: SegmentType, 
     the last ask does, 0 in 8 on the two that wouldn't move). The wording matters: the same note ending "not THE
     QUESTIONS PAT PUTS to THE GUEST", and saying "guest_name is NOT", booked them 8 in 27.
     Nobody already on tonight either (`also`: whoever the model just booked). `suggest`, on a re-ask, names someone
-    free to book (`_free_for_the_inquiry`)."""
-    on = list(dict.fromkeys(n for n in (guest, *world.guests_today(inquiry.SHOW), *also) if n))
+    free to book (`_free_for_the_inquiry`), or for a film with nobody to name, that it may go without a guest."""
+    on = _on_the_inquiry(world, guest, also)
     note = (f"THIS ITEM, once more: {brief.rstrip('.') or 'a film on the story'}. Its guest is NOT {guest}: they are "
             f"THE GUEST, whose parts in the studio are their own. Nor anyone already on The Inquiry tonight: "
             f"{', '.join(on)}. If THIS ITEM describes a councillor or an official, book a different one (the town "
             "council in the briefing lists them) or a new person with a full name and a role of your own.")
-    if suggest and (free := _free_for_the_inquiry(world, on, brief)):
+    if suggest and (free := _free_for_the_inquiry(world, on, brief, any_councillor=seg_type is SegmentType.interview)):
         note += (f" Book {free[0]} ({free[1]}) for it: free tonight, and not THE GUEST.")
+    elif suggest and seg_type is SegmentType.feature:
+        note += (" If nobody fits, the film has no guest at all: Miles and Pat alone, with guest_name null and no "
+                 "\"guest\" lines.")
     if seg_type is SegmentType.interview:
         note += " Pat welcomes this new guest by name."
     return note
 
 
+def _on_the_inquiry(world: World, guest: str, also: tuple[str, ...] = ()) -> list[str]:
+    """THE GUEST, everyone on The Inquiry tonight, and `also`: nobody the item may book."""
+    return list(dict.fromkeys(n for n in (guest, *world.guests_today(inquiry.SHOW), *also) if n))
+
+
+def _film_alone(world: World, guest: str, brief: str, seg_type: SegmentType, also: tuple[str, ...] = ()) -> bool:
+    """The Inquiry's film that booked THE GUEST after its last ask too, with nobody free to name: one more ask with
+    no guest in the schema (`_without_guest`, `_alone_note`), so Pat and Miles make it alone. On 2026-12-16 two
+    films (a timeline, then "one household") booked THE GUEST three times each, and both went to the same template;
+    told "if nobody fits, no guest", the replayed last asks still booked him 4 times in 6; without "guest" in the
+    schema, 0 in 6."""
+    return seg_type is SegmentType.feature and not _free_for_the_inquiry(world, _on_the_inquiry(world, guest, also),
+                                                                         brief)
+
+
+def _alone_note(guest: str, brief: str) -> str:
+    return (f"THIS ITEM, once more: {brief.rstrip('.') or 'a film on the story'}. This film has NO guest: Miles and "
+            f"Pat alone. {guest} is THE GUEST, whose parts in the studio are their own, and everyone else on the story "
+            "has been on tonight. guest_name is null, and nobody speaks but Pat (mag_a) and Miles (reporter).")
+
+
+def _without_guest(seg: Segment, show: schedule.Show) -> type[BaseModel]:
+    """The item's script schema with no "guest" among its speakers (`_film_alone`)."""
+    return script_schema(seg.type, tuple(c for c in show.cast_for(seg.type) if c != "guest"))
+
+
 _COUNCIL_BRIEF = re.compile(r"\b(?:council\w*|board|vote|votes|official|committee)\b", re.I)
 
 
-def _free_for_the_inquiry(world: World, on: list[str], brief: str) -> tuple[str, str] | None:
+def _free_for_the_inquiry(world: World, on: list[str], brief: str,
+                          any_councillor: bool = False) -> tuple[str, str] | None:
     """Someone The Inquiry's item can book, named on the re-ask after it booked THE GUEST: a councillor nobody has
     booked tonight for a brief about the council, else one of the story's own people who hasn't been on. On the
     2026-11-22 night the mayor was booked three times running for "a councillor or board member who will vote on
-    it", with five councillors free, and twice the item went to a template."""
+    it", with five councillors free, and twice the item went to a template. `any_councillor`: with nobody else, a
+    councillor for any brief (an interview needs someone in the chair; a film can go without)."""
     taken = [n for n in on if n]
     free = lambda name: not any(same_person(name, n) for n in taken)  # noqa: E731
-    if _COUNCIL_BRIEF.search(brief or ""):
+
+    def councillor():
         for name, role, *_ in council.COUNCILLORS:
             if free(name):
                 return name, f"councillor, {role.removeprefix('Councillor, ')}"
+        return None
+
+    if _COUNCIL_BRIEF.search(brief or "") and (c := councillor()):
+        return c
     tid = (inquiry.tonight(world) or {}).get("thread_id")
     t = world.thread(tid) if tid else None
     with world.lock:
@@ -1545,10 +1581,46 @@ def _free_for_the_inquiry(world: World, on: list[str], brief: str) -> tuple[str,
             p = world.person(pid)
             if p and p.name and p.kind in ("resident", "worthy", "official") and free(p.name):
                 return p.name, p.role
-    return None
+    return councillor() if any_councillor else None
 
 
 # --------------------------------------------------------------- templates
+
+_INQUIRY_STAND_INS = ("record", "questions", "more")
+
+
+def _inquiry_stand_in(world: World, rng: random.Random, first: str) -> tuple[list[GuestLine], str, str]:
+    """Pat to camera on tonight's inquiry, standing in for an item that failed: the record so far, the questions
+    still open, or the rest of the questions. Each in turn through the night, the one the item's type prefers
+    (`first`) when it is as fresh as the others: on 2026-12-16 the same "...: the record so far" aired at 20:20 and
+    20:22, and on 2026-11-15 "...: the questions still open" five times in one Inquiry. Returns the lines, the
+    headline and the caption."""
+    s = inquiry.tonight(world) or {}
+    title = s.get("title") or "The Inquiry"
+    qs = list(dict.fromkeys((s.get("questions") or []) + [
+        "Who decides, and when?", "What has been promised, and what has been done?"]))
+    kinds = [k for k in (first, *_INQUIRY_STAND_INS) if k != "more" or len(qs) > 2]
+    with world.lock:
+        used = s.setdefault("stand_ins", []) if s else []
+        kind = min(dict.fromkeys(kinds), key=used.count)       # the least used; ties to `first`, then in order
+        used.append(kind)
+    pat = lambda text: GuestLine(speaker="mag_a", text=text)  # noqa: E731
+    if kind == "questions":
+        return ([pat("Before our next guest, the questions tonight's inquiry is still asking."), pat(qs[0]),
+                 pat(qs[1]), pat("Nobody has answered those yet. We'll keep asking.")],
+                f"{title}: the questions still open"[:90], "The Inquiry: still to answer")
+    if kind == "more":
+        return ([pat("And there is more tonight's inquiry wants answered."), *map(pat, qs[2:4]),
+                 pat("We'll put them to whoever can answer for it.")],
+                f"{title}: what else it asks"[:90], "The Inquiry: what else it asks")
+    t = world.thread(s["thread_id"]) if s.get("thread_id") else None
+    beats = [b for b in (t.beats if t else []) if b.get("headline")]
+    said = [pat(f"On {b.get('day') or b.get('date')}: {b['headline'].rstrip('.')}.")
+            for b in sorted(rng.sample(beats, min(2, len(beats))), key=lambda b: b.get("date", ""))]
+    return ([pat("Before we go on, what the record shows so far."), *said,
+             pat(t.status if t and t.status else "Much of it is still to be answered."),
+             pat("That's the record. Now the people who can answer for it.")],
+            f"{title}: the record so far"[:90], "The Inquiry: the record so far")
 
 
 def _template(seg_type: SegmentType, world: World, rng: random.Random, show: schedule.Show, part_: str = "",
@@ -1742,15 +1814,9 @@ def _template(seg_type: SegmentType, world: World, rng: random.Random, show: sch
         )
     if show.id == inquiry.SHOW and seg_type is SegmentType.interview:
         # The stock interview below is off the story: "Dev Ramachandran on the week in town" aired in the
-        # middle of The Inquiry on 2026-10-31. Pat to camera on the questions still open stays on it.
-        s = inquiry.tonight(world) or {}
-        qs = (s.get("questions") or []) + ["Who decides, and when?", "What has been promised, and what has been done?"]
-        return InterviewScript(
-            lines=[GuestLine(speaker="mag_a", text="Before our next guest, the questions tonight's inquiry is still asking."),
-                   GuestLine(speaker="mag_a", text=qs[0]), GuestLine(speaker="mag_a", text=qs[1]),
-                   GuestLine(speaker="mag_a", text="Nobody has answered those yet. We'll keep asking.")],
-            headline=f"{s.get('title') or 'The Inquiry'}: the questions still open"[:90],
-            lower_third="The Inquiry: still to answer")
+        # middle of The Inquiry on 2026-10-31. Pat to camera on the story stays on it (_inquiry_stand_in).
+        lines, headline, caption = _inquiry_stand_in(world, rng, "questions")
+        return InterviewScript(lines=lines, headline=headline, lower_third=caption)
     if show.id == chamber.SHOW and seg_type is SegmentType.interview:
         # Helen Strand alone, reading the vote as booked: the stock interview put Dana in the mayor's chair.
         motions = (chamber.tonight(world) or {}).get("motions") or []
@@ -1803,19 +1869,10 @@ def _template(seg_type: SegmentType, world: World, rng: random.Random, show: sch
                           thread_id=booked.get("thread_id"))
     if show.id == inquiry.SHOW and seg_type is SegmentType.feature:
         # The stock feature below is off the story: "The lifeboat crew's newest volunteer" aired three times
-        # in the middle of The Inquiry on 2026-11-06. Pat on what the record shows stays on it.
-        s = inquiry.tonight(world) or {}
-        t = world.thread(s["thread_id"]) if s.get("thread_id") else None
-        beats = [b for b in (t.beats if t else []) if b.get("headline")]
-        said = [GuestLine(speaker="mag_a", text=f"On {b.get('day') or b.get('date')}: {b['headline'].rstrip('.')}.")
-                for b in sorted(rng.sample(beats, min(2, len(beats))), key=lambda b: b.get("date", ""))]
-        return FeatureScript(
-            lines=[GuestLine(speaker="mag_a", text="Before we go on, what the record shows so far."), *said,
-                   GuestLine(speaker="mag_a", text=(t.status if t and t.status else
-                                                    "Much of it is still to be answered.")),
-                   GuestLine(speaker="mag_a", text="That's the record. Now the people who can answer for it.")],
-            headline=f"{s.get('title') or 'The Inquiry'}: the record so far"[:90],
-            location="Wexley Town Hall", backdrop="town_hall", lower_third="The Inquiry: the record so far")
+        # in the middle of The Inquiry on 2026-11-06. Pat on the story stays on it (_inquiry_stand_in).
+        lines, headline, caption = _inquiry_stand_in(world, rng, "record")
+        return FeatureScript(lines=lines, headline=headline, location="Wexley Town Hall", backdrop="town_hall",
+                             lower_third=caption)
     if seg_type is SegmentType.feature:
         return FeatureScript(
             lines=[
@@ -2802,6 +2859,12 @@ def script_segment(seg: Segment, world: World) -> Segment:
             log.info("%s slot %d: booked THE GUEST, %s, again; asking once more", seg.type.value, seg.slot_id, taken)
             script = llm.complete_json(seg.type.value, schema, system, user + "\n\nAgain: " + _not_the_guest(
                 world, taken, seg.brief, seg.type, suggest=True))
+            if same_person(getattr(script, "guest_name", None), taken) and _film_alone(world, taken, seg.brief,
+                                                                                        seg.type):
+                log.info("%s slot %d: booked THE GUEST, %s, after the last ask too, with nobody free; asking for "
+                         "the film with no guest", seg.type.value, seg.slot_id, taken)
+                script = llm.complete_json(seg.type.value, _without_guest(seg, show), system,
+                                           user + "\n\nAgain: " + _alone_note(taken, seg.brief))
         # THE GUEST trailed after leaving: one more ask naming the sentences; if it does it again, it stands.
         if show.id == inquiry.SHOW and (trail := trails_gone_guest(script, world)):
             log.info("%s slot %d: THE GUEST is trailed after leaving (%s); asking once more", seg.type.value,

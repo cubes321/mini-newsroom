@@ -108,3 +108,71 @@ def test_a_line_over_the_limit_is_split_at_its_sentences_not_failed():
     data = {"lines": [{"speaker": "mag_a", "text": one.strip()}]}
     assert llm.split_long_lines(data) and all(0 < len(l["text"]) <= llm.LINE_MAX for l in data["lines"])
     assert " ".join(l["text"] for l in data["lines"]) == one.strip()
+
+
+def _all_on(w):
+    """The 2026-12-16 Inquiry: everyone on the story already on tonight, so nobody of its own to name."""
+    t = _night(w, guest="Helen Strand")
+    for pid in t.people:
+        w.record_aired("interview", "on tonight", None, "...", show="inquiry", guest=w.person(pid).name)
+    return t
+
+
+def test_with_nobody_free_a_film_may_go_without_a_guest_and_an_interview_gets_a_councillor():
+    w = world_mod.seed()
+    _all_on(w)
+    brief = "the timeline: the dates that matter from the first mention to the next deadline, and the gaps"
+    assert writers._free_for_the_inquiry(w, ["Helen Strand", "Marjorie Pell"], brief) is None
+    film = writers._not_the_guest(w, "Helen Strand", brief, T.feature, suggest=True)
+    assert "Book " not in film and "no guest at all" in film
+    chair = writers._not_the_guest(w, "Helen Strand", brief, T.interview, suggest=True)
+    assert f"Book {council.COUNCILLORS[0][0]} (councillor, " in chair and "no guest at all" not in chair
+    assert "no guest at all" not in writers._not_the_guest(w, "Helen Strand", brief, T.feature)   # first ask: as it was
+    assert writers._film_alone(w, "Helen Strand", brief, T.feature)
+    assert not writers._film_alone(w, "Helen Strand", brief, T.interview)
+    assert not writers._film_alone(w, "Helen Strand", "how the council will vote on it", T.feature)   # a councillor
+
+
+def test_a_film_that_keeps_booking_the_guest_airs_without_one(monkeypatch):
+    """Slots 42 and 44 on 2026-12-16: THE GUEST three times each, both to the same template. After the last ask,
+    one more with no guest in the schema."""
+    w = world_mod.seed()
+    _all_on(w)
+    monkeypatch.setattr(writers, "_recent_guests", writers.deque(maxlen=8))
+    asked = []
+
+    def write(task, schema, system, user):
+        line = schema.model_fields["lines"].annotation.__args__[0]
+        alone = "guest" not in line.model_fields["speaker"].annotation.__args__
+        asked.append((user.rsplit("\n\n", 1)[-1], alone))
+        return schema.model_validate({
+            "headline": "The dates that matter", "lower_third": "The Inquiry", "location": "Wexley Town Hall",
+            "backdrop": "town_hall", "guest_name": None if alone else "Helen Strand", "guest_role": "mayor",
+            "lines": [{"speaker": "mag_a", "text": "The timeline."}, {"speaker": "reporter", "text": "It began in May."},
+                      {"speaker": "reporter" if alone else "guest", "text": "Nothing is decided."}]})
+    monkeypatch.setattr(llm, "complete_json", write)
+    seg = Segment(slot_id=42, type=T.feature, show="inquiry", target_s=150,
+                  brief="the timeline: the dates that matter from the first mention to the next deadline, and the gaps")
+    writers.script_segment(seg, w)
+    assert [alone for _, alone in asked] == [False] * (len(asked) - 1) + [True]
+    assert asked[-1][0].startswith("Again: THIS ITEM, once more: the timeline") and "This film has NO guest" in asked[-1][0]
+    assert not seg.fallback and seg.headline == "The dates that matter"
+    assert all(l.speaker != "guest" for l in seg.lines)
+
+
+def test_the_inquirys_stand_ins_take_turns():
+    """The same "...: the record so far" aired at 20:20 and 20:22 on 2026-12-16."""
+    import random
+
+    w = world_mod.seed()
+    _night(w)
+    w.inquiries[-1]["questions"] = ["Who is paying?", "Who signed it off?", "When is the vote?"]
+    tpl = lambda kind: writers._template(kind, w, random.Random(1), schedule.get("inquiry")).headline  # noqa: E731
+    heads = [tpl(T.feature), tpl(T.feature), tpl(T.interview), tpl(T.feature)]
+    title = "Who Pays to Find the Front-Row Woman?"
+    assert heads == [f"{title}: the record so far", f"{title}: the questions still open", f"{title}: what else it asks",
+                     f"{title}: the record so far"]
+    assert w.inquiries[-1]["stand_ins"] == ["record", "questions", "more", "record"]
+    w.inquiries[-1]["stand_ins"] = []
+    assert tpl(T.interview).endswith("the questions still open")       # each type's own first, on a fresh night
+    assert tpl(T.feature).endswith("the record so far")
