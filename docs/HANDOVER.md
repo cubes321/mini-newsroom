@@ -1,5 +1,44 @@
 # Handover
 
+## The 12-16 night reviewed (2026-12-17): clean but for a placeholder and The Inquiry's stand-in twice
+
+Channel 7 on the real town, Wednesday 19:34 to 07:34 (`station-2026-12-16-1934.log`, `--obs`, no pictures; started
+50 minutes late). Reviewed from the log, the call log and `silencedetect`; no frames sampled. **Clean:** 644
+segments, 57 adverts, 0 s filler, 0 errors, worst p99 12.4 ms. Haiku 559 calls, 5 validation fails, each right on the
+second attempt; DeepSeek 90 calls, none failed. All 15 OBS files have sound, none a silence over 3 s.
+
+- **On air at 21:30: "Placeholder" over "Placeholder"** (seen by the user). A Haiku bulletin (slot 90, written 21:15)
+  came back as one unfinished line, "Good evening. Port Wexley's Sixth Form cookery group has...", under
+  `"headline": "Placeholder", "lower_third": "Placeholder"`, from an ordinary prompt with open stories in it; the
+  good evening was taken off and 2.9 s went out. **Fixed 12-16 (`a34e624`, unaired):** `Headline` and `Caption`
+  (models.py) fail a stub, so the call is made again. Test: `tests/test_placeholder_scripts.py`.
+- **On air, 20:20 and 20:22: The Inquiry's template feature twice**, the same "When the Tide Crosses the Chalk Line,
+  Who Decides the Slip?: the record so far" two minutes apart. Both feature slots (42, 44, written 20:09 and 20:12)
+  booked the night's guest, Alan Penhaligon, three times running ("booked THE GUEST ... again for an item that isn't
+  theirs"), so each fell to `TEMPLATE_HOOKS`' Inquiry recap. The re-ask has failed this way before (11-06 4, 11-15 6,
+  11-22 2 templates; on 11-15 "...: the questions still open" aired five times). **Fixed 12-17 (unaired):**
+  - **Why:** the last ask names someone free to book (`_free_for_the_inquiry`) only for a council brief or from the
+    story's own people, and all four of t893's had been on; the model, given no name, booked THE GUEST again. Now a
+    film's re-ask says it may go without a guest, an interview's names a free councillor, and a film that still
+    books THE GUEST after the last ask gets one more with no "guest" in the schema (`_film_alone`, `_alone_note`).
+    Replayed on the night's two last prompts: the wording alone, THE GUEST 4 times in 6; the guest-free ask, 6 clean
+    films in 6 (Pat and Miles, 4 to 7 lines). One extra Haiku call, only where it would have been a template.
+  - **The stand-in:** `_inquiry_stand_in` takes the record so far, the questions still open and the rest of the
+    questions in turn through the night (kept on tonight's `world.inquiries` entry as `stand_ins`), each type's own
+    first, so a second failure never airs the first's script.
+  - Tests: `tests/test_inquiry_bookings.py`.
+- **The 12-15 resting-story fixes, mostly held:**
+  - Merges of writer-opened threads: none of the six from interviews after "has been on before" seen on 12-14. One
+    interview-opened thread merged (t1136, "Nineteen Boats Entered", 23:43, after a five-ask chain: pool, two guests
+    just on, a fourth Ruth), on the live parade story t1118, the editors' call. The rest (t1123, t1126, t1132, t1135,
+    t1137) were bulletins and field reports on live stories, not resting ones. No desk seed copied a resting story.
+  - "files under" fired once (06:28, slot 584, under t1004).
+  - Not lower: "it stands" 16 times (14 on 12-14), rest asks 26 (22). The night's Harbour of Lights week and council
+    eve left a narrow pool again.
+- **Past midnight held:** the 00:11 special said "later today" for Thursday's council (10 day words in the scripts
+  written 00:00 to 05:00, none wrong); no overnight repeat had "tonight" or "today" in its title.
+- 108 mid-programme "good evening"s taken off (109 on 12-14): Haiku's habit, mended in code each time.
+
 ## Marina Row's titles, parts and credits (2026-12-15): built and tested, not yet aired
 
 Watching the 12-15 Channel 8 evening the user found Marina Row ended abruptly, "about 20:30": the last side scene
