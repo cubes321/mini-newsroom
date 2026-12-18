@@ -1,5 +1,50 @@
 # Handover
 
+## The 12-17 council night reviewed (2026-12-18): clean on air; the Chamber's second half retold itself, fixed
+
+Channel 7 on the real town, Thursday 19:21 to Friday 07:21 (`station-2026-12-17-1921.log`, `--obs`, no pictures;
+backup `world.backup-2026-12-17-pre-night.json`). Reviewed from the log, the call log, `silencedetect` on 6 of the 14
+recordings and 112 sampled frames (Coastwide, The Chamber, The Last Ferry, Morning Tide). Notes and sheets in
+`data/contact-sheets/2026-12-17-night/` (REVIEW.md, sheets.py). **Clean:** 715 segments, 55 adverts, 0 s filler,
+worst p99 15.4 ms. Haiku 620 calls, 2 validation fails, both right on the second attempt; Sonnet 5, DeepSeek 82; no
+template. No silence of 2.5 s in any file checked. Captions match speakers in the sampled frames. The first night of
+the 12-17 day fixes; only the pool cap airs at night.
+
+- **The pool cap held.** 35 waiting stories faded at 19:21. t523, one of them, was revived at 21:28 and started
+  afresh. Waiting went 95 -> 60 -> 44 by morning; the live board held 36-39 stories (12-16 night: 20). "Just covered"
+  re-asks: 18 of 27 stood (the day: 34 of 57). Have Your Say, Out and About and Rock Pool fixes are still unaired.
+- **The Chamber, the first real airing of the hour rebuilt on 12-04.** Booked at 19:30: lifeboat door 5-1 (amended),
+  second engine 5-0 (amended, figures due 14 Jan: its fourth deferral), pool 4-2, slipway survey 5-0. The first half
+  ran in order, debates, votes and corridor words, done by about 20:28.
+- **Its loop after the motions retold the Salting footpath lamps four times** (20:32 any other business from Alan
+  Penhaligon; 20:42 a petition, 92 names; 20:45 the same petition as a public question; 20:50 Penhaligon again,
+  "Item five, any other business" both times), and two vox pops came back to them. The code had given the right
+  turns (Sandra Okoye's any other business, Saltby ward's petition, the question on the second engine vote); the
+  writer went back to Penhaligon and the Salting. The headlines shared too few words for `_repeated` ("path" and
+  "footpath", "lamps" and "lamp"), and a question on a vote was never checked. **Fixed (`057ca4d`, pushed, unaired):**
+  `chamber.same_business` asks again for a loop interview sharing two subject words with an earlier one (plurals and
+  compounds folded, dates and the council's own words left out); `chamber.turns`/`turn_faults` ask again when the
+  turn-holder doesn't raise it, a petition's own ward councillor doesn't speak first, or a question on a vote is about
+  something else (with the repeat in one message when both); a fault left after the last ask is logged as "still not
+  as briefed". A `{vote}` question is exempt from the repeat checks only when it names its motion by two words.
+  Over the four sittings logged (47 loop items) it catches every retelling and nothing else; replayed on 12-17 it
+  flags exactly 20:42, 20:45 and 20:50. Tried live on Haiku with the night's prompts: the 20:50 item 3/3 right; the
+  20:45 question 0/3 until the re-ask pointed back at the vote, then 3/3. Vox pops are not covered (the radiators
+  line, the same corridor question twice).
+- **OBS was killed at 07:00:30** by a Windows restart/shutdown request under the user's account (User32 1073,
+  "obs64.exe attempted to veto"); no program named, no scheduled task, no update pending. The shutdown didn't
+  complete and the station played on to 07:21. Morning Tide's file stops at 07:00:32 and was never renamed
+  (`2026-12-18 06-00-05.mp4`, plays). **Open:** find what asked before the Christmas Eve stream.
+- **Open, not fixed:**
+  - The 23:00 news led five bulletins with the Mayor's Christmas message ("Our top story tonight..."), fresh copy under
+    one headline: 19 same-headline repeats in the hour against the usual 9-13, though it covered 27 stories (12-16:
+    27). No re-ask fired; possibly the council-night allowance (its headlines name the chamber), unverified.
+  - "Harbour Lights Still Hoping For A Rematch" (a quiz team) was reused as the headline for Harbour of Lights items.
+  - Pocket ran on twice on one line of the documentary "The Corner That Came Back" (06:37); it fell to Kokoro. Ready
+    but never aired: the run ended first.
+- **To watch at the next sitting (Thu 14 Jan):** "not whose turn" and "still not as briefed" in the log, and whether
+  the second engine is deferred a fifth time.
+
 ## The 12-17 day reviewed (2026-12-17): clean on air, but the pool overflowed and three shows repeated themselves
 
 Channel 7 on the real town, Thursday 07:59 to 18:00 (`data/daytime_channel7.cmd`, which now ends at 18:00, not 19:00;
