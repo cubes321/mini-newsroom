@@ -601,6 +601,121 @@ def _public(world: World, aired: list[dict]) -> list[str]:
         p.name for e in aired for pid in e.get("people", []) if (p := world.person(pid)) and p.name not in seats))
 
 
+def turns(world: World, brief: str, motions: list[dict] | None = None) -> dict:
+    """Whose turn a loop brief's marks are, as _in_turn says them to the writer and turn_faults holds the item to:
+    "who" (and "who_ward") the next councillor round the table, "ward" the next ward to bring a petition (round the
+    other way), "vote" the index of the next of tonight's motions put. Each is counted from the items already written
+    with that mark. Only the marks the brief has."""
+    out: dict = {}
+    if not any(mark in (brief or "") for mark in ("{who}", "{ward}", "{vote}")):
+        return out
+    motions = _booked(world)["motions"] if motions is None else motions
+    aired = _tonights(world)
+    turn = lambda mark: sum(1 for e in aired if mark in (e.get("brief") or ""))  # noqa: E731
+    if "{who}" in brief:
+        name, role, *_ = council.COUNCILLORS[turn("{who}") % len(council.COUNCILLORS)]
+        out["who"], out["who_ward"] = name, _ward(role)
+    if "{ward}" in brief:
+        wards = [_ward(role) for _, role, *_ in reversed(council.COUNCILLORS)]
+        out["ward"] = wards[turn("{ward}") % len(wards)]
+    if "{vote}" in brief and (put := [i for i, m in enumerate(motions) if m.get("applied")]):
+        out["vote"] = put[turn("{vote}") % len(put)]
+    return out
+
+
+# The loop after the agenda, by what each item is about. On 2026-12-17 any other business on the Salting Lane lamps and
+# stile (20:32) came back as "Salting Steps Lamp and Stile Rail Costed for Officers" (20:50), and a petition on the
+# Salting path (20:42) as a public question with the same ninety-two names (20:45). Their headlines share too few
+# words for writers._repeated (a third: "path" and "footpath", "lamps" and "lamp"), so this reads what each is about,
+# as Out and About's features are read. Over the four sittings logged (11-05 to 12-17, 47 items with their re-asks),
+# two words in common caught every retelling and nothing else, once dates and the council's own words were left out:
+# also the second engine's decision, the harbour report and the Remembrance route on 11-05, the Saltby ferry rail, the
+# harbour office accounts and the pool costings on 11-19, the Harbour Row gully on 12-03 and the moorings report 12-17.
+LOOP_SHARED = 2
+_LOOP_WORDS = frozenset("""a an and at by for from her his in into its of on our the their to with who what this that
+    sent send officer officers question questions asked asks ask petition petitions raised raises raise council councils
+    councillor councillors chamber mayor tonight agenda heads head goes go report reports received noted costed costing
+    costings put back seek seeks sought wants want over after before due still new about gets get call calls review
+    reply answer answered committee committees highways set sets item items business member members public
+    port wexley harbour quay town street road lane
+    monday tuesday wednesday thursday friday saturday sunday january february march april may june july august
+    september october november december first second third fourth fifth sixth seventh eighth ninth tenth eleventh
+    twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth twenty thirtieth
+    thirty""".split())
+
+
+def _loop_subject(headline: str) -> set[str]:
+    """What a loop item's headline is about: its words, plurals folded, the council's own words and dates left out."""
+    out = set()
+    for w in re.findall(r"[a-z]+(?:'[a-z]+)?", (headline or "").lower()):
+        w = w.removesuffix("'s")
+        if w in _LOOP_WORDS:
+            continue
+        if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        if len(w) > 2 and w not in _LOOP_WORDS:
+            out.add(w)
+    return out
+
+
+def _shared(a: set[str], b: set[str]) -> list[str]:
+    """The words two subjects have in common, a word and its compound counted as one ("path" and "footpath")."""
+    return sorted({x for x in a for y in b
+                   if x == y or (min(len(x), len(y)) >= 4 and (x.endswith(y) or y.endswith(x)))})
+
+
+def on_its_motion(world: World, headline: str, brief: str) -> bool:
+    """A public question on one of tonight's votes ("{vote}") that is about a motion: it shares the motion's words by
+    rights, and asked for "a different subject" it left the fire engine vote for the Cannery plaque (2026-11-21)."""
+    if "{vote}" not in (brief or ""):
+        return False
+    motions = (tonight(world) or {}).get("motions") or []
+    new = _loop_subject(headline)                # two of a motion's words, as voted_story files the news: one ("date")
+    return any(len(_shared(new, _loop_subject(f"{m.get('title', '')} {m.get('motion', '')}"))) >= MOTION_WORDS
+               for m in motions)                 # tied the correspondence report to the lifeboat door's start date
+
+
+def same_business(world: World, headline: str, brief: str) -> tuple[str, list[str]] | None:
+    """An item of the loop after the agenda (or the business before it) that this interview tells again: (its
+    headline, the words in common), or None. Not the agenda's own items, nor a question on a vote about its motion."""
+    if fixed(brief) or on_its_motion(world, headline, brief):
+        return None
+    new = _loop_subject(headline)
+    earlier = [e["headline"] for e in _tonights(world) if e["type"] == SegmentType.interview.value
+               and e.get("headline") and not fixed(e.get("brief") or "")
+               and not on_its_motion(world, e["headline"], e.get("brief") or "")]
+    for head in reversed(earlier):
+        if len(shared := _shared(new, _loop_subject(head))) >= LOOP_SHARED:
+            return head, shared
+    return None
+
+
+def turn_faults(world: World, brief: str, script, mine: dict | None) -> list[str]:
+    """Where a loop item isn't whose turn the brief said (`mine`, from turns()): on 2026-12-17 it was Sandra Okoye's
+    turn for any other business and Alan Penhaligon raised his Salting lamps again; the petition from Saltby ward had
+    Penhaligon speak for it; and the public question on the second engine vote was the Salting petition again."""
+    if not mine or fixed(brief):
+        return []
+    seats = {name for name, *_ in council.COUNCILLORS}
+    first = next((n for line in getattr(script, "lines", []) if (n := getattr(line, "guest_name", None)) in seats), None)
+    out = []
+    if (who := mine.get("who")) and first != who:
+        out.append(f"it is {who}'s turn ({mine.get('who_ward')}): {who} raises it, the first councillor to speak"
+                   + (f", not {first}" if first else ""))
+    if (ward := mine.get("ward")) and (member := next((n for n, role, *_ in council.COUNCILLORS if _ward(role) == ward),
+                                                      None)) and first != member:
+        out.append(f"the petition comes from {ward}, so its own councillor, {member}, is the first to speak for it"
+                   + (f", not {first}" if first else ""))
+    motions = (tonight(world) or {}).get("motions") or []
+    if (i := mine.get("vote")) is not None and i < len(motions):
+        m = motions[i]
+        if not _shared(_loop_subject(getattr(script, "headline", "")),
+                       _loop_subject(f"{m.get('title', '')} {m.get('motion', '')}")):
+            out.append(f"the question is about tonight's {_ORDINALS[i]} vote, on [{m['thread_id']}] {m['title']}, and "
+                       "this one's headline is about something else")
+    return out
+
+
 def _in_turn(world: World, brief: str, motions: list[dict]) -> str:
     """A brief from the loop after the agenda, with whose turn it is. The six angles come round two or three
     times in the hour, and word for word the same brief got the same item: on 2026-11-19 Lucy Hammond asked
@@ -613,14 +728,14 @@ def _in_turn(world: World, brief: str, motions: list[dict]) -> str:
     told what it made then."""
     aired = _tonights(world)
     turn = lambda mark: sum(1 for e in aired if mark in (e.get("brief") or ""))  # noqa: E731
+    mine = turns(world, brief, motions)
     out = brief
     if "{who}" in out:
-        name, role, *_ = council.COUNCILLORS[turn("{who}") % len(council.COUNCILLORS)]
-        out = out.replace("{who}", f"{name} ({_ward(role)})")
+        out = out.replace("{who}", f"{mine['who']} ({mine['who_ward']})")
     if "{vote}" in out:
-        put = [(i, m) for i, m in enumerate(motions) if m.get("applied")]
-        if put:
-            i, m = put[turn("{vote}") % len(put)]
+        if "vote" in mine:
+            i = mine["vote"]
+            m = motions[i]
             out = out.replace("{vote}", f"tonight's {_ORDINALS[i]} vote, on [{m['thread_id']}] {m['title']} "
                                         f"({'carried' if m['carried'] else 'lost'} {m['for']}-{m['against']}, moved "
                                         f"by {m['mover']})")
@@ -634,9 +749,8 @@ def _in_turn(world: World, brief: str, motions: list[dict]) -> str:
         heard = [e for e in aired if e.get("type") in ("interview", "vox_pop") and e.get("headline")
                  and not fixed(e.get("brief") or "")]
         out = out.replace("{last}", f"\"{heard[-1]['headline']}\"" if heard else "the latest item")
-    if "{ward}" in out:                        # the petitions go round the table the other way from the questions
-        wards = [_ward(role) for _, role, *_ in reversed(council.COUNCILLORS)]
-        out = out.replace("{ward}", wards[turn("{ward}") % len(wards)])
+    if "{ward}" in out:
+        out = out.replace("{ward}", mine["ward"])
     if "{story}" in out:                       # a story of the week's that the agenda doesn't have, a new one each time
         agenda = {m["thread_id"] for m in motions}
         pool = sorted((t for t in world.briefing_threads() if t.id not in agenda), key=lambda t: t.id)

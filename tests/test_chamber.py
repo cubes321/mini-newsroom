@@ -446,7 +446,10 @@ def test_a_loop_item_the_chamber_has_had_is_asked_for_again_but_never_a_motion()
     again = "Cannery Plaque Quote Requested as Shed Sign-Off Stands"
     assert writers._repeated(again, w, show, T.interview, "a question to the mayor from {who}") is not None
     assert writers._repeated(again, w, show, T.interview, "the THIRD motion, {m3}") is None
-    assert writers._repeated(again, w, show, T.interview, "a question about {vote}") is None
+    assert writers._repeated(again, w, show, T.interview, "a question about {vote}") is not None   # on no motion
+    w.chambers = [{"date": w.last_date, "motions": [{"thread_id": "t9", "title": "Cannery Plaque",
+                                                     "motion": "That the shed's plaque is quoted for"}]}]
+    assert writers._repeated(again, w, show, T.interview, "a question about {vote}") is None       # on its motion
     assert writers._repeated("Who Won and Lost Tonight in the Port Wexley Chamber", w, show, T.links, "y") is not None
     assert writers._repeated("Who Won and Lost Tonight in the Port Wexley Chamber", w, show, T.links, "z") is None
     _filed(w, "p", "Splash pool petition of 418 names goes to budget committee")
@@ -464,3 +467,114 @@ def test_an_item_written_ahead_already_counts_for_the_turns():
     filed = w.archive[-1]
     assert filed["show"] == "chamber" and filed["brief"] == ward and filed.get("aired") is False
     assert NAMES[1] in chamber.brief_for(w, aob) and NAMES[0] not in chamber.brief_for(w, aob)
+
+
+def _sat(w):
+    """Tonight's sitting with its two votes taken, as on 2026-12-17: the lifeboat door, then the second engine."""
+    w.chambers = [{"date": w.last_date, "motions": [
+        {"thread_id": "t1", "title": "Lifeboat Door Repairs", "motion": "That the boathouse door goes to a costed "
+         "schedule", "mover": NAMES[0], "carried": True, "for": 5, "against": 1, "applied": True, "votes": [],
+         "casting": False},
+        {"thread_id": "t2", "title": "Second fire engine", "motion": "That the engine paper is received",
+         "mover": NAMES[1], "carried": True, "for": 5, "against": 0, "applied": True, "votes": [], "casting": False}]}]
+
+
+def _said(*names, headline="An Item"):
+    from types import SimpleNamespace
+    return SimpleNamespace(headline=headline, lines=[SimpleNamespace(guest_name=n) for n in names])
+
+
+def test_the_loop_tells_no_subject_twice_by_what_it_is_about():
+    """On 2026-12-17 the loop after the motions had the Salting lamps four times: any other business on the Salting
+    Lane lamps and stile, a petition on the Salting path, a public question that was the petition again and any other
+    business on the Salting steps lamp and stile. The headlines share too few words for _repeated."""
+    w = _town()
+    _sat(w)
+    show = schedule.SHOWS["chamber"]
+    vote, ward, aob, story, report, petition = show.briefs[T.interview]
+    _filed(w, aob, "Salting Lane Lamps and Stile to Officers")
+    _filed(w, petition, "Salting Path Petition Sent to Highways")
+    _filed(w, "the FIRST motion, {m1a}", "Harbour Wall Bins Motion Debated")           # the agenda's own: not counted
+    _filed(w, vote, "Lifeboat Door Repairs Costings Questioned")                      # a question on its motion: nor it
+    same = lambda head, brief=aob: chamber.same_business(w, head, brief)              # noqa: E731
+    assert same("Salting Steps Lamp and Stile Rail Costed for Officers") == (
+        "Salting Lane Lamps and Stile to Officers", ["lamp", "salting", "stile"])
+    assert same("Salting Footpath Petition Sent to Highways", vote) == (               # "footpath" is the path
+        "Salting Path Petition Sent to Highways", ["footpath", "salting"])
+    assert same("Salting Row Bench to Be Checked, Report on the Nineteenth") is None   # one word, and a date
+    assert same("Wall Bins Question Sent to Officers") is None
+    assert same("Lifeboat Door Repair Schedule Raised") is None
+    assert same("Lifeboat Door Costings Due Before 14 January", vote) is None          # about its motion: by rights
+    assert writers._same_subject("Salting Steps Lamp and Stile Rail Costed for Officers", w, show, aob,
+                                 T.interview) == same("Salting Steps Lamp and Stile Rail Costed for Officers")
+    assert writers._same_subject("Salting Steps Lamp and Stile Rail", w, show, "y", T.vox_pop) is None
+
+
+def test_a_loop_item_is_whose_turn_the_brief_said():
+    """On 2026-12-17 it was Sandra Okoye's turn for any other business and Alan Penhaligon raised it; the petition
+    from Saltby ward had Penhaligon speak for it; the question on the second engine's vote was the Salting petition."""
+    w = _town()
+    _sat(w)
+    vote, ward, aob, story, report, petition = schedule.SHOWS["chamber"].briefs[T.interview]
+    for brief, head in ((ward, "Anchor Lane Parking"), (aob, "Salting Lane Lamps"), (ward, "Quay Slip Bins")):
+        _filed(w, brief, head)
+    mine = chamber.turns(w, aob)
+    assert mine == {"who": "Sandra Okoye", "who_ward": "Harrow Street ward"}
+    assert chamber.brief_for(w, aob).startswith("any other business: Sandra Okoye (Harrow Street ward) raises")
+    assert chamber.turn_faults(w, aob, _said(council.CHAIR, "Sandra Okoye", council.CHAIR, NAMES[1]), mine) == []
+    assert chamber.turn_faults(w, aob, _said(council.CHAIR, NAMES[1], council.CHAIR, "Sandra Okoye"), mine) == [
+        "it is Sandra Okoye's turn (Harrow Street ward): Sandra Okoye raises it, the first councillor to speak, not "
+        "Alan Penhaligon"]
+    pet = chamber.turns(w, petition)
+    assert pet == {"ward": "Saltby ward"} and "handed in from Saltby ward" in chamber.brief_for(w, petition)
+    assert chamber.turn_faults(w, petition, _said("Ruth Carbis", council.CHAIR, NAMES[1]), pet) == [
+        "the petition comes from Saltby ward, so its own councillor, Tom Nancarrow, is the first to speak for it, not "
+        "Alan Penhaligon"]
+    assert chamber.turn_faults(w, petition, _said("Ruth Carbis", council.CHAIR, "Tom Nancarrow", NAMES[1]), pet) == []
+    q = chamber.turns(w, vote)
+    assert q == {"vote": 0} and "tonight's first vote, on [t1] Lifeboat Door Repairs" in chamber.brief_for(w, vote)
+    on = _said(council.CHAIR, NAMES[2], headline="Lifeboat Door Costings Due Before 14 January")
+    off = _said(council.CHAIR, NAMES[2], headline="Salting Footpath Petition Sent to Highways")
+    assert chamber.turn_faults(w, vote, on, q) == []
+    assert chamber.turn_faults(w, vote, off, q) == [
+        "the question is about tonight's first vote, on [t1] Lifeboat Door Repairs, and this one's headline is about "
+        "something else"]
+    assert chamber.turn_faults(w, "the FIRST motion, {m1}", _said(NAMES[1]), {"who": "Sandra Okoye"}) == []
+    assert chamber.turns(w, "the FIRST motion, {m1}") == {} and chamber.turn_faults(w, aob, off, None) == []
+
+
+def test_a_loop_item_off_its_turn_or_told_before_is_written_again(monkeypatch, caplog):
+    w = _town()
+    _sat(w)
+    _, ward, aob, *_ = schedule.SHOWS["chamber"].briefs[T.interview]
+    for brief, head in ((ward, "Anchor Lane Parking"), (aob, "Salting Lane Lamps and Stile to Officers"),
+                        (ward, "Quay Slip Bins")):
+        _filed(w, brief, head)
+    replies = [("Salting Steps Lamp and Stile Rail Costed for Officers", NAMES[1]),   # told before, and not her turn
+               ("Harrow Street Loading Bay Sent to Officers", NAMES[1]),               # not her turn
+               ("Harrow Street Loading Bay Sent to Officers", "Sandra Okoye")]
+    asked = []
+
+    def write(task, schema, system, user):
+        asked.append(user)
+        head, first = replies[min(len(asked), len(replies)) - 1]
+        return schema.model_validate({
+            "headline": head, "lower_third": "Any other business", "guest_name": first,
+            "lines": [{"speaker": "guest", "guest_name": council.CHAIR, "text": "Any other business."},
+                      {"speaker": "guest", "guest_name": first, "text": "Thank you, Madam Mayor."},
+                      {"speaker": "guest", "guest_name": NAMES[4], "text": "I agree."},
+                      {"speaker": "guest", "guest_name": council.CHAIR, "text": "To officers, then."}]})
+    monkeypatch.setattr(writers.llm, "complete_json", write)
+    seg = Segment(slot_id=41, type=T.interview, show="chamber", brief=aob, target_s=330.0)
+    writers.script_segment(seg, w)
+    assert seg.work["turns"] == {"who": "Sandra Okoye", "who_ward": "Harrow Street ward"}
+    assert len(asked) == 3
+    assert 'NOT "Salting Lane Lamps and Stile to Officers"' in asked[1] and "lamp and salting" in asked[1]
+    assert "NOT AS THIS ITEM SAYS:\n  - it is Sandra Okoye's turn" in asked[1]           # both faults, in one ask
+    assert "NOT AS THIS ITEM SAYS:\n  - it is Sandra Okoye's turn (Harrow Street ward)" in asked[2]
+    assert seg.headline == "Harrow Street Loading Bay Sent to Officers" and seg.lines[1].guest_name == "Sandra Okoye"
+    asked.clear()
+    replies[2] = replies[1]                                                            # off her turn to the last
+    caplog.set_level("WARNING", logger="newsroom.writers")
+    writers.script_segment(Segment(slot_id=42, type=T.interview, show="chamber", brief=aob, target_s=330.0), w)
+    assert len(asked) == 3 and "still not as briefed (it is Lucy Hammond's turn" in caplog.text   # the next one's turn

@@ -2517,6 +2517,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
         if scene:
             seg.work["scene"] = scene         # build_prompt sends Miles there; _apply_to_world files it on it
             log.info("field_report slot %d: Miles reports from the scene of %s", seg.slot_id, scene)
+    if show.id == chamber.SHOW and seg.type is SegmentType.interview:
+        seg.work["turns"] = chamber.turns(world, seg.brief)    # as the brief says them; turn_faults holds it to them
     system, user = build_prompt(seg.type, world, target_s=seg.target_s, show=show,
                                 part=part, brief=seg.brief, at_ts=seg.nominal_start_ts, work=seg.work, tips=tips)
     # The Panel's three panellists, booked tonight; the council's members in The Chamber.
@@ -2549,9 +2551,22 @@ def script_segment(seg: Segment, world: World) -> Segment:
         if made:
             raise _Made(made)
         script = llm.complete_json(seg.type.value, schema, system, user)
+        # Whose turn a Chamber loop item is, which the code takes (chamber.turns): on 2026-12-17 the writer went back
+        # to the councillor and the subject it had had. Said with a repeat when there is one too, as both were then.
+        turn_of = ((lambda sc: chamber.turn_faults(world, seg.brief, sc, seg.work.get("turns")))
+                   if show.id == chamber.SHOW and seg.type is SegmentType.interview else (lambda sc: []))
         for _ in range(REPEAT_ASKS if seg.part != "close" else 0):   # asked not to, models do; asked again, they
             head = getattr(script, "headline", "")                    # may do it again, so the retry is checked too
             same = _same_subject(head, world, show, seg.brief, seg.type)
+            turned = turn_of(script)
+            # A question on a vote goes back to its vote: told "a different subject", Haiku took the 12-17 question
+            # on the second engine to three other subjects, never the engine, in three asks (2026-12-18).
+            on_a_vote = "{vote}" in (seg.brief or "")
+            not_as_briefed = ("\n\nNOT AS THIS ITEM SAYS:\n" + "\n".join(f"  - {f}" for f in turned)
+                              + ("\nWrite it again as THIS ITEM says: the question is on that vote, what it settled "
+                                 "and what happens now, under a headline that names it." if on_a_vote else
+                                 "\nWrite it again as THIS ITEM says, on a subject of their own that nothing tonight "
+                                 "has had.")) if turned else ""
             if done := _repeated(head, world, show, seg.type, seg.brief) or (same and same[0]):
                 log.info("%s slot %d: %r was on %s already today%s; asking for another subject", seg.type.value,
                          seg.slot_id, done, show.id, f" ({', '.join(same[1]) or 'no subject named'} again)"
@@ -2564,9 +2579,16 @@ def script_segment(seg: Segment, world: World) -> Segment:
                          + ("it again as THIS ITEM says, with other people and other words, from what has happened "
                             "since, under its own headline."
                             if show.id == chamber.SHOW and seg.type in (SegmentType.links, SegmentType.vox_pop) else
+                            "it again on the vote THIS ITEM names, with somebody else at the lectern."
+                            if on_a_vote and turned else
                             "PART TWO again: the same guest, but other questions and another story of theirs, never part "
                             "one over again." if seg.part == "cont" else
-                            "about a different subject, with a different person and place, as THIS ITEM says."))
+                            "about a different subject, with a different person and place, as THIS ITEM says.")
+                         + not_as_briefed)
+            elif turned:
+                log.info("%s slot %d: not whose turn it is (%s); asking again", seg.type.value, seg.slot_id,
+                         "; ".join(turned)[:300])
+                user += not_as_briefed
             elif isinstance(script, ReviewScript) and (old := outabout.resting(world, script.place)):
                 log.info("review slot %d: %r was reviewed on %s; asking for another place", seg.slot_id,
                          script.place, old["date"])
@@ -2576,6 +2598,13 @@ def script_segment(seg: Segment, world: World) -> Segment:
             else:
                 break
             script = llm.complete_json(seg.type.value, schema, system, user)
+        if show.id == chamber.SHOW and seg.type is SegmentType.interview and seg.part != "close":
+            head = getattr(script, "headline", "")              # the last ask, taken as it comes: said, for the review
+            left = turn_of(script) + [f"told before: {s[0]!r}" for s in [_same_subject(head, world, show, seg.brief,
+                                                                                        seg.type)] if s]
+            if left:
+                log.warning("%s slot %d: %r still not as briefed (%s); it stands", seg.type.value, seg.slot_id, head,
+                            "; ".join(left)[:300])
         if quay.about_the_auction(getattr(script, "headline", "")) and (done := _auction_on_news(world, show)):
             log.info("%s slot %d: the auction was on the news already (%r); asking for another story",
                      seg.type.value, seg.slot_id, done)
@@ -2588,8 +2617,8 @@ def script_segment(seg: Segment, world: World) -> Segment:
             """Is `sc` on a story just covered or resting, or a subject the programme has had today?"""
             head = getattr(sc, "headline", "") or ""
             if _same_story_again(_story_to_rest(sc, world), world, show, seg.type,
-                                 seg.nominal_start_ts or schedule.now(), head):
-                return True
+                                 seg.nominal_start_ts or schedule.now(), head) or turn_of(sc):
+                return True                       # (or a Chamber loop item that a later ask took off its turn)
             if seg.part == "close":
                 return False
             same = _same_subject(head, world, show, seg.brief, seg.type)
@@ -3243,8 +3272,10 @@ def _repeated(headline: str, world: World, show: schedule.Show, seg_type: Segmen
     # The Chamber's loop after the agenda, too (2026-11-19: the Cannery shed question and the harbour office
     # accounts twice each; Dana's link "Who Won and Lost Tonight" twice). Not its motions, which are booked, nor
     # a question on one of them ("{vote}"), which shares its headline's words and takes its turn in code: asked
-    # for "a different subject", it left the fire engine vote for the Cannery plaque again (the 2026-11-21 replay).
-    council_loop = show.id == chamber.SHOW and not chamber.fixed(brief) and "{vote}" not in brief
+    # for "a different subject", it left the fire engine vote for the Cannery plaque again (the 2026-11-21 replay). One
+    # that isn't about a motion is checked: on 2026-12-17 the second engine's question was the Salting petition again.
+    council_loop = (show.id == chamber.SHOW and not chamber.fixed(brief)
+                    and not chamber.on_its_motion(world, headline, brief))
     # The Last Ferry and Full Time too: the letter five times, a second half that was its first half again.
     # And Morning Tide's sofa against its own chats: it lists them (_sofa_so_far), and still on 2026-12-04 it had
     # "Port Wexley Founded In 1871" at 06:14 and 06:42, the red glove and then the red mitten on Harbour Row, Biscuit
@@ -3382,6 +3413,8 @@ def _same_subject(headline: str, world: World, show: schedule.Show, brief: str,
         return _same_outing(headline, world, show)
     if brief == schedule._POEM:
         return _same_poem(headline, world, show)
+    if show.id == chamber.SHOW and seg_type is SegmentType.interview:
+        return chamber.same_business(world, headline, brief)
     if brief not in schedule.SUBJECT_BRIEFS:
         return None
     new = _subject_words(headline)
